@@ -52,6 +52,28 @@ for (const tema of ['dark', 'light']) {
   await p.waitForTimeout(500); await p.screenshot({ path: `capturas/${tema}-11-aviso.png` });
   await p.close();
 }
+// Modo nativo simulado (la app pone un puente MallasApp): la página como motor debajo de la Malla nativa
+{
+  const p = await b.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  await p.addInitScript(() => {
+    localStorage.setItem('mallas_programa', 'quimica'); localStorage.setItem('theme_iq', 'dark'); localStorage.setItem('malla_iq_novedades_visto', '5.0');
+    window.__log = [];
+    window.MallasApp = { estado: s => { const o = JSON.parse(s); __log.push('estado tab=' + o.tab + ' kpi=' + (o.kpis[0] || {}).v + ' total=' + o.total); },
+      capa: x => __log.push('capa ' + x), tab: t => __log.push('tab ' + t), menu() {}, foco: id => __log.push('foco ' + id), ajustes() {}, aviso: a => __log.push('aviso ' + a),
+      version: () => '0.0', vibrate() {} };
+  });
+  p.on('pageerror', e => errores.push('nativo: ' + e.message));
+  await p.goto(base); await p.waitForTimeout(1600);
+  await p.evaluate(() => mallasNativo.modo(true)); await p.waitForTimeout(400);
+  await p.screenshot({ path: 'capturas/nativo-1-motor.png' });
+  await p.evaluate(() => { mallasNativo.modo(false); mallasNativo.ir('calc'); }); await p.waitForTimeout(1200);
+  await p.screenshot({ path: 'capturas/nativo-2-promedio.png' });
+  const info = await p.evaluate(() => { const v = document.getElementById('calc-view'), cs = getComputedStyle(v);
+    return ['html: ' + document.documentElement.className, 'calc: ' + v.className + ' display=' + cs.display + ' vis=' + cs.visibility + ' op=' + cs.opacity + ' h=' + v.getBoundingClientRect().height,
+      'hijos: ' + v.children.length + ' texto=' + v.textContent.trim().slice(0, 80), ...__log].join('\n'); });
+  (await import('fs')).writeFileSync('capturas/nativo-log.txt', info + '\n');
+  await p.close();
+}
 await b.close();
 console.log('Errores de la página:', errores.length ? errores.join('\n') : 'ninguno');
 if (errores.length) process.exit(1);
