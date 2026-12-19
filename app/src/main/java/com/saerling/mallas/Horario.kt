@@ -385,3 +385,84 @@ fun HojaClase(h: Hor?, pal: Pal, a: Acciones) {
         }
     }
 }
+
+// =================================================================================================
+// Libre elección nativa: el catálogo del SIA lo trae y filtra la página; aquí se busca y se toca.
+// =================================================================================================
+data class LibFuente(val v: String, val t: String)
+data class LibItem(val i: Int, val codigo: String, val nombre: String, val cred: String, val sin: Boolean)
+data class Lib(val fuente: String, val fuentes: List<LibFuente>, val q: String, val ocultar: Boolean, val estado: String, val cargando: Boolean, val total: Int, val items: List<LibItem>)
+
+fun parseLib(o: JSONObject) = Lib(o.optString("fuente"), o.optJSONArray("fuentes").objs { LibFuente(it.optString("v"), it.optString("t")) }, o.optString("q"),
+    o.optBoolean("ocultar"), o.optString("estado"), o.optBoolean("cargando"), o.optInt("total"),
+    o.optJSONArray("items").objs { LibItem(it.optInt("i"), it.optString("codigo"), it.optString("nombre"), it.optString("cred"), it.optBoolean("sin")) })
+
+@Composable
+fun PantallaLibre(m: Malla, a: Acciones) {
+    val pal = paleta(); val l = m.lib
+    var fuentesAbiertas by remember { mutableStateOf(false) }
+    Marco(m, a, "Libre") {
+        Column(Modifier.padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(pal.chip).toque { a.js("openGrado()") }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    T("¿Prácticas o pasantía?", ts(14, 600, pal.text))
+                    T("Tus créditos de libre elección también sirven. Mira las modalidades de grado.", ts(12, 400, pal.dim, lh = 17f))
+                }
+                Ico(P.chev, pal.faint, 16.dp)
+            }
+            if (l == null) { T("Abriendo el catálogo…", ts(14, 400, pal.dim), Modifier.padding(12.dp)); return@Column }
+            // Fuente del catálogo
+            val actual = l.fuentes.firstOrNull { it.v == l.fuente }?.t ?: "Catálogo"
+            Tarjeta2(pal) {
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).toque(fuentesAbiertas) { fuentesAbiertas = !fuentesAbiertas }.padding(vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) { Eyebrow("Catálogo del SIA", pal.faint); T(actual, ts(15, 600, pal.text), max = 2) }
+                    Ico(if (fuentesAbiertas) "M6 15l6-6 6 6" else "M6 9l6 6 6-6", pal.faint, 18.dp)
+                }
+                AnimatedVisibility(fuentesAbiertas) {
+                    Column(Modifier.padding(top = 6.dp)) {
+                        l.fuentes.forEach { f ->
+                            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).toque(f.v) { fuentesAbiertas = false; a.js("mallasNativo.lib.fuente(${JSONObject.quote(f.v)})") }
+                                .padding(vertical = 12.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                T(f.t, ts(14, if (f.v == l.fuente) 600 else 400, if (f.v == l.fuente) pal.text else pal.dim), Modifier.weight(1f))
+                                if (f.v == l.fuente) Ico("M5 12.5l4.5 4.5L19 7.5", pal.text, 16.dp, 2.2f)
+                            }
+                        }
+                    }
+                }
+            }
+            Campo(l.q, pal, "Buscar por nombre o código", Modifier.fillMaxWidth()) { a.js("mallasNativo.lib.q(${JSONObject.quote(it)})") }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                T("Ocultar sin programar", ts(14, 500, pal.text), Modifier.weight(1f))
+                Interruptor(l.ocultar, pal, "Ocultar asignaturas sin programar") { a.js("mallasNativo.lib.ocultar(${!l.ocultar})") }
+                Spacer(Modifier.width(10.dp))
+                Chip("Actualizar", pal) { a.js("mallasNativo.lib.actualizar()") }
+            }
+            if (l.estado.isNotBlank()) T(l.estado, ts(12, 400, pal.faint, lh = 17f), Modifier.padding(horizontal = 4.dp))
+            if (l.cargando) Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "lib")
+                val al by t.animateFloat(0.3f, 1f, androidx.compose.animation.core.infiniteRepeatable(tween(700), androidx.compose.animation.core.RepeatMode.Reverse), label = "al")
+                Box(Modifier.size(8.dp).graphicsLayer { alpha = al }.clip(CircleShape).background(pal.text))
+                Spacer(Modifier.width(10.dp))
+                T("Consultando el catálogo del SIA… la primera vez puede tardar.", ts(13, 400, pal.dim))
+            }
+            if (l.items.isNotEmpty()) Tarjeta2(pal) {
+                l.items.forEachIndexed { k, it ->
+                    if (k > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(pal.border))
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).toque(it.codigo) { a.js("mallasNativo.lib.abrir(${it.i})") }.padding(vertical = 11.dp, horizontal = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            T(it.nombre, ts(14, 500, pal.text, lh = 18f), max = 2)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                T(it.codigo, ts(10, 500, pal.faint, 0.8f, true))
+                                if (it.sin) { Spacer(Modifier.width(8.dp)); T("SIN PROGRAMAR", ts(9, 600, pal.late, 0.8f, true)) }
+                            }
+                        }
+                        T(it.cred.ifBlank { "—" }, ts(13, 600, pal.dim, mono = true))
+                    }
+                }
+            }
+            if (l.total > l.items.size) Chip("Mostrar más (${l.total - l.items.size} restantes)", pal, modifier = Modifier.fillMaxWidth()) { a.js("mallasNativo.lib.mas()") }
+        }
+    }
+}

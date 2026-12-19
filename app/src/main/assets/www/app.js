@@ -742,6 +742,16 @@
       };
     } catch (e) { return null; }
   }
+  // Libre elección: catálogo del SIA (la página lo descarga y filtra)
+  var libLim = 60;
+  function libNativo() {
+    try {
+      var sel = $('libre-fuente'), qi = $('libre-q'), oc = $('libre-solo-prog');
+      return { fuente: sel ? sel.value : '', fuentes: sel ? Array.prototype.map.call(sel.options, function (o) { return { v: o.value, t: o.textContent.trim() }; }) : [],
+        q: qi ? qi.value : '', ocultar: !!(oc && oc.checked), estado: texto($('libre-status')), cargando: !libreData, total: libreView.length,
+        items: libreView.slice(0, libLim).map(function (a, i) { return { i: i, codigo: String(a.codigo), nombre: a.nombre, cred: a.creditos == null ? '' : String(a.creditos), sin: !!a.sinProgramar }; }) };
+    } catch (e) { return null; }
+  }
   function estadoNativo() {
     var g = $('grid'); if (!g) return null;
     var gm = fn('getMatInfo'), lr = fn('linkReqs'), cn = fn('getCalcNota');
@@ -777,7 +787,7 @@
       prog: texto($('prog-nombre')), hint: texto(document.querySelector('#malla-view .hint')),
       plan: !!(window.MallaPlan && MallaPlan.on), links: !g.classList.contains('links-off'),
       landing: H.classList.contains('landing'), tab: (document.querySelector('.tab-btn.active') || { id: 'tab-malla' }).id.replace('tab-', ''),
-      prox: proximaInfo(), dark: H.getAttribute('data-theme') !== 'light', tema: temaNativo(), calc: calcNativo(), agr: agrNativo(), hor: H.classList.contains('t-horario') || ($('horario-view') && $('horario-view').classList.contains('active')) ? horNativo() : null, version: A ? String(A.version()) : ''
+      prox: proximaInfo(), dark: H.getAttribute('data-theme') !== 'light', tema: temaNativo(), calc: calcNativo(), agr: agrNativo(), lib: ($('libre-view') && $('libre-view').classList.contains('active')) ? libNativo() : null, hor: H.classList.contains('t-horario') || ($('horario-view') && $('horario-view').classList.contains('active')) ? horNativo() : null, version: A ? String(A.version()) : ''
     };
   }
   var envT = 0;
@@ -809,6 +819,18 @@
       upd: function (id, i, f, v) { updateMateria(id, i, f, v); enviarEstado(); },
       niv: function (on) { toggleNivelacion({ checked: !!on }); enviarEstado(); },
       nivNota: function (id, v) { updateNivNota(id, v); enviarEstado(); }
+    },
+    lib: {
+      fuente: function (v) { var sel = $('libre-fuente'); if (sel) { sel.value = v; libLim = 60; libreLoad(); } enviarEstado(); },
+      q: function (t) { var qi = $('libre-q'); if (qi) { qi.value = t; libLim = 60; libreRender(true); } enviarEstado(); },
+      ocultar: function (on) { var oc = $('libre-solo-prog'); if (oc) { oc.checked = !!on; libLim = 60; libreRender(true); } enviarEstado(); },
+      mas: function () { libLim += 60; enviarEstado(); },
+      actualizar: function () { libreLoad(true); enviarEstado(); },
+      abrir: function (i) {
+        var a = libreView[i]; if (!a) return;
+        libreRegistrarVista({ codigo: a.codigo, nombre: a.nombre, creditos: a.creditos, libre: libreFuente() });
+        openCuposModal(a.codigo, { libre: libreFuente(), nombre: a.nombre });
+      }
     },
     hor: {
       q: function (t) { horQ = String(t || ''); enviarEstado(); },
@@ -869,6 +891,7 @@
     ['renderHorario', 'horRenderOpciones', 'horRenderGrupos'].forEach(function (n) {
       var f = window[n]; if (typeof f === 'function') window[n] = function () { var r = f.apply(this, arguments); enviarEstado(); return r; };
     });
+    ['libre-status', 'libre-body'].forEach(function (id) { var el = $(id); if (el) new MutationObserver(function () { enviarEstado(); }).observe(el, { childList: true, characterData: true, subtree: true }); });
     var hEst = $('hor-estado');
     if (hEst) new MutationObserver(function () { enviarEstado(); }).observe(hEst, { childList: true, characterData: true, subtree: true });
     var rmN = window.renderMalla;
