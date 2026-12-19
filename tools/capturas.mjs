@@ -9,7 +9,7 @@ for (const tema of ['dark', 'light']) {
   p.on('pageerror', e => errores.push(tema + ': ' + e.message));
   await p.goto(base);
   await p.screenshot({ path: `capturas/${tema}-0-portada.png` });
-  await p.evaluate(t => { localStorage.setItem('mallas_programa', 'quimica'); localStorage.setItem('theme_iq', t); }, tema);
+  await p.evaluate(t => { localStorage.setItem('mallas_programa', 'quimica'); localStorage.setItem('theme_iq', t); localStorage.setItem('malla_iq_novedades_visto', '5.0'); }, tema);
   await p.goto(base); await p.waitForTimeout(1800);
   const tabs = ['malla', 'calc', 'agrupaciones', 'libre', 'horario', 'info'];
   for (let i = 0; i < tabs.length; i++) {
