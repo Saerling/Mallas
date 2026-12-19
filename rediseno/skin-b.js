@@ -10,18 +10,20 @@ window.SKIN = {
   },
   card(m) {
     const e = C.estado(m), k = C.catK(m);
-    return `<button class="mat k-${k} e-${e}" data-act="mat" data-id="${m.id}" aria-label="${UI.esc(m.n)}, ${C.EST[e]}"><span class="b-ic">${e === 'ap' ? UI.ic('check', 18) : e === 'blo' ? UI.ic('x', 14) : ini(m.n)}</span><span class="mat-n">${UI.esc(m.n)}<small>${m.c} créditos · ${C.EST[e]}</small></span><span class="mat-dots" data-act="det" data-id="${m.id}" aria-label="Detalle">${UI.ic('dots', 16)}</span></button>`;
+    return `<div role="button" tabindex="0" class="mat k-${k} e-${e}" data-act="mat" data-id="${m.id}" aria-label="${UI.esc(m.n)}, ${C.EST[e]}. Toca para marcar aprobada"><span class="b-ic">${e === 'ap' ? UI.ic('check', 18) : e === 'blo' ? UI.ic('x', 14) : ini(m.n)}</span><span class="mat-n">${UI.esc(m.n)}<small>${m.c} créditos · ${C.EST[e]}</small></span><button class="mat-dots" data-act="det" data-id="${m.id}" aria-label="Detalle de ${UI.esc(m.n)}">${UI.ic('dots', 16)}</button></div>`;
   },
+  semTxt: s => `${s.ap}/${s.l.length}`,
+  patch(v) { const c = document.querySelector('.b-main .rv'); if (c) c.style.strokeDashoffset = c.getAttribute('stroke-dasharray') * (1 - v.pc); },
   malla() {
     const { R, n2, ic } = UI, r = C.resumen(), p = C.papa(), a = C.semActual(), hp = C.horPlan();
     return `<section class="b-bento">
-      <div class="b-t b-main">${ring(r.pct, 132, 14)}<div class="b-rc"><b>${r.pct}%</b><span>${r.c} de ${r.tot} créditos</span></div></div>
-      <div class="b-t"><span>PAPA</span><b>${n2(p.v)}</b><small>${p.c} créditos cursados</small></div>
-      <div class="b-t acc"><span>Disponibles</span><b>${r.dis}</b><small>puedes inscribirlas</small></div>
-      <div class="b-t wide"><span>${a.despues ? 'Semestre ' + a.s.nombre + ' terminado' : 'Semana ' + a.semana + ' de ' + a.s.semanas}</span><div class="b-weeks">${Array.from({ length: a.s.semanas }, (_, i) => `<i class="${i < a.semana ? 'on' : ''}"></i>`).join('')}</div><small>${hp.length ? hp.length + ' materias en tu plan ' + C.S.hor.plan : 'Tu horario está vacío'}</small></div>
+      <div class="b-t b-main">${ring(r.pct, 132, 14)}<div class="b-rc"><b data-b="pct">${r.pct}%</b><span><span data-b="c">${r.c}</span> de ${r.tot} créditos</span></div></div>
+      <div class="b-t"><span>PAPA</span><b data-b="papa">${n2(p.v)}</b><small>${p.c} créditos cursados</small></div>
+      <div class="b-t acc"><span>Disponibles</span><b data-b="dis">${r.dis}</b><small>puedes inscribirlas</small></div>
+      <div class="b-t wide"><span>${a.antes ? 'Semestre ' + a.s.nombre + ' empieza el ' + C.fmt(C.pD(a.s.inicio)) : a.despues ? 'Semestre ' + a.s.nombre + ' terminado' : 'Semana ' + a.semana + ' de ' + a.s.semanas}</span><div class="b-weeks">${Array.from({ length: a.s.semanas }, (_, i) => `<i class="${i < a.semana ? 'on' : ''}"></i>`).join('')}</div><small>${hp.length ? hp.length + ' materias en tu plan ' + C.S.hor.plan : 'Tu horario está vacío'}</small></div>
     </section>
-    ${R.mallaTools()}${R.leyenda()}
-    ${R.sems().map(s => `<section class="sem b-sem"><header><span class="b-n">${s.i}</span><h3>Semestre ${s.i}</h3><span class="b-sp">${s.ap}/${s.l.length}</span></header><div class="mats">${s.l.map(SKIN.card).join('')}</div></section>`).join('')}`;
+    ${R.mallaTools()}${R.leyenda()}${R.hint}
+    ${R.sems().map(s => `<section class="sem b-sem"><header><span class="b-n">${s.i}</span><h3>Semestre ${s.i}</h3><span class="b-sp" data-sem="${s.i}">${s.ap}/${s.l.length}</span></header><div class="mats">${s.l.map(SKIN.card).join('')}</div></section>`).join('')}`;
   }
 };
 })();

@@ -35,13 +35,20 @@ function sheet(html, o = {}) {
   const w = document.createElement('div');
   w.className = 'sheet-wrap ' + (o.cls || '');
   w.innerHTML = `<div class="scrim" data-act="close"></div><section class="sheet" role="dialog" aria-modal="true" aria-label="${esc(o.title || 'Hoja')}"><div class="grab" aria-hidden="true"></div>${o.title ? `<header class="sh-head"><h2>${esc(o.title)}</h2><button class="icon-btn" data-act="close" aria-label="Cerrar">${ic('x')}</button></header>` : ''}<div class="sh-body">${html}</div></section>`;
+  w._prev = document.activeElement;
   $('#layer').appendChild(w); sheets.push(w);
   requestAnimationFrame(() => w.classList.add('on'));
   drag(w); document.documentElement.classList.add('has-sheet');
+  try { history.pushState({ sh: sheets.length }, ''); } catch (e) {}
+  setTimeout(() => { const f = $('.sh-body input, .sh-body textarea, .sh-body button, .sheet button', w); if (f && !f.matches('.sh-body input,.sh-body textarea')) $('.sheet', w).focus({ preventScroll: true }); }, 60);
+  $('.sheet', w).tabIndex = -1;
   return w;
 }
-function close(w = sheets[sheets.length - 1]) {
-  if (!w) return; sheets = sheets.filter(x => x !== w);
+let skipPop = 0;
+function close(w = sheets[sheets.length - 1], fromPop) {
+  if (!w || !sheets.includes(w)) return; sheets = sheets.filter(x => x !== w);
+  if (!fromPop) { try { if (history.state && history.state.sh) { skipPop++; history.back(); } } catch (e) {} }
+  w._onclose && w._onclose(); try { w._prev && w._prev.focus && w._prev.focus({ preventScroll: true }); } catch (e) {}
   w.classList.remove('on'); w.classList.add('off');
   setTimeout(() => w.remove(), 260);
   if (!sheets.length) document.documentElement.classList.remove('has-sheet');
@@ -56,7 +63,9 @@ function drag(w) {
 function confirmar(txt, ok = 'Aceptar', peligro = false) {
   return new Promise(res => {
     const w = sheet(`<p class="dlg-txt">${esc(txt)}</p><div class="dlg-row"><button class="btn ghost" data-r="0">Cancelar</button><button class="btn ${peligro ? 'danger' : 'solid'}" data-r="1">${esc(ok)}</button></div>`, { cls: 'dlg', title: 'Mallas' });
-    w.addEventListener('click', e => { const b = e.target.closest('[data-r]'); if (b) { close(w); res(b.dataset.r === '1'); } else if (e.target.closest('[data-act=close]')) res(false); });
+    let done = false; const fin = v => { if (!done) { done = true; res(v); } };
+    w._onclose = () => fin(false);
+    w.addEventListener('click', e => { const b = e.target.closest('[data-r]'); if (b) { fin(b.dataset.r === '1'); close(w); } });
   });
 }
 let tt;
@@ -71,17 +80,16 @@ R.portada = () => `<div class="portada">
   <div class="po-list">${C.MD.progs.map(p => `<button class="po-item" data-act="prog" data-id="${p.id}"><span>${esc(p.nombre)}</span><small>${p.sem.reduce((a, s) => a + s.mat.length, 0)} materias</small>${ic('chev', 18)}</button>`).join('')}</div>
   <p class="po-note">Hecha por estudiantes para estudiantes. No es una app oficial de la universidad y no tiene ánimo de lucro.</p><a class="opts-link" href="index.html">Ver las 3 opciones de diseño</a></div>`;
 
-R.cardMat = m => { const e = C.estado(m); return `<button class="mat k-${C.catK(m)} e-${e}" data-act="mat" data-id="${m.id}" aria-label="${esc(m.n)}, ${C.EST[e]}"><span class="mat-n">${esc(m.n)}</span><span class="mat-m"><b>${m.c} cr</b><i>${C.EST[e]}</i></span><span class="mat-dots" data-act="det" data-id="${m.id}" aria-label="Detalle">${ic('dots', 16)}</span></button>`; };
+R.cardMat = m => { const e = C.estado(m); return `<div role="button" tabindex="0" class="mat k-${C.catK(m)} e-${e}" data-act="mat" data-id="${m.id}" aria-label="${esc(m.n)}, ${C.EST[e]}. Toca para marcar aprobada"><span class="mat-n">${esc(m.n)}</span><span class="mat-m"><b>${m.c} cr</b><i>${C.EST[e]}</i></span><button class="mat-dots" data-act="det" data-id="${m.id}" aria-label="Detalle de ${esc(m.n)}">${ic('dots', 16)}</button></div>`; };
+R.semTxt = s => `${s.ap}/${s.l.length} · ${s.c} cr`;
+R.vals = () => { const r = C.resumen(), p = C.papa(), v = { c: r.c, pct: r.pct + '%', ap: r.ap, dis: r.dis, disc: r.disc, papa: n2(p.v), n: r.n, pc: r.pct / 100 }; r.porCat.forEach(x => { v[x.k[0] + 'c'] = x.c + '/' + x.t; v[x.k[0] + 'p'] = x.t ? x.c / x.t : 0; }); return v; };
 R.sems = () => { const ms = C.all(), out = []; for (let i = 1; i <= 10; i++) { const l = ms.filter(m => C.semOf(m) === i); if (l.length) out.push({ i, l, c: l.reduce((a, m) => a + m.c, 0), ap: l.filter(m => S.ap[m.id]).length }); } return out; };
 R.mallaTools = () => `<div class="tools"><button class="chip" data-act="buscar">${ic('search', 16)} Buscar</button><button class="chip ${S.plan ? 'on' : ''}" data-act="plan">${ic('route', 16)} Planificar</button><button class="chip ${S.conex ? 'on' : ''}" data-act="conex">${ic('link', 16)} Conexiones</button><button class="chip" data-act="reset">${ic('refresh', 16)} Reiniciar</button></div>`;
 R.leyenda = () => `<div class="ley">${['dis', 'par', 'blo', 'rep', 'ap'].map(k => `<span class="ley-i e-${k}"><i></i>${C.EST[k]}</span>`).join('')}</div>`;
-R.malla = () => { const r = C.resumen(), p = C.papa(); return `<section class="sum"><div class="sum-big"><b>${r.c}</b><span>de ${r.tot} créditos</span></div><div class="bar"><i style="width:${r.pct}%"></i></div>
-  <div class="kpis"><div><b>${r.ap}</b><span>aprobadas</span></div><div><b>${r.dis}</b><span>disponibles</span></div><div><b>${r.disc}</b><span>disciplinares</span></div><div><b>${n2(p.v)}</b><span>PAPA</span></div></div></section>
-  ${R.mallaTools()}${R.leyenda()}<p class="hint">Toca = aprobada · ⋮ = detalle, reprobada y cupos</p>
-  ${R.sems().map(s => `<section class="sem"><header><h3>Semestre ${s.i}</h3><span>${s.ap}/${s.l.length} · ${s.c} cr</span></header><div class="mats">${s.l.map(R.cardMat).join('')}</div></section>`).join('')}`; };
+R.hint = '<p class="hint">Toca una materia para marcarla como aprobada; usa ⋮ para ver requisitos, cupos o marcarla reprobada.</p>';
 
 R.detalle = id => {
-  const m = C.byId(id), e = C.estado(m), des = C.desbloquea(id), gs = C.grupos(m.cod, m.n);
+  const m = C.byId(id); if (!m) return '<p class="mut">No se encontró la materia.</p>'; const e = C.estado(m), des = C.desbloquea(id), gs = C.grupos(m.cod, m.n);
   return `<div class="det k-${C.catK(m)} e-${e}"><div class="det-top"><span class="tag">${esc(m.cat)}</span><h2>${esc(m.n)}</h2><p>${m.cod ? 'Código ' + esc(m.cod) + ' · ' : ''}${m.c} créditos · Semestre ${C.semOf(m)}</p><span class="pill e-${e}">${C.EST[e]}</span></div>
   <div class="det-act"><button class="btn solid" data-act="ap" data-id="${id}">${ic('check', 18)} ${S.ap[id] ? 'Quitar aprobada' : 'Marcar aprobada'}</button><button class="btn ghost" data-act="rep" data-id="${id}">${S.rep[id] ? 'Quitar reprobada' : 'Marcar reprobada'}</button></div>
   ${S.plan ? `<h4>Mover a semestre</h4><div class="seg">${Array.from({ length: 10 }, (_, i) => `<button class="${C.semOf(m) === i + 1 ? 'on' : ''}" data-act="mover" data-id="${id}" data-s="${i + 1}">${i + 1}</button>`).join('')}</div>` : ''}
@@ -93,11 +101,11 @@ R.detalle = id => {
 R.grupo = (cod, n, c, g) => `<div class="grp"><div><b>Grupo ${g.g}</b><span>${esc(g.prof)}</span><small>${g.bloques.map(b => `${C.DIAS[b.d]} ${b.h}–${b.f}`).join(' · ')} · Aula ${esc(g.aula)}</small></div><div class="grp-r"><span class="cupo ${g.libres < 4 ? 'poco' : ''}">${g.libres}/${g.cupo}</span><button class="btn small" data-act="horadd" data-cod="${esc(cod)}" data-n="${esc(n)}" data-c="${c}" data-g="${g.g}">${ic('plus', 16)} Horario</button></div></div>`;
 R.resenas = m => { const h = C.hash(m.n), st = 3 + h % 3; return `<div class="rev"><div class="rev-h"><b>${esc(C.grupos(m.cod, m.n)[0].prof)}</b><span>${'★'.repeat(st)}${'☆'.repeat(5 - st)}</span></div><p>${['Explica con calma y los parciales se parecen a los talleres.', 'Exigente, pero responde dudas por correo.', 'Las clases van rápido; conviene leer antes.'][h % 3]}</p></div><p class="ej">Reseñas de ejemplo: en la app son anónimas y vienen del servidor.</p>`; };
 
-R.promedio = () => { const p = C.papa(); return `<section class="sum"><div class="sum-big"><b>${n2(p.v)}</b><span>PAPA acumulado</span></div><div class="kpis two"><div><b>${p.c}</b><span>créditos cursados</span></div><div><b>${S.hist.length}</b><span>semestres</span></div></div></section>
-  <section class="card"><label class="row-t"><span>¿Te tocó hacer nivelación?</span><input type="checkbox" class="sw" data-act="niv" ${S.niv ? 'checked' : ''}></label>${S.niv ? `<p class="mut">Tus notas de nivelación cuentan como Semestre 0 en la malla.</p>${R.filas('niv', S.nivMats)}` : ''}</section>
-  ${S.hist.map((s, i) => `<section class="card hs"><header><input class="h-name" data-f="sem" data-i="${i}" value="${esc(s.nombre)}" aria-label="Nombre del semestre"><span class="papi">PAPI ${n2(C.papi(s))}</span><button class="icon-btn" data-act="delsem" data-i="${i}" aria-label="Eliminar semestre">${ic('trash', 18)}</button></header>${R.filas(i, s.mats)}</section>`).join('')}
+R.promedio = () => { const p = C.papa(); return `<section class="sum"><div class="sum-big"><b data-pb="papa">${n2(p.v)}</b><span>PAPA acumulado</span></div><div class="kpis two"><div><b data-pb="c">${p.c}</b><span>créditos cursados</span></div><div><b>${S.hist.length}</b><span>semestres</span></div></div></section>
+  <section class="card"><label class="row-t"><span>¿Te tocó hacer nivelación?</span><input type="checkbox" class="sw" data-act="niv" ${S.niv ? 'checked' : ''}></label>${S.niv ? `<p class="mut">Se guardan aparte y no cuentan en el PAPA.</p>${R.filas('niv', S.nivMats)}` : ''}</section>
+  ${S.hist.map((s, i) => `<section class="card hs"><header><input class="h-name" data-f="sem" data-i="${i}" value="${esc(s.nombre)}" aria-label="Nombre del semestre"><span class="papi" data-papi="${i}">PAPI ${n2(C.papi(s))}</span><button class="icon-btn" data-act="delsem" data-i="${i}" aria-label="Eliminar semestre">${ic('trash', 18)}</button></header>${R.filas(i, s.mats)}</section>`).join('')}
   <button class="btn add" data-act="addsem">${ic('plus', 18)} Añadir semestre</button>`; };
-R.filas = (i, ms) => `<div class="filas"><div class="fila th"><span>Materia</span><span>Cr</span><span>Nota</span><span></span></div>${ms.map((m, j) => `<div class="fila"><input data-f="n" data-i="${i}" data-j="${j}" value="${esc(m.n)}" placeholder="Materia" aria-label="Materia"><input data-f="c" data-i="${i}" data-j="${j}" value="${esc(m.c)}" inputmode="numeric" aria-label="Créditos"><input data-f="nota" data-i="${i}" data-j="${j}" value="${esc(m.nota)}" inputmode="decimal" aria-label="Nota"><button class="icon-btn" data-act="delmat" data-i="${i}" data-j="${j}" aria-label="Quitar">${ic('x', 16)}</button></div>`).join('')}<button class="btn ghost small" data-act="addmat" data-i="${i}">${ic('plus', 16)} Materia</button></div>`;
+R.filas = (i, ms) => `<div class="filas"><div class="fila th"><span>Materia</span><span>Cr</span><span>Nota</span><span></span></div>${ms.map((m, j) => `<div class="fila"><input data-f="n" data-i="${i}" data-j="${j}" value="${esc(m.n)}" placeholder="Materia" aria-label="Materia"><input data-f="c" data-i="${i}" data-j="${j}" value="${esc(m.c)}" inputmode="numeric" aria-label="Créditos"><input data-f="nota" data-i="${i}" data-j="${j}" value="${esc(m.nota)}" inputmode="decimal" placeholder="0–5" aria-label="Nota de 0 a 5"><button class="icon-btn" data-act="delmat" data-i="${i}" data-j="${j}" aria-label="Quitar">${ic('x', 16)}</button></div>`).join('')}<button class="btn ghost small" data-act="addmat" data-i="${i}">${ic('plus', 16)} Materia</button></div>`;
 
 R.agr = () => {
   const ms = C.all();
@@ -105,11 +113,13 @@ R.agr = () => {
   const g = {}; ms.filter(m => m.cat !== 'Libre').forEach(m => { (g[m.agr || m.cat] = g[m.agr || m.cat] || { t: m.agr || m.cat, type: m.cat === 'Disciplinar' ? 'disciplinar' : 'fundamentacion', mats: [] }).mats.push({ id: m.id, n: m.n, c: m.c, ob: true, ap: !!S.ap[m.id] }); });
   return Object.values(g).map(a => Object.assign(a, { req: a.mats.reduce((s, m) => s + m.c, 0) }));
 };
-R.programa = () => `<p class="lead">Cuánto llevas de cada agrupación del plan. Toca una materia para marcarla.</p>${R.agr().map(a => { const c = a.mats.filter(m => m.ap).reduce((s, m) => s + m.c, 0), pc = Math.min(100, Math.round(c / (a.req || 1) * 100)); return `<section class="card agr t-${a.type}"><header><h3>${esc(a.t.charAt(0) + a.t.slice(1).toLowerCase())}</h3><span>${c}/${a.req} cr</span></header><div class="bar"><i style="width:${pc}%"></i></div><ul class="agr-l">${a.mats.map(m => `<li><button class="agr-m ${m.ap ? 'ap' : ''}" data-act="agrm" data-id="${m.id}"><i>${ic('check', 14)}</i><span>${esc(m.n)}</span><small>${m.c} cr${m.ob ? '' : ' · optativa'}</small></button></li>`).join('')}</ul></section>`; }).join('')}${S.prog === 'quimica' ? `<section class="card agr"><h3>Profundización</h3><p class="mut">Estas asignaturas están en la Tabla 19 del Proyecto Educativo del Programa. Se sugiere cursarlas como parte de la libre elección, y en ellas existe la opción de práctica estudiantil.</p></section>` : ''}`;
+R.programa = () => `<p class="lead">Cuánto llevas de cada agrupación del plan. Toca una materia para marcarla.</p>${R.agr().map(a => { const c = a.mats.filter(m => m.ap).reduce((s, m) => s + m.c, 0), pc = Math.min(100, Math.round(c / (a.req || 1) * 100)); return `<section class="card agr t-${a.type}"><header><h3>${esc(a.t.charAt(0) + a.t.slice(1).toLowerCase())}</h3><span>${c}/${a.req} cr</span></header><div class="bar"><i style="--p:${pc / 100}"></i></div><ul class="agr-l">${a.mats.map(m => `<li><button class="agr-m ${m.ap ? 'ap' : ''}" data-act="agrm" data-id="${m.id}"><i>${ic('check', 14)}</i><span>${esc(m.n)}</span><small>${m.c} cr${m.ob ? '' : ' · optativa'}</small></button></li>`).join('')}</ul></section>`; }).join('')}${S.prog === 'quimica' ? `<section class="card agr"><h3>Profundización</h3><p class="mut">Estas asignaturas están en la Tabla 19 del Proyecto Educativo del Programa. Se sugiere cursarlas como parte de la libre elección, y en ellas existe la opción de práctica estudiantil.</p></section>` : ''}`;
 
-let lq = '', lsolo = false;
-R.libre = () => { const l = C.LIBRE.filter(x => (!lsolo || x.prog) && (x.n + x.cod).toLowerCase().includes(lq.toLowerCase())); return `<div class="lib-bar"><select aria-label="Catálogo"><option>Sede Bogotá · todas</option><option>2CLE · Componente de libre elección</option><option>4CLE · Componente de libre elección</option></select><div class="field">${ic('search', 18)}<input id="lq" value="${esc(lq)}" placeholder="Buscar por nombre o código" data-act="lq"></div><label class="row-t small"><span>Ocultar sin programar</span><input type="checkbox" class="sw" data-act="lsolo" ${lsolo ? 'checked' : ''}></label></div>
-  <p class="mut cnt">${l.length} materias</p><div class="lib">${l.map(x => `<button class="lib-i ${x.prog ? '' : 'np'}" data-act="libi" data-cod="${x.cod}"><b>${esc(x.n)}</b><span>${x.cod} · ${x.c} cr${x.prog ? '' : ' · sin programar'}</span>${ic('chev', 18)}</button>`).join('')}</div>${EJ}`; };
+let lq = '', lsolo = false, lf = 0;
+R.libList = () => C.LIBRE.filter(x => (!lsolo || x.prog) && (lf === 0 || C.hash(x.n) % 2 === lf - 1) && (x.n + x.cod).toLowerCase().includes(lq.toLowerCase()));
+R.libItems = l => l.map(x => `<button class="lib-i ${x.prog ? '' : 'np'}" data-act="libi" data-cod="${x.cod}"><b>${esc(x.n)}</b><span>${x.cod} · ${x.c} cr${x.prog ? '' : ' · sin programar'}</span>${ic('chev', 18)}</button>`).join('');
+R.libre = () => { const l = R.libList(); return `<div class="lib-bar"><select id="lf" aria-label="Catálogo">${['Sede Bogotá · todas', '2CLE · Componente de libre elección', '4CLE · Componente de libre elección'].map((t, i) => `<option value="${i}" ${lf === i ? 'selected' : ''}>${t}</option>`).join('')}</select><div class="field">${ic('search', 18)}<input id="lq" value="${esc(lq)}" placeholder="Buscar por nombre o código" data-act="lq"></div><label class="row-t small"><span>Ocultar sin programar</span><input type="checkbox" class="sw" data-act="lsolo" ${lsolo ? 'checked' : ''}></label></div>
+  <p class="mut cnt">${l.length} materias</p><div class="lib">${R.libItems(l)}</div>${EJ}`; };
 
 R.horario = () => { const p = C.horPlan(), ch = C.choques(), cr = p.reduce((a, x) => a + +x.c, 0), H0 = 6, H1 = 22;
   const blk = p.flatMap((it, k) => it.g.bloques.map(b => { const cl = ch.some(([a, c]) => (a.it === it && a.d === b.d && a.h === b.h) || (c.it === it && c.d === b.d && c.h === b.h)); return `<div class="blk c${k % 6} ${cl ? 'clash' : ''}" style="--d:${b.d};--h:${b.h - H0};--l:${b.f - b.h}"><b>${esc(it.n)}</b><small>${b.h}–${b.f}</small></div>`; })).join('');
@@ -118,7 +128,7 @@ R.horario = () => { const p = C.horPlan(), ch = C.choques(), cr = p.reduce((a, x
   <div class="h-sum"><span>${p.length} materias · ${cr} créditos</span><span class="h-tools"><button class="icon-btn" data-act="hcopy" aria-label="Copiar">${ic('copy', 18)}</button><button class="icon-btn" data-act="hclear" aria-label="Vaciar">${ic('trash', 18)}</button></span></div>
   ${ch.length ? `<div class="warn">${ic('alert', 18)} ${ch.length} choque${ch.length > 1 ? 's' : ''}: ${ch.map(([a, b]) => `${esc(a.it.n)} y ${esc(b.it.n)} el ${C.DIAS[a.d]}`).join('; ')}</div>` : ''}
   <div class="cal" style="--rows:${H1 - H0}"><div class="cal-h"><span></span>${C.DIAS.map(d => `<span>${d}</span>`).join('')}</div><div class="cal-b"><div class="cal-t">${Array.from({ length: H1 - H0 }, (_, i) => `<span>${H0 + i}</span>`).join('')}</div><div class="cal-g">${blk}</div></div></div>
-  ${p.length ? `<ul class="h-list">${p.map((it, k) => `<li class="c${k % 6}"><i></i><div><b>${esc(it.n)}</b><small>Grupo ${it.g.g} · ${esc(it.g.prof)} · ${it.c} cr</small></div><button class="icon-btn" data-act="hdel" data-cod="${esc(it.cod)}" aria-label="Quitar">${ic('x', 16)}</button></li>`).join('')}</ul>` : '<p class="empty">Busca una materia arriba o toca «Horario» en el detalle de una materia de la malla.</p>'}${EJ}`; };
+  ${p.length ? `<ul class="h-list">${p.map((it, k) => `<li class="c${k % 6}"><i></i><div><b>${esc(it.n)}</b><small>Grupo ${it.g.g} · ${esc(it.g.prof)} · ${it.c} cr</small></div><button class="icon-btn" data-act="hdel" data-cod="${esc(C.hkey(it))}" aria-label="Quitar ${esc(it.n)}">${ic('x', 16)}</button></li>`).join('')}</ul>` : '<p class="empty">Busca una materia arriba o toca «Horario» en el detalle de una materia de la malla.</p>'}${EJ}`; };
 
 let calM = null;
 R.info = () => { const a = C.semActual(), ev = C.eventos(), t = C.hoy(); if (!calM) calM = new Date(t.getFullYear(), t.getMonth(), 1);
@@ -126,15 +136,15 @@ R.info = () => { const a = C.semActual(), ev = C.eventos(), t = C.hoy(); if (!ca
   const evd = d => ev.filter(e => e.f ? d >= e.d && d <= e.f : +e.d === +d);
   const prox = ev.filter(e => (e.f || e.d) >= t).slice(0, 6);
   const pct = Math.round(a.semana / a.s.semanas * 100);
-  return `<section class="hero-sem"><span class="tag">Semestre ${esc(a.s.nombre)}</span><h2>${a.antes ? 'Empieza el ' + C.fmt(C.pD(a.s.inicio)) : a.despues ? 'Clases terminadas' : 'Semana ' + a.semana + ' de ' + a.s.semanas}</h2><div class="bar"><i style="width:${a.antes ? 0 : a.despues ? 100 : pct}%"></i></div><p>${a.despues ? 'Notas al 100% hasta el ' + C.fmt(C.pD(a.s.cierreFin)) : 'Clases hasta el ' + C.fmt(C.pD(a.s.fin))}</p></section>
+  return `<section class="hero-sem"><span class="tag">Semestre ${esc(a.s.nombre)}</span><h2>${a.antes ? 'Empieza el ' + C.fmt(C.pD(a.s.inicio)) : a.despues ? 'Clases terminadas' : 'Semana ' + a.semana + ' de ' + a.s.semanas}</h2><div class="bar"><i style="--p:${a.antes ? 0 : a.despues ? 1 : pct / 100}"></i></div><p>${a.despues ? 'Notas al 100% hasta el ' + C.fmt(C.pD(a.s.cierreFin)) : 'Clases hasta el ' + C.fmt(C.pD(a.s.fin))}</p></section>
   <section class="card"><header class="cal-nav"><button class="icon-btn" data-act="mes" data-d="-1" aria-label="Mes anterior">${ic('chev', 18)}</button><h3>${cap(calM.toLocaleDateString('es-CO', { month: 'long', year: 'numeric' }))}</h3><button class="icon-btn" data-act="mes" data-d="1" aria-label="Mes siguiente">${ic('chev', 18)}</button></header>
   <div class="month">${['L', 'M', 'M', 'J', 'V', 'S', 'D'].map(d => `<b>${d}</b>`).join('')}${'<span></span>'.repeat(off)}${Array.from({ length: dim }, (_, i) => { const d = new Date(y, mo, i + 1), es = evd(d); return `<span class="${+d === +t ? 'hoy' : ''} ${es.length ? 'ev' : ''}" style="${es.length ? '--ev:' + C.MD.ev[es[0].t].c : ''}" title="${esc(es.map(e => C.MD.ev[e.t].n).join(', '))}">${i + 1}</span>`; }).join('')}</div></section>
   <section class="card"><h3>Próximas fechas</h3><ul class="evs">${prox.map(e => `<li><i style="background:${C.MD.ev[e.t].c}"></i><span>${esc(C.MD.ev[e.t].n)}</span><small>${C.fmt(e.d)}${e.f ? ' – ' + C.fmt(e.f) : ''}</small></li>`).join('')}</ul></section>
-  <section class="card emerg"><h3>${ic('alert', 18)} En caso de emergencia</h3><p>Dentro del campus: Servicio de Atención Prioritaria, Edificio de Genética.</p><ul class="tel"><li><span>Salud mental · CPRAE</span><b>(601) 316 5000 ext. 88888</b></li><li><span>Póliza estudiantil · Positiva</span><b>#533 · 018000 111170</b></li><li><span>Emergencias Bogotá</span><b>123</b></li><li><span>Línea 106 · salud mental</span><b>106</b></li></ul><p class="mut">Verifica siempre en los canales oficiales.</p></section>
+  <section class="card emerg"><h3>${ic('alert', 18)} En caso de emergencia</h3><p>Dentro del campus: Servicio de Atención Prioritaria, Edificio de Genética.</p><ul class="tel"><li><span>Salud mental · CPRAE</span><a href="tel:6013165000,88888">(601) 316 5000 ext. 88888</a></li><li><span>Póliza estudiantil · Positiva</span><a href="tel:018000111170">#533 · 018000 111170</a></li><li><span>Emergencias Bogotá</span><a href="tel:123">123</a></li><li><span>Línea 106 · salud mental</span><a href="tel:106">106</a></li></ul><p class="mut">Verifica siempre en los canales oficiales.</p></section>
   <section class="card"><h3>Trámites</h3><a class="lnk" href="https://procesofibog.unal.edu.co" target="_blank" rel="noopener"><div><b>Cupo FIBOG · sobrecupo</b><span>procesofibog.unal.edu.co</span></div>${ic('chev', 18)}</a></section>
   <section class="card"><header class="row-t"><h3>Mis enlaces</h3><button class="btn small" data-act="addlink">${ic('plus', 16)} Guardar</button></header>${S.links.length ? S.links.map((l, i) => `<div class="lnk"><a href="${esc(/^https?:\/\//.test(l.u) ? l.u : 'https://' + l.u)}" target="_blank" rel="noopener"><b>${esc(l.t)}</b><span>${esc(l.u)}</span></a><button class="icon-btn" data-act="dellink" data-i="${i}" aria-label="Quitar">${ic('x', 16)}</button></div>`).join('') : '<p class="mut">Guarda aquí los enlaces que más usas.</p>'}</section>
   <section class="card"><h3>${ic('save', 18)} Respaldo</h3><p class="mut">Tu avance vive en este teléfono. Guárdalo para pasarlo a otro o no perderlo.</p><div class="dlg-row"><button class="btn solid" data-act="export">Copiar respaldo</button><button class="btn ghost" data-act="import">Restaurar</button></div></section>
-  <section class="card thanks"><h3>${ic('heart', 18)} Gracias</h3><p>A los amigos que probaron cada versión y encontraron los errores que nadie más vio.</p></section>`; };
+  <section class="card thanks"><h3>${ic('heart', 18)} Gracias</h3><p>A los amigos que probaron cada versión y encontraron los errores que nadie más vio.</p></section><p class="po-note">Mallas es hecha por estudiantes para estudiantes, sin ánimo de lucro. No es una app oficial de la universidad.</p>`; };
 
 R.ajustes = () => `<div class="set">
   <div class="set-g">${[['theme', 'moon', 'Tema', { auto: 'Automático', light: 'Claro', dark: 'Oscuro' }[S.theme]], ['personal', 'palette', 'Personalizar', ''], ['cambiar', 'swap', 'Cambiar de carrera', C.prog().nombre.replace('Ingeniería ', 'Ing. ')], ['respaldo', 'save', 'Respaldo', '']].map(R.setRow).join('')}</div>
@@ -147,10 +157,10 @@ R.setRow = ([k, i, t, v]) => `<button class="set-r" data-act="set" data-k="${k}"
 function upd() {
   const w = sheet('<div class="upd" id="upd"></div>', { title: 'Actualizaciones', cls: 'up' }), box = $('#upd', w);
   const st = (h) => { box.innerHTML = h; };
-  st(`<div class="upd-ic spin">${ic('refresh', 28)}</div><h3>Buscando…</h3><p class="mut">Revisando si hay una versión nueva.</p>`);
+  st(`<div class="upd-ic spin">${ic('refresh', 28)}</div><h3>Buscando…</h3><p class="mut">Simulación: en la app revisa las versiones publicadas en GitHub.</p>`);
   setTimeout(() => { if (!box.isConnected) return; st(`<div class="upd-ic">${ic('down', 28)}</div><h3>Versión 0.2.1 disponible</h3><ul class="notes"><li>Pantallas más rápidas al cambiar de pestaña</li><li>Arreglo en el horario con choques de sábado</li><li>Fechas del semestre 2027-1</li></ul><p class="mut">Pesa 3,1 MB. Tus datos se quedan como están.</p><div class="dlg-row"><button class="btn ghost" data-act="close">Más tarde</button><button class="btn solid" id="dl">Descargar</button></div>`);
-    $('#dl', box).onclick = () => { let p = 0; st(`<div class="upd-ic">${ic('down', 28)}</div><h3>Descargando</h3><div class="bar big"><i id="pg" style="width:0"></i></div><p class="mut" id="pt">0 %</p>`);
-      const iv = setInterval(() => { p = Math.min(100, p + 7 + Math.random() * 9); const g = $('#pg', box); if (!g) return clearInterval(iv); g.style.width = p + '%'; $('#pt', box).textContent = Math.round(p) + ' %'; if (p >= 100) { clearInterval(iv); st(`<div class="upd-ic ok">${ic('check', 28)}</div><h3>Lista para instalar</h3><p class="mut">Android te pedirá confirmar la instalación. En este prototipo no se instala nada.</p><div class="dlg-row"><button class="btn solid" data-act="close">Instalar</button></div>`); } }, 220); };
+    $('#dl', box).onclick = () => { let p = 0; st(`<div class="upd-ic">${ic('down', 28)}</div><h3>Descargando</h3><div class="bar big"><i id="pg" style="--p:0"></i></div><p class="mut" id="pt">0 %</p>`);
+      const iv = setInterval(() => { p = Math.min(100, p + 7 + Math.random() * 9); const g = $('#pg', box); if (!g) return clearInterval(iv); g.style.setProperty('--p', p / 100); $('#pt', box).textContent = Math.round(p) + ' %'; if (p >= 100) { clearInterval(iv); st(`<div class="upd-ic ok">${ic('check', 28)}</div><h3>Lista para instalar</h3><p class="mut">Android te pedirá confirmar la instalación. En este prototipo no se instala nada.</p><div class="dlg-row"><button class="btn solid" data-act="close">Instalar</button></div>`); } }, 220); };
   }, 1300);
 }
 
@@ -169,14 +179,16 @@ function render(dir = 0) {
   SK.after && SK.after(tab);
 }
 function lens() { const on = $('#dock .tab.on'), L = $('#dock .lens'); if (on && L) { L.style.width = on.offsetWidth + 'px'; L.style.transform = `translateX(${on.offsetLeft}px)`; } }
-function go(k) { if (k === tab) { scrollTo({ top: 0, behavior: 'smooth' }); return; } const d = TABS.findIndex(t => t[0] === k) > TABS.findIndex(t => t[0] === tab) ? 1 : -1; tab = k; history.replaceState(null, '', '#' + k); vib(6); scrollTo(0, 0); render(d); }
+function go(k) { if (k === tab) { top0(); return; } const d = TABS.findIndex(t => t[0] === k) > TABS.findIndex(t => t[0] === tab) ? 1 : -1; tab = k; history.replaceState(null, '', '#' + k); vib(6); scrollTo(0, 0); render(d); }
 function rerender() { const y = scrollY; render(); scrollTo(0, y); }
-function applyTheme() { const d = S.theme === 'dark' || (S.theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches); document.documentElement.classList.toggle('dark', d); }
+function applyTheme() { const d = S.theme === 'dark' || (S.theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches); document.documentElement.classList.toggle('dark', d); const m = $('meta[name=theme-color]'); if (m) m.content = getComputedStyle(document.body).getPropertyValue('--bg').trim() || (d ? '#111' : '#fff'); }
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const top0 = () => scrollTo({ top: 0, behavior: calm() ? 'auto' : 'smooth' });
 
 /* ---------- acciones ---------- */
 const A = {
   tab: b => go(b.dataset.k), close: () => close(), ajustes: () => sheet(R.ajustes(), { title: 'Ajustes', cls: 'aj' }),
-  prog: b => { S.prog = b.dataset.id; S.mov = {}; save(); tab = 'malla'; render(1); if (sheets.length) sheets.slice().forEach(close); toast(C.prog().nombre); },
+  prog: b => { S.prog = b.dataset.id; S.mov = {}; save(); SK.onProg && SK.onProg(); tab = 'malla'; render(1); if (sheets.length) sheets.slice().forEach(w => close(w)); toast(C.prog().nombre); },
   mat: (b, e) => { if (e.target.closest('.mat-dots')) return A.det(b); if (S.conex) return conex(b.dataset.id); C.toggleAp(b.dataset.id); vib(); patchMalla(); },
   det: b => { const s = sheets.find(w => w.classList.contains('dt')); if (s) close(s); sheet(R.detalle(b.dataset.id), { cls: 'dt', title: ' ' }); },
   ap: b => { C.toggleAp(b.dataset.id); vib(); refreshDet(b.dataset.id); patchMalla(); },
@@ -188,15 +200,15 @@ const A = {
   buscar: () => { const w = sheet(`<div class="field">${ic('search', 18)}<input id="sq" placeholder="Nombre o código" autocomplete="off"></div><div id="sr" class="sr"></div>`, { title: 'Buscar materia', cls: 'bs' }); const i = $('#sq', w), out = $('#sr', w); const f = () => { const q = i.value.toLowerCase(); out.innerHTML = C.all().filter(m => !q || (m.n + m.cod).toLowerCase().includes(q)).slice(0, 40).map(m => `<button class="sr-i" data-act="det" data-id="${m.id}"><span class="dot k-${C.catK(m)}"></span><b>${esc(m.n)}</b><small>Sem ${C.semOf(m)} · ${C.EST[C.estado(m)]}</small></button>`).join(''); }; i.oninput = f; f(); setTimeout(() => i.focus(), 280); },
   horadd: b => { const g = C.grupos(b.dataset.cod, b.dataset.n).find(x => x.g === +b.dataset.g); C.horAdd(b.dataset.cod, b.dataset.n, b.dataset.c, g); vib(); toast(`Agregada al plan ${S.hor.plan}`); if (tab === 'horario') rerender(); if (sheets.length && !sheets[sheets.length - 1].classList.contains('dt')) close(); },
   niv: b => { S.niv = b.checked; if (S.niv && !S.nivMats.length) S.nivMats.push({ n: 'Matemáticas Básicas', c: 4, nota: '' }); save(); rerender(); },
-  addsem: () => { const n = S.hist.length; S.hist.push({ id: 's' + Date.now(), nombre: `Semestre ${n + 1}`, mats: [{ n: '', c: 3, nota: '' }] }); save(); rerender(); scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' }); },
+  addsem: () => { const n = S.hist.length; S.hist.push({ id: 's' + Date.now(), nombre: `Semestre ${n + 1}`, mats: [{ n: '', c: 3, nota: '' }] }); save(); rerender(); scrollTo({ top: document.body.scrollHeight, behavior: calm() ? 'auto' : 'smooth' }); },
   delsem: async b => { if (await confirmar('¿Eliminar este semestre y todas sus notas?', 'Eliminar', true)) { S.hist.splice(+b.dataset.i, 1); save(); rerender(); } },
   addmat: b => { lista(b.dataset.i).push({ n: '', c: 3, nota: '' }); save(); rerender(); },
   delmat: b => { lista(b.dataset.i).splice(+b.dataset.j, 1); save(); rerender(); },
-  agrm: b => { const id = b.dataset.id; if (S.ap[id]) delete S.ap[id]; else S.ap[id] = 1; save(); vib(); rerender(); },
-  lsolo: b => { lsolo = b.checked; rerender(); },
+  agrm: b => { C.toggleAp(b.dataset.id); vib(); rerender(); },
+  lsolo: b => { lsolo = b.checked; libPatch(); },
   libi: b => { const x = C.LIBRE.find(l => l.cod === b.dataset.cod); sheet(`<div class="det k-L"><div class="det-top"><span class="tag">Libre elección</span><h2>${esc(x.n)}</h2><p>Código ${x.cod} · ${x.c} créditos</p></div>${x.prog ? `<h4>Grupos</h4>${C.grupos(x.cod, x.n).map(g => R.grupo(x.cod, x.n, x.c, g)).join('')}` : '<p class="mut">Esta materia no está programada este semestre.</p>'}${EJ}</div>`, { cls: 'dt', title: ' ' }); },
   hplan: b => { S.hor.plan = b.dataset.k; save(); rerender(); },
-  hdel: b => { const p = C.horPlan(), i = p.findIndex(x => x.cod === b.dataset.cod); p.splice(i, 1); save(); rerender(); },
+  hdel: b => { const p = C.horPlan(), i = p.findIndex(x => C.hkey(x) === b.dataset.cod); if (i < 0) return; p.splice(i, 1); save(); rerender(); },
   hclear: async () => { if (C.horPlan().length && await confirmar(`¿Vaciar el plan ${S.hor.plan}?`, 'Vaciar', true)) { S.hor[S.hor.plan] = []; save(); rerender(); } },
   hcopy: () => { const t = C.horPlan().map(x => `${x.n} (G${x.g.g}): ${x.g.bloques.map(b => `${C.DIAS[b.d]} ${b.h}-${b.f}`).join(', ')}`).join('\n') || 'Plan vacío'; copiar(t, 'Horario copiado'); },
   hsel: b => { const it = b.dataset; sheet(`<div class="det"><div class="det-top"><h2>${esc(it.n)}</h2><p>${it.cod ? 'Código ' + esc(it.cod) + ' · ' : ''}${it.c} créditos</p></div><h4>Elige un grupo</h4>${C.grupos(it.cod, it.n).map(g => R.grupo(it.cod, it.n, it.c, g)).join('')}${EJ}</div>`, { cls: 'gs', title: ' ' }); },
@@ -204,7 +216,7 @@ const A = {
   addlink: () => { const w = sheet(`<form id="lf" class="form"><label>Nombre<input id="lt" required placeholder="Ej. Moodle"></label><label>Dirección<input id="lu" required placeholder="ejemplo.com" inputmode="url"></label><button class="btn solid">Guardar</button></form>`, { title: 'Guardar enlace' }); $('#lf', w).onsubmit = e => { e.preventDefault(); S.links.push({ t: $('#lt', w).value.trim(), u: $('#lu', w).value.trim() }); save(); close(w); rerender(); toast('Enlace guardado'); }; },
   dellink: b => { S.links.splice(+b.dataset.i, 1); save(); rerender(); },
   export: () => copiar(JSON.stringify({ app: 'mallas', v: 1, datos: S }), 'Respaldo copiado. Pégalo en una nota o un chat contigo.'),
-  import: () => { const w = sheet(`<form id="if" class="form"><label>Pega aquí tu respaldo<textarea id="it" rows="5" required></textarea></label><button class="btn solid">Restaurar</button></form>`, { title: 'Restaurar respaldo' }); $('#if', w).onsubmit = async e => { e.preventDefault(); try { const j = JSON.parse($('#it', w).value); if (j.app !== 'mallas') throw 0; if (!(await confirmar('Esto reemplaza lo que tienes ahora en el teléfono.', 'Restaurar', true))) return; Object.assign(S, j.datos); save(); close(w); render(); toast('Respaldo restaurado'); } catch (x) { toast('Ese texto no es un respaldo de Mallas'); } }; },
+  import: () => { const w = sheet(`<form id="if" class="form"><label>Pega aquí tu respaldo<textarea id="it" rows="5" required></textarea></label><button class="btn solid">Restaurar</button></form>`, { title: 'Restaurar respaldo' }); $('#if', w).onsubmit = async e => { e.preventDefault(); try { const j = JSON.parse($('#it', w).value); if (j.app !== 'mallas') throw 0; if (!(await confirmar('Esto reemplaza lo que tienes ahora en el teléfono.', 'Restaurar', true))) return; const n = C.sanear(j.datos); Object.keys(S).forEach(k => delete S[k]); Object.assign(S, n); save(); close(w); SK.onProg && SK.onProg(); render(); toast('Respaldo restaurado'); } catch (x) { toast('Ese texto no es un respaldo de Mallas'); } }; },
   set: b => SET[b.dataset.k](),
   theme: b => { S.theme = b.dataset.v; save(); applyTheme(); $$('.seg [data-act=theme]').forEach(x => x.classList.toggle('on', x === b)); rerender(); },
   opt: b => { location.href = b.dataset.href; }
@@ -223,16 +235,27 @@ A.conex2 = b => { S.conex = b.checked; save(); rerender(); }; A.plan2 = b => { S
 const lista = i => i === 'niv' ? S.nivMats : S.hist[+i].mats;
 function copiar(t, msg) { const ok = () => toast(msg), no = () => { sheet(`<p class="mut">Mantén presionado para copiar.</p><textarea class="cp" rows="6" readonly>${esc(t)}</textarea>`, { title: 'Copiar' }); }; try { navigator.clipboard.writeText(t).then(ok, no); } catch (e) { no(); } }
 function refreshDet(id) { const w = sheets.find(s => s.classList.contains('dt')); if (w) $('.sh-body', w).innerHTML = R.detalle(id); }
-function patchMalla() { if (tab !== 'malla') return; const y = scrollY; const v = $('#view'); v.innerHTML = (SK.malla || R.malla)(); scrollTo(0, y); SK.after && SK.after('malla'); }
-function conex(id) { const m = C.byId(id); $$('.mat').forEach(el => { const x = el.dataset.id; el.classList.toggle('cx-self', x === id); el.classList.toggle('cx-req', m.r.includes(x)); el.classList.toggle('cx-des', C.byId(x).r.includes(id)); el.classList.toggle('cx-dim', x !== id && !m.r.includes(x) && !C.byId(x).r.includes(id)); }); toast(`${m.n}: pide ${m.r.length}, abre ${C.desbloquea(id).length}`); vib(); }
+/* al marcar: solo cambian las tarjetas afectadas y los números, así se ven sus transiciones */
+function patchMalla() {
+  if (tab !== 'malla') return; const card = SK.card || R.cardMat, t = document.createElement('div');
+  $$('#view .mat').forEach(el => { const m = C.byId(el.dataset.id); if (!m) return; t.innerHTML = card(m); const n = t.firstElementChild; if (n.className !== el.className || n.innerHTML !== el.innerHTML) { el.className = n.className; el.innerHTML = n.innerHTML; el.setAttribute('aria-label', n.getAttribute('aria-label')); } });
+  const v = R.vals(); $$('#view [data-b]').forEach(el => { el.textContent = v[el.dataset.b]; }); $$('#view [data-bp]').forEach(el => el.style.setProperty('--p', v[el.dataset.bp]));
+  const ss = R.sems(); $$('#view [data-sem]').forEach(el => { const s = ss.find(x => x.i === +el.dataset.sem); if (s) el.textContent = (SK.semTxt || R.semTxt)(s); }); $$('#view [data-semp]').forEach(el => { const s = ss.find(x => x.i === +el.dataset.semp); if (s) { el.style.setProperty('--p', s.ap / s.l.length * 100 + '%'); el.parentElement.classList.toggle('done', s.ap === s.l.length); } });
+  SK.patch && SK.patch(v);
+}
+function conex(id) { const m = C.byId(id), req = m.r.map(C.ref).filter(Boolean).map(x => x.id); $$('.mat').forEach(el => { const x = el.dataset.id, xm = C.byId(x), r = req.includes(x), d = xm && C.pide(xm, id); el.classList.toggle('cx-self', x === id); el.classList.toggle('cx-req', r); el.classList.toggle('cx-des', !!d); el.classList.toggle('cx-dim', x !== id && !r && !d); }); toast(`${m.n}: pide ${m.r.length}, abre ${C.desbloquea(id).length}`); vib(); }
 
 document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (!b) { if (S.conex && !e.target.closest('.sheet')) $$('.mat').forEach(el => el.className = el.className.replace(/ ?cx-\w+/g, '')); return; } const a = A[b.dataset.act]; if (a && b.type !== 'checkbox' && b.tagName !== 'INPUT') { e.preventDefault(); a(b, e); } });
-document.addEventListener('change', e => { const b = e.target; if (b.matches('input[type=checkbox][data-act]')) return A[b.dataset.act](b); if (b.dataset.f) { const v = b.value; if (b.dataset.f === 'sem') S.hist[+b.dataset.i].nombre = v; else { const m = lista(b.dataset.i)[+b.dataset.j]; m[b.dataset.f] = b.dataset.f === 'n' ? v : (v === '' ? '' : +v.replace(',', '.')); } save(); rerender(); } });
+document.addEventListener('change', e => { const b = e.target; if (b.matches('input[type=checkbox][data-act]')) return A[b.dataset.act](b);
+  if (b.id === 'lf') { lf = +b.value; libPatch(); return; }
+  if (b.dataset.f) { const v = b.value.trim(), f = b.dataset.f; if (f === 'sem') S.hist[+b.dataset.i].nombre = v; else { const m = lista(b.dataset.i)[+b.dataset.j]; if (f === 'n') m.n = v; else { const x = f === 'nota' ? C.nota(v.replace(',', '.')) : C.cr(v); m[f] = x; b.classList.toggle('bad', v !== '' && x === ''); if (v !== '' && x === '') toast(f === 'nota' ? 'La nota va de 0 a 5' : 'Los créditos son un número entero'); } }
+    save(); const p = C.papa(); $$('[data-pb=papa]').forEach(x => x.textContent = n2(p.v)); $$('[data-pb=c]').forEach(x => x.textContent = p.c); $$('[data-papi]').forEach(x => { const s = S.hist[+x.dataset.papi]; if (s) x.textContent = 'PAPI ' + n2(C.papi(s)); }); } });
+function libPatch() { const l = R.libList(), box = $('.lib'), c = $('.cnt'); if (box) box.innerHTML = R.libItems(l); if (c) c.textContent = l.length + ' materias'; }
 document.addEventListener('input', e => { const b = e.target;
-  if (b.id === 'lq') { lq = b.value; const p = b.selectionStart; rerender(); const n = $('#lq'); n.focus(); n.setSelectionRange(p, p); }
+  if (b.id === 'lq') { lq = b.value; libPatch(); }
   if (b.id === 'hq') { const q = b.value.toLowerCase(), box = $('#hsug'); if (!q) { box.innerHTML = ''; return; } const src = C.all().filter(m => m.cat !== 'Libre').map(m => ({ cod: m.cod, n: m.n, c: m.c })).concat(C.LIBRE.filter(x => x.prog)); box.innerHTML = src.filter(x => (x.n + x.cod).toLowerCase().includes(q)).slice(0, 6).map(x => `<button data-act="hsel" data-cod="${esc(x.cod)}" data-n="${esc(x.n)}" data-c="${x.c}">${esc(x.n)}<small>${esc(x.cod)}</small></button>`).join(''); } });
-addEventListener('keydown', e => { if (e.key === 'Escape' && sheets.length) close(); });
-addEventListener('popstate', () => {});
+addEventListener('keydown', e => { if (e.key === 'Escape' && sheets.length) return close(); const b = e.target.closest && e.target.closest('[role=button][data-act]'); if (b && e.target === b && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); A[b.dataset.act](b, e); } });
+addEventListener('popstate', () => { if (skipPop) { skipPop--; return; } if (sheets.length) close(sheets[sheets.length - 1], true); });
 addEventListener('resize', lens);
 document.fonts && document.fonts.ready.then(lens);
 try { const roDock = new ResizeObserver(lens); roDock.observe($('#dock')); } catch (e) {}
