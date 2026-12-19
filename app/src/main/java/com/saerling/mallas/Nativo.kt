@@ -14,6 +14,16 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.key
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -80,6 +90,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
@@ -99,6 +110,7 @@ import org.json.JSONObject
 import java.util.Calendar
 import kotlin.math.abs
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.roundToInt
 
 /* ============================================================================
@@ -119,7 +131,8 @@ data class Dt(val i: Int, val t: String, val on: Boolean)
 data class Prox(val hora: String, val cuando: String, val nombre: String, val cls: String)
 data class Malla(val sems: List<Sem>, val kpis: List<Kpi>, val total: String, val perc: String, val pct: Float,
                  val acc: List<Acc>, val dt: List<Dt>, val prog: String, val hint: String, val plan: Boolean,
-                 val links: Boolean, val landing: Boolean, val tab: String, val prox: Prox?, val dark: Boolean, val version: String) {
+                 val links: Boolean, val landing: Boolean, val tab: String, val prox: Prox?, val dark: Boolean, val version: String,
+                 val tema: Tema = Tema()) {
     val mats: Map<String, Mat> by lazy { sems.flatMap { s -> s.items.mapNotNull { (it as? MatItem)?.m } }.associateBy { it.id } }
 }
 data class MenuItem(val t: String, val l: String, val i: Int, val on: Boolean, val off: Boolean)
@@ -148,8 +161,19 @@ fun parseMalla(json: String): Malla? = runCatching {
     val p = o.optJSONObject("prox")?.let { Prox(it.optString("hora"), it.optString("cuando"), it.optString("nombre"), it.optString("cls")) }
     Malla(sems, kpis, o.optString("total"), o.optString("perc"), o.optDouble("pct", 0.0).toFloat(), acc, dt, o.optString("prog"),
         o.optString("hint"), o.optBoolean("plan"), o.optBoolean("links"), o.optBoolean("landing"), o.optString("tab", "malla"), p,
-        o.optBoolean("dark", true), o.optString("version"))
+        o.optBoolean("dark", true), o.optString("version"),
+        o.optJSONObject("tema")?.let { t -> Tema(colorDe(t.optString("ok")), colorDe(t.optString("okOn")), colorDe(t.optString("req")),
+            t.optDouble("radio", 0.0).toFloat(), t.optDouble("escala", 1.0).toFloat().coerceIn(0.8f, 1.4f)) } ?: Tema())
 }.getOrNull()
+
+/** Lo que cambiaste en Personalizar y que también se ve en la Malla nativa. */
+data class Tema(val ok: Color? = null, val okOn: Color? = null, val req: Color? = null, val radio: Float = 0f, val escala: Float = 1f)
+fun colorDe(hex: String): Color? = if (hex.isBlank()) null else runCatching { Color(android.graphics.Color.parseColor(hex)) }.getOrNull()
+fun paleta(): Pal {
+    val b = if (Est.dark) Oscuro else Claro
+    val t = Est.malla?.tema ?: return b
+    return b.copy(ink = t.ok ?: b.ink, inkOn = if (t.ok != null) (t.okOn ?: b.inkOn) else b.inkOn, late = t.req ?: b.late)
+}
 
 fun parseMenu(json: String): Menu? = runCatching {
     val o = JSONObject(json)
@@ -173,6 +197,9 @@ object Est {
     var bottom by mutableStateOf(0.dp)
     var kb by mutableStateOf(false)
     var version by mutableStateOf("")
+    var upd by mutableStateOf("")
+    /** Al recrear la pantalla no quedan hojas ni paneles abiertos de antes. */
+    fun reiniciar() { drawer = false; menu = null; foco = null; capa = false; malla = null; upd = "" }
 }
 
 /** Lo que la interfaz le pide a la página (y al teléfono). */
@@ -251,13 +278,20 @@ object P {
     var down by remember { mutableStateOf(false) }
     val s by animateFloatAsState(if (down) 0.96f else 1f, if (down) tween(110) else resortePop, label = "toque")
     val hap = LocalHapticFeedback.current
-    val largo: ((Offset) -> Unit)? = if (onLong == null) null else { _: Offset -> hap.performHapticFeedback(HapticFeedbackType.LongPress); onLong() }
-    return this.scale(s).pointerInput(key, enabled) {
+    // Siempre la acción más reciente (si el mismo hueco pasa a mostrar otra materia, el toque va a la nueva)
+    val tap by rememberUpdatedState(onTap)
+    val lng by rememberUpdatedState(onLong)
+    val scope = rememberCoroutineScope()
+    val tieneLargo = onLong != null
+    val largo: ((Offset) -> Unit)? = if (!tieneLargo) null else { _: Offset -> hap.performHapticFeedback(HapticFeedbackType.LongPress); lng?.invoke() }
+    return this.semantics { if (enabled) { onClick { tap(); true }; if (tieneLargo) onLongClick { lng?.invoke(); true } } }
+        .scale(s).pointerInput(key, enabled, tieneLargo) {
         if (!enabled) return@pointerInput
         detectTapGestures(
-            onPress = { down = true; tryAwaitRelease(); down = false },
+            // Un instante de espera: si empiezas a desplazarte, la tarjeta no alcanza a encogerse
+            onPress = { val j = scope.launch { kotlinx.coroutines.delay(45); down = true }; tryAwaitRelease(); j.cancel(); down = false },
             onLongPress = largo,
-            onTap = { onTap() })
+            onTap = { tap() })
     }
 }
 
@@ -267,29 +301,31 @@ object P {
 @Composable
 fun PantallaMalla(a: Acciones) {
     val m = Est.malla ?: return
-    val pal = if (Est.dark) Oscuro else Claro
+    val pal = paleta()
     val scroll = rememberScrollState()
     val foco = Est.foco
     val rel = remember(foco, m) { relaciones(m, foco) }
-    val density = LocalDensity.current
-    val y = scroll.value / density.density
+    val base = LocalDensity.current
+    val density = remember(base, m.tema.escala) { androidx.compose.ui.unit.Density(base.density, base.fontScale * m.tema.escala) }
+    val yf = { scroll.value / density.density }
+    val compactaOn by remember { derivedStateOf { (scroll.value / density.density - 56f) / 30f > 0.5f } }
+    androidx.compose.runtime.CompositionLocalProvider(LocalDensity provides density) {
     Box(Modifier.fillMaxSize().background(pal.bg)) {
         Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
             Spacer(Modifier.height(Est.top + 12.dp))
             // Cabecera: fecha en mono, título grande que se encoge al bajar
             Column(Modifier.padding(horizontal = 18.dp)) {
-                Eyebrow(fecha(), pal.faint, Modifier.alpha((1f - y / 40f).coerceIn(0f, 1f)))
+                Eyebrow(fecha(), pal.faint, Modifier.graphicsLayer { alpha = (1f - yf() / 40f).coerceIn(0f, 1f) })
                 Spacer(Modifier.height(6.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    val sc = 1f - 0.38f * (y / 64f).coerceIn(0f, 1f)
-                    T("Mallas", ts(34, 600, pal.text, -1.2f), Modifier.graphicsLayer { scaleX = sc; scaleY = sc; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f) })
+                    T("Mallas", ts(34, 600, pal.text, -1.2f), Modifier.graphicsLayer { val sc = 1f - 0.38f * (yf() / 64f).coerceIn(0f, 1f); scaleX = sc; scaleY = sc; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f) })
                     Spacer(Modifier.width(9.dp))
                     Box(Modifier.clip(CircleShape).background(pal.chip).padding(horizontal = 8.dp, vertical = 5.dp)) { T("NO OFICIAL", ts(9, 500, pal.dim, 1.2f, true)) }
                     Spacer(Modifier.weight(1f))
                     Redondo(P.gear, pal, 40.dp, "Ajustes") { Est.drawer = true }
                 }
                 Spacer(Modifier.height(10.dp))
-                Row(Modifier.clip(CircleShape).background(pal.chip).toque { a.js("openProgramas()") }.padding(start = 12.dp, end = 14.dp, top = 9.dp, bottom = 9.dp),
+                Row(Modifier.clip(CircleShape).background(pal.chip).toque { a.js("openProgramas()") }.padding(start = 12.dp, end = 14.dp, top = 13.dp, bottom = 13.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(8.dp).clip(RoundedCornerShape(2.dp)).background(pal.text))
                     Spacer(Modifier.width(8.dp))
@@ -303,7 +339,7 @@ fun PantallaMalla(a: Acciones) {
                         m.dt.forEach { d ->
                             val on = d.on
                             Box(Modifier.weight(1f).clip(CircleShape).background(if (on) pal.surface else Color.Transparent).toque { a.js("mallasNativo.dt(${d.i})") }
-                                .padding(vertical = 8.dp, horizontal = 10.dp), contentAlignment = Alignment.Center) {
+                                .padding(vertical = 12.dp, horizontal = 10.dp), contentAlignment = Alignment.Center) {
                                 T(d.t, ts(12, if (on) 600 else 500, if (on) pal.text else pal.dim), max = 1)
                             }
                         }
@@ -324,17 +360,17 @@ fun PantallaMalla(a: Acciones) {
             Spacer(Modifier.height(14.dp))
             if (m.hint.isNotBlank()) T(m.hint.uppercase(), ts(10, 500, pal.faint, 0.8f, true, 15f), Modifier.fillMaxWidth().padding(horizontal = 24.dp), align = TextAlign.Center)
             Spacer(Modifier.height(10.dp))
-            Cuadricula(m, pal, rel, a)
+            Cuadricula(m, pal, rel, a, scroll)
             Spacer(Modifier.height(Est.bottom + 150.dp))
         }
         // Barra superior compacta (aparece al bajar)
-        val compacta = ((y - 56f) / 30f).coerceIn(0f, 1f)
-        Box(Modifier.fillMaxWidth().height(Est.top + 50.dp).alpha(compacta).background(pal.bg.copy(alpha = 0.96f)).padding(top = Est.top)) {
+        Box(Modifier.fillMaxWidth().height(Est.top + 50.dp).graphicsLayer { alpha = ((yf() - 56f) / 30f).coerceIn(0f, 1f) }.background(pal.bg.copy(alpha = 0.96f)).padding(top = Est.top)) {
             T("Mallas", ts(17, 600, pal.text, -0.4f), Modifier.align(Alignment.Center))
-            Box(Modifier.align(Alignment.CenterEnd).padding(end = 12.dp)) { if (compacta > 0.5f) Redondo(P.gear, pal, 36.dp, "Ajustes") { Est.drawer = true } }
+            Box(Modifier.align(Alignment.CenterEnd).padding(end = 12.dp)) { if (compactaOn) Redondo(P.gear, pal, 44.dp, "Ajustes") { Est.drawer = true } }
             Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(1.dp).background(pal.border))
         }
-        if (compacta < 0.5f) Box(Modifier.fillMaxWidth().height(Est.top).background(pal.bg))
+        if (!compactaOn) Box(Modifier.fillMaxWidth().height(Est.top).background(pal.bg))
+    }
     }
 }
 
@@ -367,7 +403,7 @@ fun PantallaMalla(a: Acciones) {
             Box(Modifier.size(8.dp).clip(CircleShape).background(c)); Spacer(Modifier.width(7.dp)); T(t.uppercase(), ts(10, 500, pal.dim, 0.8f, true)) } } }
         FlujoFilas(leyenda)
         val botones: List<@Composable () -> Unit> = m.acc.map { ac -> @Composable { Box(Modifier.clip(CircleShape).background(if (ac.on) pal.ink else pal.chip).toque(ac.id) { a.js("mallasNativo.accion('${ac.id}')") }
-            .padding(horizontal = 13.dp, vertical = 9.dp)) { T(ac.t, ts(12, 500, if (ac.on) pal.inkOn else pal.text), max = 1) } } }
+            .padding(horizontal = 14.dp, vertical = 13.dp)) { T(ac.t, ts(12, 500, if (ac.on) pal.inkOn else pal.text), max = 1) } } }
         FlujoFilas(botones)
     }
 }
@@ -393,29 +429,47 @@ fun relaciones(m: Malla, id: String?): Rel {
 }
 
 @Composable
-fun Cuadricula(m: Malla, pal: Pal, rel: Rel, a: Acciones) {
+fun Cuadricula(m: Malla, pal: Pal, rel: Rel, a: Acciones, vs: ScrollState) {
     val hs = rememberScrollState()
     val coords = remember { HashMap<String, LayoutCoordinates>() }
+    val cajas = remember { HashMap<String, Rect>() }
     var raiz by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var tick by remember { mutableIntStateOf(0) }
+    val vista = LocalView.current
+    fun medir(id: String, c: LayoutCoordinates): Boolean {
+        val r = raiz ?: return false
+        if (!c.isAttached || !r.isAttached) return false
+        val b = r.localBoundingBoxOf(c)
+        if (cajas[id] == b) return false
+        cajas[id] = b; return true
+    }
     val enFoco = rel.foco != null
     val lineasAlpha by animateFloatAsState(if (enFoco || m.links) 1f else 0f, tween(260), label = "lineas")
     val scope = rememberCoroutineScope()
     // Al enfocar, la columna de la materia se trae al centro
     LaunchedEffect(rel.foco) {
         val f = rel.foco ?: return@LaunchedEffect
-        val c = coords[f]; val r = raiz
-        if (c != null && r != null && c.isAttached && r.isAttached) {
-            val b = r.localBoundingBoxOf(c)
-            val ancho = r.size.width
-            scope.launch { hs.animateScrollTo((b.center.x - ancho / 6f).roundToInt().coerceAtLeast(0), spring(dampingRatio = 0.9f, stiffness = 200f)) }
+        val b = cajas[f] ?: return@LaunchedEffect
+        launch { hs.animateScrollTo((b.center.x - hs.viewportSize / 2f).roundToInt().coerceIn(0, hs.maxValue), spring(dampingRatio = 0.9f, stiffness = 200f)) }
+        // En vertical, la tarjeta queda arriba de la hoja de foco (que tapa la mitad de abajo)
+        val c = coords[f]
+        if (c != null && c.isAttached) {
+            val w = c.boundsInWindow(); val alto = vista.height.toFloat()
+            val arriba = alto * 0.16f; val abajo = alto * 0.5f
+            val d = when { w.top < arriba -> w.top - arriba; w.bottom > abajo -> min(w.bottom - abajo, w.top - arriba); else -> 0f }
+            if (d != 0f) vs.animateScrollBy(d, spring(dampingRatio = 0.9f, stiffness = 200f))
         }
     }
-    Row(Modifier.horizontalScroll(hs).onGloballyPositioned { raiz = it; tick++ }
+    Row(Modifier.horizontalScroll(hs).onPlaced { r ->
+            if (raiz !== r) raiz = r
+            var cambio = false
+            coords.forEach { (id, c) -> if (medir(id, c)) cambio = true }
+            if (cambio) tick++
+        }
         .drawBehind {
-            tick; val r = raiz ?: return@drawBehind
+            tick
             if (lineasAlpha <= 0f) return@drawBehind
-            fun caja(id: String): Rect? { val c = coords[id] ?: return null; return if (c.isAttached && r.isAttached) r.localBoundingBoxOf(c) else null }
+            fun caja(id: String): Rect? = cajas[id]
             m.mats.values.forEach { t ->
                 t.rq.forEach { rid ->
                     val esIn = enFoco && t.id == rel.foco && rid in rel.req
@@ -444,10 +498,10 @@ fun Cuadricula(m: Malla, pal: Pal, rel: Rel, a: Acciones) {
                 s.items.forEach { it ->
                     when (it) {
                         is Cat -> Eyebrow(it.n, pal.faint, Modifier.padding(start = 4.dp, top = 8.dp, bottom = 2.dp))
-                        is MatItem -> {
+                        is MatItem -> key(it.m.id) {
                             val mt = it.m
                             val estado = when { !enFoco -> 0; mt.id == rel.foco -> 1; mt.id in rel.req -> 2; mt.id in rel.abre -> 3; else -> -1 }
-                            Tarjeta(mt, pal, estado, Modifier.onGloballyPositioned { c -> coords[mt.id] = c },
+                            Tarjeta(mt, pal, estado, Modifier.onPlaced { c -> coords[mt.id] = c; if (medir(mt.id, c)) tick++ },
                                 onTap = { if (enFoco) Est.foco = mt.id else a.js("mallasNativo.tocar(${JSONObject.quote(mt.id)})") },
                                 onLong = { Est.foco = mt.id },
                                 onMenu = { a.js("mallasNativo.menu(${JSONObject.quote(mt.id)})") })
@@ -470,12 +524,13 @@ fun Tarjeta(m: Mat, pal: Pal, foco: Int, modifier: Modifier, onTap: () -> Unit, 
     val atenuada = foco == -1
     val alfa by animateFloatAsState(when { atenuada -> 0.18f; foco > 0 -> 1f; m.st == "locked" -> 0.5f; m.st == "partial" -> 0.82f; else -> 1f }, tween(300), label = "alfa")
     val esc by animateFloatAsState(if (foco == 1) 1.03f else 1f, resortePop, label = "foco")
+    val forma = RoundedCornerShape((Est.malla?.tema?.radio ?: 0f).takeIf { it > 0f }?.dp ?: 18.dp)
     val punto = when (m.st) { "ok" -> pal.inkOn; "ready" -> pal.live; "partial" -> pal.late; "failed" -> pal.alert; else -> pal.off }
     Box(modifier.fillMaxWidth().graphicsLayer { alpha = alfa; scaleX = esc; scaleY = esc }
         .semantics { contentDescription = "${m.n}, ${m.c} créditos, " + when (m.st) { "ok" -> "aprobada"; "failed" -> "reprobada"; "ready" -> "disponible"; "partial" -> "parcial"; else -> "bloqueada" } }
         .toque(m.id to foco, onLong = onLong, onTap = onTap)
-        .clip(RoundedCornerShape(18.dp)).background(fondo).border(if (foco > 0) 1.5.dp else 1.dp, borde, RoundedCornerShape(18.dp))) {
-        Column(Modifier.padding(start = 12.dp, end = 34.dp, top = 12.dp, bottom = 11.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+        .clip(forma).background(fondo).border(if (foco > 0) 1.5.dp else 1.dp, borde, forma)) {
+        Column(Modifier.padding(start = 12.dp, end = 38.dp, top = 12.dp, bottom = 11.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
             Row(verticalAlignment = Alignment.Top) {
                 Marca(m.k, k, Modifier.padding(top = 4.dp))
                 Spacer(Modifier.width(7.dp))
@@ -492,7 +547,7 @@ fun Tarjeta(m: Mat, pal: Pal, foco: Int, modifier: Modifier, onTap: () -> Unit, 
         }
         if (foco == 2 || foco == 3) Box(Modifier.align(Alignment.TopStart).offset(x = 12.dp, y = (-1).dp).clip(CircleShape).background(if (foco == 2) pal.late else pal.text)
             .padding(horizontal = 8.dp, vertical = 2.dp)) { T(if (foco == 2) "REQUISITO" else "ABRE", ts(9, 600, if (foco == 2) Color(0xFF1A1206) else pal.bg, 1f, true)) }
-        Box(Modifier.align(Alignment.TopEnd).padding(2.dp).size(36.dp).clip(CircleShape).semantics { contentDescription = "Más opciones de ${m.n}"; role = Role.Button }
+        Box(Modifier.align(Alignment.TopEnd).size(44.dp).clip(CircleShape).semantics { contentDescription = "Más opciones de ${m.n}"; role = Role.Button }
             .toque(onTap = onMenu), contentAlignment = Alignment.Center) {
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) { repeat(3) { Box(Modifier.size(3.dp).clip(CircleShape).background(if (ok) texto.copy(alpha = 0.6f) else pal.faint)) } }
         }
@@ -526,9 +581,9 @@ val TAB_ICON = mapOf("malla" to P.malla, "calc" to P.calc, "agrupaciones" to P.a
 
 @Composable
 fun Capa(a: Acciones) {
-    val pal = if (Est.dark) Oscuro else Claro
+    val pal = paleta()
     val m = Est.malla
-    val oculto = Est.capa || Est.foco != null || Est.kb || m?.landing == true || Est.menu != null
+    val oculto = m == null || Est.capa || Est.foco != null || Est.kb || m?.landing == true || Est.menu != null
     Box(Modifier.fillMaxSize()) {
         // Mini barra y barra de pestañas
         AnimatedVisibility(!oculto, Modifier.align(Alignment.BottomCenter),
@@ -562,8 +617,8 @@ fun BarraTabs(pal: Pal, modifier: Modifier, ir: (String) -> Unit) {
             val on = id == actual
             val bg by animateColorAsState(if (on) pal.text.copy(alpha = 0.1f) else Color.Transparent, tween(200), label = "tab")
             val col by animateColorAsState(if (on) pal.text else pal.faint, tween(200), label = "tabc")
-            Row(Modifier.then(if (on) Modifier.weight(2.4f) else Modifier.weight(1f)).fillMaxHeight().clip(CircleShape).background(bg)
-                .semantics { contentDescription = nombre; role = Role.Tab }
+            Row(Modifier.then(if (on) Modifier.weight(2f) else Modifier.weight(1f)).fillMaxHeight().clip(CircleShape).background(bg)
+                .semantics { contentDescription = nombre; role = Role.Tab; selected = on }
                 .toque(id) { ir(id) }, horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                 Ico(TAB_ICON[id] ?: P.malla, col, 21.dp, if (on) 2.1f else 1.8f)
                 AnimatedVisibility(on, enter = fadeIn(tween(220)), exit = fadeOut(tween(100))) {
@@ -646,7 +701,7 @@ fun HojaFoco(pal: Pal, a: Acciones) {
                         Pastilla(if (na > 0) "Abre $na" else "No abre otras", pal.text, pal)
                     }
                 }
-                Redondo(P.cerrar, pal, 36.dp, "Quitar el foco") { Est.foco = null }
+                Redondo(P.cerrar, pal, 44.dp, "Quitar el foco") { Est.foco = null }
             }
         }
     }
@@ -734,7 +789,8 @@ fun Ajustes(pal: Pal, a: Acciones) {
                         Fila(P.cafe, "Invítame un café", null, pal) { Est.drawer = false; a.js("mallasNativo.ajuste('cafe')") }
                     }
                     Grupo("App", pal) {
-                        Fila(P.upd, "Buscar actualizaciones", null, pal, false) { a.buscarActualizacion() }
+                        Fila(P.upd, "Buscar actualizaciones", Est.upd, pal, false) {
+                            Est.drawer = false; Est.aviso = "Buscando actualizaciones…" to ""; Est.avisoN++; a.buscarActualizacion() }
                         Fila(P.ver, "Versión", Est.version, pal, false) {}
                     }
                     Spacer(Modifier.height(18.dp))

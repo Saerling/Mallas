@@ -41,7 +41,7 @@ import kotlin.concurrent.thread
  * WebViewAssetLoader (dirección https interna), así que funciona sin internet y guarda tu avance en el teléfono.
  */
 class MainActivity : ComponentActivity() {
-    private lateinit var web: WebView
+    private lateinit var web: Motor
     private var pendingInstall: Uri? = null
     private var fileCallback: ValueCallback<Array<Uri>>? = null
     private var pendingSave: String? = null
@@ -87,7 +87,7 @@ class MainActivity : ComponentActivity() {
         @Suppress("DEPRECATION") run { window.statusBarColor = Color.TRANSPARENT; window.navigationBarColor = Color.TRANSPARENT }
         if (android.os.Build.VERSION.SDK_INT >= 29) { window.isNavigationBarContrastEnforced = false; window.isStatusBarContrastEnforced = false }
         val loader = WebViewAssetLoader.Builder().addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this)).build()
-        web = WebView(this).apply {
+        web = Motor(this).apply {
             setBackgroundColor(Color.TRANSPARENT)
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
@@ -118,6 +118,10 @@ class MainActivity : ComponentActivity() {
                 }
             }
             webViewClient = object : WebViewClient() {
+                // Al recargar (cambio de carrera, respaldo), la página nueva vuelve a empezar: el modo nativo se activa de nuevo.
+                override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
+                    modoNativo = null; Est.capa = false; Est.menu = null; Est.foco = null
+                }
                 override fun onPageFinished(view: WebView, url: String) {
                     pushInsets()
                     if (pendingQuietCheck) { pendingQuietCheck = false; checkUpdate(quiet = true) }
@@ -156,6 +160,7 @@ class MainActivity : ComponentActivity() {
             addView(capa, FrameLayout.LayoutParams(-1, -1))
         }
         Est.version = BuildConfig.VERSION_NAME
+        Est.reiniciar()
         setContentView(root)
         pedirMaximaFrecuencia()
         ViewCompat.setOnApplyWindowInsetsListener(root) { v, i ->
@@ -195,6 +200,7 @@ class MainActivity : ComponentActivity() {
     /** Estado del actualizador para la hoja de la app. */
     private fun upd(state: String, extra: JSONObject = JSONObject()) {
         extra.put("state", state).put("current", BuildConfig.VERSION_NAME)
+        Est.upd = when (state) { "buscando" -> "Buscando…"; "disponible" -> "Nueva"; "descargando" -> extra.optInt("pct", -1).let { if (it >= 0) "$it %" else "Descargando" }; else -> "" }
         web.evaluateJavascript("window.mallasUpdate && mallasUpdate($extra)", null)
     }
 
@@ -323,12 +329,25 @@ class MainActivity : ComponentActivity() {
         val m = Est.malla
         val nativo = Est.tab == "malla" && m != null && !m.plan && !m.landing
         if (nativo != modoNativo) {
+            val antes = modoNativo
             modoNativo = nativo
             web.evaluateJavascript("window.mallasNativo && mallasNativo.modo($nativo)", null)
-            if (nativo) { pantalla.alpha = 0f; pantalla.visibility = View.VISIBLE; pantalla.animate().alpha(1f).setDuration(180).start() }
-            else { web.alpha = 0f; web.animate().alpha(1f).setDuration(180).start(); pantalla.visibility = View.INVISIBLE }
+            web.animate().cancel(); web.alpha = 1f
+            if (nativo) { pantalla.animate().cancel(); pantalla.alpha = 1f; pantalla.visibility = View.VISIBLE }
+            else if (antes == true) {
+                // Fundido cruzado: la página aparece encima y la Malla nativa se va cuando ya no se ve.
+                web.alpha = 0f
+                web.animate().alpha(1f).setDuration(180).withEndAction { if (modoNativo == false) pantalla.visibility = View.INVISIBLE }.start()
+            } else pantalla.visibility = View.INVISIBLE
         }
-        web.visibility = if (!nativo || Est.capa) View.VISIBLE else View.INVISIBLE
+        if (!nativo) {
+            Est.foco = null
+            if (Est.menu != null) { Est.menu = null; web.evaluateJavascript("window.mallasNativo && mallasNativo.cerrarMenu()", null) }
+        }
+        // La página siempre queda visible (si no, Android la pausa y todo responde tarde); en la Malla nativa
+        // es transparente y deja pasar los toques, salvo cuando tiene una ventana abierta.
+        web.visibility = View.VISIBLE
+        web.pasar = nativo && !Est.capa
     }
 
     fun recibirEstado(json: String) {
@@ -374,4 +393,10 @@ class Bridge(private val a: MainActivity) {
     @JavascriptInterface fun print() = a.printPage()
     @JavascriptInterface fun saveFile(name: String, mime: String, text: String) = a.save(name, text)
     @JavascriptInterface fun http(id: String, method: String, url: String, headers: String, body: String) = a.http(id, method, url, headers, body)
+}
+
+/** La página como motor: cuando está la Malla nativa, los toques pasan a través de ella. */
+class Motor(ctx: android.content.Context) : WebView(ctx) {
+    var pasar = false
+    override fun dispatchTouchEvent(e: android.view.MotionEvent): Boolean = if (pasar) false else super.dispatchTouchEvent(e)
 }

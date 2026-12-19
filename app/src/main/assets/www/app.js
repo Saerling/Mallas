@@ -627,7 +627,36 @@
      de la página se ven encima de la parte nativa mientras se pasan.
      ========================================================================== */
   var NAT = !!(A && typeof A.estado === 'function');
-  function texto(el) { return el ? el.textContent.replace(/\s+/g, ' ').trim() : ''; }
+  function texto(el) {
+    if (!el) return '';
+    // Las cifras animadas (number-flow) se dibujan por dentro y no salen en textContent: se usa el valor guardado.
+    if (el.dataset && el.dataset.v != null && el.querySelector('number-flow')) {
+      var k = (el.dataset.nf || '').split('\u0000');
+      return ((k[0] || '') + el.dataset.v + (k[1] || '').replace(/\{.*$/, '')).replace(/\s+/g, ' ').trim();
+    }
+    return el.textContent.replace(/\s+/g, ' ').trim();
+  }
+  // Colores de Personalizar en #rrggbb (la app los entiende así, vengan como vengan)
+  var lienzo = null;
+  function hexDe(css) {
+    if (!css) return '';
+    try {
+      lienzo = lienzo || document.createElement('canvas').getContext('2d');
+      lienzo.fillStyle = '#000'; lienzo.fillStyle = css.trim();
+      var v = String(lienzo.fillStyle); return /^#[0-9a-f]{6}$/i.test(v) ? v : '';
+    } catch (e) { return ''; }
+  }
+  function temaNativo() {
+    var cs = getComputedStyle(H), c = H.classList;
+    var val = function (n) { return cs.getPropertyValue(n).trim(); };
+    return {
+      ok: c.contains('fx-p') ? hexDe(val('--primary')) : '',
+      okOn: c.contains('fx-p') ? hexDe(val('--on-primary')) : '',
+      req: c.contains('fx-a') ? hexDe(val('--accent')) : '',
+      radio: c.contains('fx-r') ? (parseFloat(val('--radius')) || 0) : 0,
+      escala: c.contains('fx-s') ? ((parseFloat(cs.fontSize) || 15) / 15) : 1
+    };
+  }
   function proximaInfo() {
     var p = proxima(); if (!p) return null;
     var s = p.s, cuando, cls = '';
@@ -674,7 +703,7 @@
       prog: texto($('prog-nombre')), hint: texto(document.querySelector('#malla-view .hint')),
       plan: !!(window.MallaPlan && MallaPlan.on), links: !g.classList.contains('links-off'),
       landing: H.classList.contains('landing'), tab: (document.querySelector('.tab-btn.active') || { id: 'tab-malla' }).id.replace('tab-', ''),
-      prox: proximaInfo(), dark: H.getAttribute('data-theme') !== 'light', version: A ? String(A.version()) : ''
+      prox: proximaInfo(), dark: H.getAttribute('data-theme') !== 'light', tema: temaNativo(), version: A ? String(A.version()) : ''
     };
   }
   var envT = 0;
@@ -729,11 +758,25 @@
     // Cada vez que la página vuelve a pintar la malla (aprobar, cambiar de carrera, plan, notas), la app se pone al día.
     var rmN = window.renderMalla;
     if (typeof rmN === 'function') window.renderMalla = function () { var r = rmN.apply(this, arguments); enviarEstado(); return r; };
-    var landingN = null;
+    var landingN = null, fxN = '';
     new MutationObserver(function (recs) {
       var l = H.classList.contains('landing');
-      if (recs.some(function (r) { return r.attributeName === 'data-theme'; }) || l !== landingN) { landingN = l; enviarEstado(); }
-    }).observe(H, { attributes: true, attributeFilter: ['data-theme', 'class'] });
+      var fx = ['fx-p', 'fx-a', 'fx-r', 'fx-s'].filter(function (k) { return H.classList.contains(k); }).join();
+      if (recs.some(function (r) { return r.attributeName !== 'class'; }) || l !== landingN || fx !== fxN) { landingN = l; fxN = fx; enviarEstado(); }
+    }).observe(H, { attributes: true, attributeFilter: ['data-theme', 'class', 'style'] });
+    // Personalizar: cada cambio de color, radio o letra llega también a la Malla nativa.
+    var fxu = $('fx-user');
+    if (fxu) new MutationObserver(function () { enviarEstado(); }).observe(fxu, { childList: true, characterData: true, subtree: true });
+    // Las cifras animadas guardan su valor ya escrito para que la app lo pueda leer.
+    var nfN = window.nfSet;
+    if (typeof nfN === 'function') window.nfSet = function (id, v, pre, suf, fmt) {
+      var el = document.getElementById(id);
+      if (el) { try { el.dataset.v = fmt ? new Intl.NumberFormat('es-CO', fmt).format(v) : String(v); } catch (e) { el.dataset.v = String(v); } }
+      return nfN.apply(this, arguments);
+    };
+    // Buscar una materia en la paleta: en la Malla nativa la enfoca la app.
+    var goN = window.fxGoMateria;
+    if (typeof goN === 'function') window.fxGoMateria = function (m) { if (H.classList.contains('nativo') && m && m.id != null) { A.foco(String(m.id)); return; } return goN.apply(this, arguments); };
     // «Ver requisitos» del menú: lo muestra la app nativa con su malla oscurecida.
     var pfN = window.pinFocus;
     if (typeof pfN === 'function') window.pinFocus = function (id) { if (H.classList.contains('nativo')) { A.foco(String(id)); return; } return pfN.apply(this, arguments); };
