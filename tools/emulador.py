@@ -52,6 +52,8 @@ for i, tab in enumerate(['Promedio', 'Programa', 'Libre', 'Horario', 'Info']):
         tocar(r'Principios de Qu[ií]mica'); time.sleep(1.5)
         if tocar(r'^Nota|\| Nota'): sh('shell', 'input', 'text', '4.2'); time.sleep(1.5)
         sh('shell', 'input', 'keyevent', '4'); foto('08c-promedio-nota')
+sh('shell', 'input', 'swipe', '540', '1700', '540', '500', '400'); foto('12b-info-abajo')
+sh('shell', 'input', 'swipe', '540', '1700', '540', '300', '400'); foto('12c-info-mas')
 tocar(r'\| Malla$'); foto('13-vuelta')
 tocar(r'\| Buscar materia'); time.sleep(1); foto('15-buscar')
 sh('shell', 'input', 'keyevent', '4'); time.sleep(1)
