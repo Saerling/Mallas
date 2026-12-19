@@ -114,7 +114,7 @@
       lens.style.width = b.offsetWidth + 'px'; lens.style.transform = 'translateX(' + b.offsetLeft + 'px)';
     };
     // La pestaña activa queda marcada en <html> (t-malla, t-info…) para mostrar u ocultar cosas por pestaña.
-    var marcar = function () { var k = activa(); orden.forEach(function (t) { H.classList.toggle('t-' + t, t === k); }); if (tabs.offsetWidth) moverLente(); };
+    var marcar = function () { var k = activa(); orden.forEach(function (t) { H.classList.toggle('t-' + t, t === k); var b = $('tab-' + t); if (b) b.setAttribute('aria-selected', t === k ? 'true' : 'false'); }); if (tabs.offsetWidth) moverLente(); };
     var sw = window.switchTab;
     if (typeof sw === 'function') window.switchTab = function (t) {
       var antes = activa(), r = sw.apply(this, arguments), v = $(t + '-view');
@@ -143,8 +143,15 @@
     f.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>';
     f.onclick = function () {
       if (A) try { A.vibrate(8); } catch (x) {}
+      // En el celular la paleta del lab viene apagada (es de computador): ahí se usa el buscador de la malla.
       if (typeof window.fxCmd === 'function') window.fxCmd();
-      else if (typeof window.tbFind === 'function') { if (window.switchTab) switchTab('malla'); tbFind(true); }
+      var cmd = $('fx-cmd');
+      if (cmd && cmd.classList.contains('on')) return;
+      if (typeof window.tbFind === 'function') {
+        if (window.switchTab) switchTab('malla');
+        var tb = $('tb-dyn'); if (tb) tb.scrollIntoView({ block: 'center' });
+        tbFind(true);
+      }
     };
     document.body.appendChild(f);
     var mini = document.createElement('button');
@@ -171,11 +178,11 @@
     var lista = [];
     try { if (typeof horario !== 'undefined' && Array.isArray(horario)) lista = horario; } catch (e) {}
     var now = new Date(), hoy = now.getDay(), m = now.getHours() * 60 + now.getMinutes();
-    for (var k = 0; k < 7; k++) {
+    for (var k = 0; k <= 7; k++) {
       var dia = COD[(hoy + k) % 7], best = null;
       lista.forEach(function (h) {
         ((h && h.slots) || []).forEach(function (s) {
-          if (!s || s.d !== dia || typeof s.s !== 'number' || typeof s.e !== 'number') return;
+          if (!s || s.d !== dia || !isFinite(s.s) || !isFinite(s.e) || s.e <= s.s) return;
           if (k === 0 && s.e <= m) return;
           if (!best || s.s < best.s.s) best = { h: h, s: s };
         });
@@ -194,6 +201,7 @@
     else if (p.k === 0 && s.s - p.m < 60) { cuando = 'En ' + (s.s - p.m) + ' min'; cls = 'soon'; }
     else if (p.k === 0) cuando = 'Hoy';
     else if (p.k === 1) cuando = 'Mañana';
+    else if (p.k === 7) cuando = 'Próximo ' + DIAS_L[new Date().getDay()].toLowerCase();
     else cuando = DIAS_L[(new Date().getDay() + p.k) % 7];
     var nombre = p.h.nombre || p.h.codigo || 'Clase';
     mini.className = cls;
@@ -212,9 +220,23 @@
   document.addEventListener('visibilitychange', function () { if (!document.hidden) { actualizarMini(); pintarFecha(); } });
 
   /* ---------- Colores propios: si los cambias en Personalizar, la app los respeta ---------- */
+  // Los colores por defecto de la página (blanco y negro) no cuentan como cambio: ahí manda el diseño de la app.
+  var PRIM_DEF = ['#f2f2f2', '#141414'], ACC_DEF = '#8e8e93';
   function vigilarPersonalizar() {
     var u = $('fx-user');
-    var leer = function () { var c = u ? u.textContent : ''; H.classList.toggle('fx-p', /--primary:/.test(c)); H.classList.toggle('fx-a', /--accent:/.test(c)); H.classList.toggle('fx-r', /--radius:/.test(c)); };
+    var leer = function () {
+      var c = u ? u.textContent : '', m, prim = false;
+      var re = /--primary:\s*([^;}]+)/g;
+      while ((m = re.exec(c))) if (PRIM_DEF.indexOf(m[1].trim().toLowerCase()) < 0) prim = true;
+      var acc = /--accent:\s*([^;}]+)/.exec(c);
+      H.classList.toggle('fx-p', prim);
+      H.classList.toggle('fx-a', !!acc && acc[1].trim().toLowerCase() !== ACC_DEF);
+      H.classList.toggle('fx-r', /--radius:/.test(c));
+      H.classList.toggle('fx-s', /html\{font-size:/.test(c));
+      H.classList.toggle('fx-g', /backdrop-filter:blur/.test(c));
+      var f = /font-family:([^!;}]+)!important/.exec(c);
+      if (f) H.style.setProperty('--ui', f[1].trim()); else H.style.removeProperty('--ui');
+    };
     leer(); if (u) new MutationObserver(leer).observe(u, { childList: true, characterData: true, subtree: true });
   }
 
@@ -417,6 +439,11 @@
       if (y > 40) H.classList.add('scrolled'); else if (y < 8) H.classList.remove('scrolled'); });
   }, { passive: true });
 
-  function iniciar() { armarPestanas(); armarAjustes(); pintarFecha(); vigilarPersonalizar(); }
+  function medirCabecera() {
+    var h = document.querySelector('header'); if (!h) return;
+    var poner = function () { H.style.setProperty('--hdr-h', h.offsetHeight + 'px'); };
+    poner(); if (window.ResizeObserver) new ResizeObserver(poner).observe(h);
+  }
+  function iniciar() { armarPestanas(); armarAjustes(); pintarFecha(); vigilarPersonalizar(); medirCabecera(); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar); else iniciar();
 })();

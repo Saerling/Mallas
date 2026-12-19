@@ -4,7 +4,7 @@
    Solo cambia la apariencia: la malla sigue siendo la misma cuadrícula de semestres y tarjetas del lab. */
 html[data-app], html[data-app][data-theme="dark"] {
   --bg: #000; --surface: #141416; --surface-2: #1c1c1f; --border: rgba(255,255,255,.08); --line: rgba(255,255,255,.12);
-  --text: #f5f5f7; --text-dim: #9a9aa1; --faint: #7c7c83; --ink: #f5f5f7; --ink-on: #000;
+  --text: #f5f5f7; --text-dim: #9a9aa1; --faint: #86868d; --ink: #f5f5f7; --ink-on: #000;
   --success: #4cd964; --warning: #f2a33d; --danger: #ff6369;
   --live: #34c759; --late: #f2a33d; --alert: #ff6369; --off: #4a4a50;
   --danger-soft: rgba(255,99,105,.14); --warning-soft: rgba(242,163,61,.13);
@@ -20,13 +20,14 @@ html[data-app], html[data-app][data-theme="dark"] {
   --tab-h: 58px; --mini-h: 0px; --app-tabs-h: calc(var(--tab-h) + var(--sab) + 12px);
   --dock: rgba(28,28,31,.72); --dock-edge: rgba(255,255,255,.10); --dock-hi: rgba(255,255,255,.10); --lens: rgba(255,255,255,.12);
   --e-out: cubic-bezier(.23,1,.32,1); --e-drawer: cubic-bezier(.32,.72,0,1);
-  font-size: 15px; scroll-behavior: auto !important;
+  scroll-behavior: auto !important;
 }
+html[data-app]:not(.fx-s) { font-size: 15px; }
 html[data-app][data-theme="light"] {
   --bg: #fdfcfc; --surface: #fff; --surface-2: #f5f3f1; --border: #ebe8e4; --line: #dedad5;
-  --text: #09090b; --text-dim: #59544f; --faint: #706c67; --ink: #09090b; --ink-on: #fff;
+  --text: #09090b; --text-dim: #59544f; --faint: #66625d; --ink: #09090b; --ink-on: #fff;
   --success: #1f7a35; --warning: #9a6210; --danger: #c62f35;
-  --live: #34c759; --late: #f2a33d; --alert: #e5484d; --off: #c9c4be;
+  --live: #34c759; --late: #f2a33d; --alert: #e5484d; --off: #a9a39c;
   --danger-soft: rgba(229,72,77,.09); --warning-soft: rgba(242,163,61,.12);
   --overlay: rgba(9,9,11,.28); --glass: rgba(253,252,252,.82); --glass-line: rgba(9,9,11,.07);
   --sheet: #fdfcfc; --sheet-2: #f5f3f1; --chip: #f0edea;
@@ -78,7 +79,7 @@ html[data-app] header h1 { order: 2; font: 600 34px/1.05 var(--ui) !important; l
 html[data-app].scrolled header h1 { transform: translateY(-2px) scale(.62); }
 html[data-app] .nof-pill { font: 500 9.5px/1 var(--mono) !important; letter-spacing: .12em !important; text-transform: uppercase; padding: 5px 8px !important;
   border-radius: 999px !important; background: var(--chip) !important; color: var(--text-dim) !important; border: 0 !important; -webkit-text-fill-color: currentColor; }
-html[data-app] .header-stats { top: calc(var(--sat) + 96px) !important; z-index: 50 !important; }
+html[data-app] .header-stats { top: calc(var(--hdr-h, 120px) + 6px) !important; z-index: 50 !important; }
 html[data-app] header :is(.fx-hside, .fx-tag, #nv-chip, .fx-cd, .theme-toggle, .fb-btn, .coffee-btn, .fx-open-btn),
 html[data-app] header .dt-switch:empty { display: none !important; }
 html[data-app] header .prog-chip, #app-gear {
@@ -110,15 +111,15 @@ html[data-app] #app-tabs .lens { position: absolute; top: 5px; bottom: 5px; left
   transition: transform .42s var(--e-drawer), width .42s var(--e-drawer); }
 html[data-app] #app-tabs .tab-btn {
   flex: 1 1 0; border: 0 !important; background: transparent !important; box-shadow: none !important; color: var(--faint) !important;
-  display: flex !important; flex-direction: row; align-items: center; justify-content: center; gap: 6px;
-  padding: 0 !important; margin: 0 !important; border-radius: 999px !important; min-width: 44px; height: 100%;
-  font: 600 13px/1 var(--ui) !important; letter-spacing: -.2px !important; white-space: nowrap; transform: none !important; transition: color .2s ease;
+  display: flex !important; flex-direction: row; align-items: center; justify-content: center; gap: 5px;
+  padding: 0 !important; margin: 0 !important; border-radius: 999px !important; min-width: 0; height: 100%;
+  font: 600 12.5px/1 var(--ui) !important; letter-spacing: -.2px !important; white-space: nowrap; transform: none !important; transition: color .2s ease;
 }
 html[data-app] #app-tabs .tab-btn > span:last-child { display: none; }
-html[data-app] #app-tabs .tab-btn.active { flex: 2.3 1 0; color: var(--text) !important; }
+html[data-app] #app-tabs .tab-btn.active { flex: 0 0 auto; padding: 0 12px 0 10px !important; color: var(--text) !important; }
 html[data-app] #app-tabs .tab-btn.active > span:last-child { display: inline; }
 html[data-app] #app-tabs .tab-btn .pill { display: grid; place-items: center; transition: transform .16s var(--e-out); }
-html[data-app] #app-tabs .tab-btn svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+html[data-app] #app-tabs .tab-btn svg { width: 21px; height: 21px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 html[data-app] #app-tabs .tab-btn.active svg { stroke-width: 2.1; }
 html[data-app] #app-tabs .tab-btn:active .pill { transform: scale(.88); }
 html[data-app] #app-tabs .tab-btn::before, html[data-app] #app-tabs .tab-btn::after,
@@ -140,8 +141,8 @@ html[data-app] #app-tabs .tab-btn.tip-glow { animation: none !important; box-sha
   transition: transform .16s var(--e-out); }
 html[data-app].has-mini #app-mini { display: flex; }
 #app-mini:active { transform: scale(.98); }
-#app-mini .t { width: 42px; height: 42px; border-radius: 14px; flex: none; display: grid; place-items: center; background: var(--ink); color: var(--ink-on);
-  font: 600 13px/1 var(--mono); letter-spacing: -.3px; }
+#app-mini .t { width: 50px; height: 42px; border-radius: 14px; flex: none; display: grid; place-items: center; background: var(--ink); color: var(--ink-on);
+  font: 600 12px/1 var(--mono); letter-spacing: -.2px; }
 #app-mini .x { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 4px; }
 #app-mini .eb { font: 500 10px/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--faint); display: flex; align-items: center; gap: 6px; }
 #app-mini .eb i { width: 6px; height: 6px; border-radius: 50%; background: var(--faint); flex: none; }
@@ -169,15 +170,19 @@ html[data-app] #landing { padding-top: var(--sat); padding-bottom: var(--sab); b
 html[data-app] .view-section { padding-top: 0 !important; }
 
 /* ---------- Tarjetas: superficies planas con línea fina, etiquetas en mono ---------- */
-html[data-app] :is(.info-card, .agrupacion-card, .malla-toolbar, .stat-box, .hor-g) { border-radius: 22px !important; box-shadow: none !important;
+html[data-app]:not(.fx-r) :is(.info-card, .agrupacion-card, .malla-toolbar, .stat-box, .hor-g, .kpi) { border-radius: 22px !important; }
+html[data-app] :is(.info-card, .agrupacion-card, .malla-toolbar, .stat-box, .hor-g) { box-shadow: none !important;
   background: var(--surface) !important; border: 1px solid var(--border) !important; backdrop-filter: none !important; }
-html[data-app][data-theme="dark"] :is(.info-card, .agrupacion-card, .malla-toolbar, .stat-box, .kpi, .materia:not(.approved):not(.status-failed)) { border-color: transparent !important; }
+html[data-app][data-theme="dark"] :where(.info-card, .agrupacion-card, .malla-toolbar, .stat-box, .kpi) { border-color: transparent !important; }
+html[data-app][data-theme="dark"] .materia:where(:not(.approved, .status-failed, .status-ready, .status-locked-partial)) { border-color: transparent; }
 html[data-app] .kpi-row { display: grid !important; grid-template-columns: 1fr 1fr !important; gap: 10px !important; margin: 0 0 10px !important; }
 @media (min-width: 720px) { html[data-app] .kpi-row { grid-template-columns: repeat(4, 1fr) !important; } }
-html[data-app] .kpi { padding: 14px 15px 13px !important; border-radius: 22px !important; box-shadow: none !important; background: var(--surface) !important;
+html[data-app]:not([data-fx-density]) .kpi { padding: 14px 15px 13px !important; }
+html[data-app] .kpi { box-shadow: none !important; background: var(--surface) !important;
   border: 1px solid var(--border) !important; backdrop-filter: none !important; display: flex !important; flex-direction: column; gap: 6px; min-height: 0 !important; }
 html[data-app] .kpi span { font: 500 10px/1.2 var(--mono) !important; letter-spacing: .14em !important; text-transform: uppercase; color: var(--faint) !important; order: 0; }
 html[data-app] .kpi b { font: 600 30px/1 var(--ui) !important; letter-spacing: -1.2px !important; color: var(--text) !important; font-variant-numeric: tabular-nums; }
+html[data-app] .kpi:first-child span { padding-right: 46px; }
 html[data-app] .kpi small { font: 400 12px/1.3 var(--ui) !important; color: var(--text-dim) !important; }
 html[data-app] .malla-toolbar { padding: 14px !important; gap: 12px !important; margin-bottom: 4px !important; }
 html[data-app] .stat-badge { font: 500 11px/1.2 var(--mono) !important; letter-spacing: .08em !important; text-transform: uppercase; background: none !important; border: 0 !important;
@@ -187,11 +192,11 @@ html[data-app] .progress-container { height: 8px !important; border-radius: 999p
 html[data-app] .progress-bar { border-radius: 999px !important; background: var(--ok) !important; box-shadow: none !important; }
 html[data-app] .leyenda { gap: 6px 14px !important; }
 html[data-app] .leyenda-item { font: 500 10.5px/1.2 var(--mono) !important; letter-spacing: .08em; text-transform: uppercase; color: var(--text-dim) !important; gap: 7px !important; }
-html[data-app] .leyenda .color-box { width: 8px !important; height: 8px !important; border: 0 !important; border-radius: 50% !important; opacity: 1 !important; background: var(--off) !important; }
-html[data-app] .leyenda-item:nth-child(2) .color-box { background: var(--late) !important; }
-html[data-app] .leyenda-item:nth-child(3) .color-box { background: var(--live) !important; }
-html[data-app] .leyenda-item:nth-child(4) .color-box { background: var(--alert) !important; }
-html[data-app] .leyenda-item:nth-child(5) .color-box { background: var(--ok) !important; box-shadow: 0 0 0 1.5px var(--surface), 0 0 0 2.5px var(--ok) !important; }
+html[data-app] #malla-view .leyenda .color-box { width: 8px !important; height: 8px !important; border: 0 !important; border-radius: 50% !important; opacity: 1 !important; background: var(--off) !important; }
+html[data-app] #malla-view .leyenda-item:nth-child(2) .color-box { background: var(--late) !important; }
+html[data-app] #malla-view .leyenda-item:nth-child(3) .color-box { background: var(--live) !important; }
+html[data-app] #malla-view .leyenda-item:nth-child(4) .color-box { background: var(--alert) !important; }
+html[data-app] #malla-view .leyenda-item:nth-child(5) .color-box { background: var(--ok) !important; box-shadow: 0 0 0 1.5px var(--surface), 0 0 0 2.5px var(--ok) !important; }
 html[data-app] .malla-toolbar :is(button, .btn-reset) { padding: 8px 13px !important; border-radius: 999px !important; font: 500 12.5px/1 var(--ui) !important;
   background: var(--chip) !important; color: var(--text) !important; border: 0 !important; box-shadow: none !important; }
 html[data-app] .hint { font: 500 10.5px/1.4 var(--mono) !important; letter-spacing: .06em; text-transform: uppercase; color: var(--faint) !important; margin: 12px 2px 2px !important; }
@@ -207,8 +212,12 @@ html[data-app] .sem-header .sem-cr { font: 500 10px/1 var(--mono) !important; le
 html[data-app] .cat-tag { font: 500 9.5px/1 var(--mono) !important; letter-spacing: .16em !important; text-transform: uppercase; color: var(--faint) !important;
   border: 0 !important; padding: 8px 4px 2px !important; margin: 0 !important; background: none !important; }
 html[data-app] .materia { --k: var(--faint);
-  border-radius: 18px !important; border: 1px solid var(--border) !important; background: var(--surface) !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
-  box-shadow: none !important; color: var(--text) !important; padding: 12px 34px 11px 12px !important; display: flex !important; flex-direction: column; gap: 9px; }
+  border: 1px solid var(--border); background: var(--surface) !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+  box-shadow: none; color: var(--text) !important; display: flex !important; flex-direction: column; gap: 9px; }
+html[data-app]:not([data-fx-density]) .materia { padding: 12px 34px 11px 12px !important; }
+html[data-app][data-fx-density="compact"] .materia { padding: 8px 32px 8px 10px !important; gap: 6px; }
+html[data-app][data-fx-density="comfy"] .materia { padding: 15px 36px 15px 16px !important; gap: 11px; }
+html[data-app] .malla-wrapper.plan .materia { padding-bottom: 38px !important; }
 html[data-app] .materia[data-k="Fundamentación"] { --k: var(--F); }
 html[data-app] .materia[data-k="Disciplinar"] { --k: var(--D); }
 html[data-app] .materia[data-k="Libre"] { --k: var(--L); }
@@ -239,19 +248,27 @@ html[data-app] .materia.approved .m-libre { background: color-mix(in srgb, var(-
 html[data-app] .materia.status-locked-total { opacity: .5 !important; }
 html[data-app] .materia.status-locked-partial { opacity: .8 !important; border-style: dashed !important; border-color: var(--line) !important; }
 html[data-app] .materia.status-failed { border-color: color-mix(in srgb, var(--alert) 60%, transparent) !important; background: var(--danger-soft) !important; }
-html[data-app] .materia:hover { transform: none !important; }
-html[data-app] .materia:active { transform: scale(.97) !important; }
+:where(html[data-app]) .materia:hover { transform: none; }
+:where(html[data-app]) .materia:active { transform: scale(.97); }
 html[data-app] .materia:is(.rel-req, .rel-open)::after { font: 600 9.5px/1.4 var(--mono) !important; letter-spacing: .1em; text-transform: uppercase; padding: 3px 8px !important; top: -10px !important; }
-html[data-app]:not(.fx-r) :is(.materia) { border-radius: 18px !important; }
+html[data-app]:not(.fx-r) .materia { border-radius: 18px !important; }
+/* Resaltados de la página (búsqueda, requisitos, lo que abre, foco) ganan a los estados */
+html[data-app] .materia:is(.find, .rel-open) { border-color: var(--primary) !important; box-shadow: 0 0 0 3px var(--primary-soft) !important; opacity: 1 !important; }
+html[data-app] .materia.rel-req { border-color: var(--req) !important; box-shadow: 0 0 0 3px color-mix(in srgb, var(--req) 24%, transparent) !important; opacity: 1 !important; }
+html[data-app] .materia.rel-req.rel-val { border-style: dashed !important; }
+html[data-app] .materia.is-focus { border-color: color-mix(in srgb, var(--text) 55%, transparent) !important; opacity: 1 !important; }
+html[data-app] .malla-wrapper.finding .materia:not(.find) { opacity: .18 !important; }
 
 /* ---------- Ventanas del lab como hojas desde abajo ---------- */
 html[data-app] .modal-overlay { background: var(--overlay) !important; backdrop-filter: none !important; z-index: 3500 !important; }
 html[data-app] .modal-overlay.active { align-items: flex-end !important; justify-content: center !important; padding: 0 calc(8px + var(--sar)) calc(var(--sab) + 8px) calc(8px + var(--sal)) !important; }
 html[data-app] .modal-overlay .modal-content {
   position: relative; width: 100% !important; max-width: 640px !important; max-height: calc(92vh - var(--sat) - var(--sab)) !important; margin: 0 !important;
-  border-radius: 32px !important; animation: appUp .4s var(--e-drawer) both !important; border: 0 !important; background: var(--sheet) !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+  animation: appUp .4s var(--e-drawer) both !important; border: 0 !important;
   box-shadow: var(--shadow-lg) !important; padding: 26px 20px 22px !important; overflow-y: auto; overscroll-behavior: contain;
 }
+html[data-app]:not(.fx-r) .modal-overlay .modal-content { border-radius: 32px !important; }
+html[data-app]:not(.fx-g) .modal-overlay .modal-content { background: var(--sheet) !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
 html[data-app][data-theme="dark"] .modal-overlay .modal-content { box-shadow: inset 0 1px 0 rgba(255,255,255,.06), var(--shadow-lg) !important; }
 html[data-app] .modal-overlay .modal-content::before { content: ''; position: absolute; top: 8px; left: 50%; width: 38px; height: 5px; margin-left: -19px; border-radius: 3px; background: var(--line); }
 html[data-app] .modal-header { border-bottom: 0 !important; padding-bottom: 4px !important; margin-bottom: 10px !important; }
@@ -336,8 +353,8 @@ html[data-app] .view-section.active.app-in { animation: appTab .3s var(--e-out) 
 @keyframes appTab { from { opacity: 0; transform: translateX(calc(var(--dir, 1) * 18px)); } to { opacity: 1; transform: none; } }
 html[data-app] :is(.kpi, .info-card, .agrupacion-card, .hor-btn, .btn-reset, #app-set .row) { transition: transform .16s var(--e-out), background .2s ease; }
 html[data-app] :is(.kpi, .hor-btn, .btn-reset):active { transform: scale(.97); }
-html[data-app] .materia { transition: transform .16s var(--e-out), background .2s ease, border-color .2s ease, opacity .2s ease !important; }
+:where(html[data-app]) .materia { transition: transform .16s var(--e-out), background .2s ease, border-color .2s ease, opacity .2s ease; }
 @media (prefers-reduced-motion: reduce) {
   html[data-app] .view-section.active.app-in, #app-set .s, #app-hoja .s, html[data-app] .modal-overlay .modal-content { animation: none !important; }
-  html[data-app] #app-tabs .lens { transition: none; } #app-mini.now .eb i { animation: none; }
+  html[data-app] #app-tabs .lens, html[data-app] header h1 { transition: none; } #app-mini.now .eb i { animation: none; }
 }
