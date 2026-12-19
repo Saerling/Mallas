@@ -19,6 +19,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.horizontalScroll
@@ -609,7 +610,7 @@ fun HojaBase(visible: Boolean, pal: Pal, onCerrar: () -> Unit, conFondo: Boolean
                     var v = 0f; var last = 0L
                     detectVerticalDragGestures(
                         onDragEnd = { scope.launch { if (dy.value > 120f || v > 1.2f) { onCerrar() } else dy.animateTo(0f, resorte) } },
-                        onDragCancel = { scope.launch { dy.animateTo(0f, resorte) } }) { ch, d ->
+                        onDragCancel = { scope.launch { dy.animateTo(0f, resorte) } }) { ch: androidx.compose.ui.input.pointer.PointerInputChange, d: Float ->
                         val now = ch.uptimeMillis; if (last > 0) v = d / max(1L, now - last).toFloat(); last = now
                         scope.launch { dy.snapTo(if (dy.value + d < 0) (dy.value + d) * 0.3f else dy.value + d) }
                     }
@@ -704,8 +705,8 @@ fun Ajustes(pal: Pal, a: Acciones) {
                 Column(Modifier.fillMaxHeight().width(minOf(maxWidth * 0.88f, 380.dp)).offset { IntOffset(dx.value.roundToInt(), 0) }
                     .pointerInput(Unit) {
                         var v = 0f; var last = 0L
-                        androidx.compose.foundation.gestures.detectHorizontalDragGestures(onDragEnd = { scope.launch { if (dx.value > 110f || v > 1.0f) Est.drawer = false else dx.animateTo(0f, resorte) } },
-                            onDragCancel = { scope.launch { dx.animateTo(0f, resorte) } }) { ch, d ->
+                        detectHorizontalDragGestures(onDragEnd = { scope.launch { if (dx.value > 110f || v > 1.0f) Est.drawer = false else dx.animateTo(0f, resorte) } },
+                            onDragCancel = { scope.launch { dx.animateTo(0f, resorte) } }) { ch: androidx.compose.ui.input.pointer.PointerInputChange, d: Float ->
                             val now = ch.uptimeMillis; if (last > 0) v = d / max(1L, now - last).toFloat(); last = now
                             scope.launch { dx.snapTo((dx.value + d).coerceAtLeast(0f)) }
                         }
