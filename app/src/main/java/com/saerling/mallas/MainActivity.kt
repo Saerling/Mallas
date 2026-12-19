@@ -114,13 +114,13 @@ class MainActivity : ComponentActivity() {
                 // Al recargar (cambio de carrera, respaldo), la página nueva vuelve a empezar: el modo nativo se activa de nuevo.
                 override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
                     modoNativo = null; Est.capa = false; Est.menu = null; Est.foco = null; Est.picker = null; Est.horDet = null
-                    Est.listo = false; sinCache = true
-                    view.postDelayed({ if (!Est.listo) { Est.listo = true; syncCapas() } }, 6000)
+                    Est.listo = false; sinCache = true; Est.cargas++
+                    retirarEntrada(view, 6000)
                 }
                 override fun onPageFinished(view: WebView, url: String) {
                     pushInsets()
                     // En la portada (primera vez) no llega estado de la malla: la entrada se retira igual al terminar de cargar
-                    view.postDelayed({ if (!Est.listo) { Est.listo = true; syncCapas() } }, 1500)
+                    retirarEntrada(view, 1500)
                     // Después de la entrada, para que el aviso no quede tapado
                     if (pendingQuietCheck) { pendingQuietCheck = false; view.postDelayed({ checkUpdate(quiet = true) }, 2500) }
                 }
@@ -165,7 +165,7 @@ class MainActivity : ComponentActivity() {
         window.decorView.setBackgroundColor(if (dark) Color.BLACK else Color.parseColor("#FDFCFC"))
         WindowCompat.getInsetsController(window, root).apply { isAppearanceLightStatusBars = !dark; isAppearanceLightNavigationBars = !dark }
         // Si la página tardara demasiado, la entrada se retira igual
-        root.postDelayed({ if (!Est.listo) { Est.listo = true; syncCapas() } }, 6000)
+        retirarEntrada(root, 6000)
         ViewCompat.setOnApplyWindowInsetsListener(root) { v, i ->
             val bars = i.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
             val ime = i.getInsets(WindowInsetsCompat.Type.ime())
@@ -352,6 +352,12 @@ class MainActivity : ComponentActivity() {
     private var modoNativo: Boolean? = null
 
     /** Decide qué se ve: la Malla nativa (con la página transparente encima solo para sus ventanas) o la página. */
+    /** Retira la entrada si la página tarda; solo vale para la carga en curso (una carga nueva lo anula). */
+    private fun retirarEntrada(v: View, ms: Long) {
+        val n = Est.cargas
+        v.postDelayed({ if (Est.cargas == n && !Est.listo) { Est.listo = true; syncCapas() } }, ms)
+    }
+
     fun syncCapas() {
         val m = Est.malla
         val nativo = Est.tab in NATIVAS && m != null && !m.landing && !(Est.tab == "malla" && m.plan)
@@ -387,8 +393,7 @@ class MainActivity : ComponentActivity() {
         val m = if (prev == null) nuevo else nuevo.copy(calc = nuevo.calc ?: prev.calc, agr = nuevo.agr.ifEmpty { prev.agr },
             hor = nuevo.hor ?: prev.hor, lib = nuevo.lib ?: prev.lib, info = nuevo.info ?: prev.info)
         // Lo mostrado por adelantado se suelta cuando la página lo confirma (o tras un momento si no lo hizo)
-        val vencido = SystemClock.uptimeMillis() - Est.optT > 1500
-        Est.opt.keys.toList().forEach { k -> val st = m.mats[k]?.st; if (vencido || st == null || st == Est.opt[k]) Est.opt.remove(k) }
+        Est.opt.keys.toList().forEach { k -> val st = m.mats[k]?.st; if (st == null || st == Est.opt[k]) Est.opt.remove(k) }
         Est.malla = m; Est.dark = m.dark
         // Un estado viejo no devuelve a la pestaña anterior si acabas de tocar otra
         if (SystemClock.uptimeMillis() > tabHasta || m.tab == tabPedida) Est.tab = m.tab

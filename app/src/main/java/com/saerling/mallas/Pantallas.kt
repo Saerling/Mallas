@@ -161,6 +161,9 @@ private const val BORRAR = "M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2
     fun enviar() { val d = destino; if (txt != enviado && d != null) { enviado = txt; d(txt) } }
     // Un valor nuevo de la página se muestra si no estás escribiendo; al salir del campo no vuelve el valor viejo
     LaunchedEffect(valor) { if (!foco) { txt = valor; enviado = valor } }
+    val valorAct by androidx.compose.runtime.rememberUpdatedState(valor)
+    // Al salir, si la página corrigió el valor (p. ej. «4.» → «4»), se muestra el suyo
+    LaunchedEffect(foco) { if (!foco) { kotlinx.coroutines.delay(600); if (txt == enviado && txt != valorAct) { txt = valorAct; enviado = valorAct } } }
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { enviar() } }
     // Se manda a la página cuando dejas de escribir un momento (no en cada letra): menos trabajo, sin trabas
     LaunchedEffect(txt) { if (txt != enviado) { kotlinx.coroutines.delay(280); enviar() } }

@@ -208,7 +208,7 @@ object Est {
     var ancla by mutableStateOf<String?>(null)             // tarjeta de Info a la que hay que llevar la vista
     var anclaN by mutableIntStateOf(0)
     val opt = androidx.compose.runtime.mutableStateMapOf<String, String>()
-    var optT = 0L   // estado que se muestra antes de que la página confirme   // elegir materia en Promedio: (semestre, fila)
+    var cargas by mutableIntStateOf(0)                    // cuántas veces empezó a cargar la página   // estado que se muestra antes de que la página confirme   // elegir materia en Promedio: (semestre, fila)
     /** Al recrear la pantalla no quedan hojas ni paneles abiertos de antes. */
     fun reiniciar() { drawer = false; menu = null; foco = null; capa = false; malla = null; upd = ""; picker = null; horDet = null; listo = false; respaldo = false; ancla = null; opt.clear() }
 }
@@ -547,7 +547,7 @@ fun Cuadricula(m: Malla, pal: Pal, rel: Rel, a: Acciones, vs: ScrollState) {
                                     if (enFoco) Est.foco = mt.id
                                     else {
                                         // Una disponible se ve aprobada al instante; la página confirma enseguida
-                                        if (mt.st == "ready" && !mt.calc) { Est.opt[mt.id] = "ok"; Est.optT = android.os.SystemClock.uptimeMillis() }
+                                        if (mt.st == "ready" && !mt.calc) { val id = mt.id; Est.opt[id] = "ok"; android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ Est.opt.remove(id) }, 1500) }
                                         a.js("mallasNativo.tocar(${JSONObject.quote(mt.id)})")
                                     }
                                 },
@@ -921,13 +921,14 @@ fun Entrada(pal: Pal) {
     var inicio by remember { mutableLongStateOf(System.currentTimeMillis()) }
     val listo = Est.listo
     val progreso = remember { Animatable(0f) }
+    // Cada vez que la página vuelve a empezar (recarga), el logo se arma de nuevo y siempre termina
+    LaunchedEffect(Est.cargas) {
+        inicio = System.currentTimeMillis(); progreso.snapTo(0f)
+        progreso.animateTo(1f, tween(900, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+    }
     LaunchedEffect(listo) {
         if (listo) { kotlinx.coroutines.delay((950 - (System.currentTimeMillis() - inicio)).coerceAtLeast(0)); visible = false }
-        else {
-            // Cada vez que la página vuelve a empezar (recarga), el logo se arma de nuevo
-            visible = true; inicio = System.currentTimeMillis(); progreso.snapTo(0f)
-            progreso.animateTo(1f, tween(900, easing = androidx.compose.animation.core.FastOutSlowInEasing))
-        }
+        else visible = true
     }
     AnimatedVisibility(visible, enter = fadeIn(tween(160)), exit = fadeOut(tween(260)) + androidx.compose.animation.scaleOut(targetScale = 1.04f, animationSpec = tween(260))) {
         Box(Modifier.fillMaxSize().background(pal.bg).pointerInput(Unit) { detectTapGestures { } }, contentAlignment = Alignment.Center) {
