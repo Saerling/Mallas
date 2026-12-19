@@ -58,7 +58,7 @@ html[data-app] header {
   gap: 8px 10px !important; text-align: left !important; animation: none !important;
 }
 /* Desenfoque progresivo detrás de la parte de arriba: lo que pasa por debajo se ve borroso y se desvanece */
-html[data-app] header::before { content: ''; position: absolute; inset: 0 0 -14px 0; z-index: -1; pointer-events: none;
+html[data-app] header::before { content: ""; position: absolute; inset: 0 0 -14px 0; height: auto !important; width: auto !important; flex-basis: auto !important; order: 0 !important; z-index: -1; pointer-events: none;
   background: linear-gradient(to bottom, var(--bg) 0%, var(--bg) calc(var(--sat) + 4px), color-mix(in srgb, var(--bg) 72%, transparent) 70%, transparent 100%);
   backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
   -webkit-mask-image: linear-gradient(to bottom, #000 72%, transparent 100%); mask-image: linear-gradient(to bottom, #000 72%, transparent 100%); }
