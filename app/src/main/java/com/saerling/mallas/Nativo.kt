@@ -221,7 +221,7 @@ object Est {
     var nordOk by mutableStateOf(false)                    // tema Nord ganado
     var nord by mutableStateOf(false)                      // tema Nord puesto                    // cuántas veces empezó a cargar la página   // estado que se muestra antes de que la página confirme   // elegir materia en Promedio: (semestre, fila)
     /** Al recrear la pantalla no quedan hojas ni paneles abiertos de antes. */
-    fun reiniciar() { drawer = false; menu = null; foco = null; capa = false; malla = null; upd = ""; picker = null; horDet = null; listo = false; respaldo = false; ancla = null; opt.clear(); anuncio = false; anuncioEstado = "" }
+    fun reiniciar() { drawer = false; menu = null; foco = null; capa = false; malla = null; upd = ""; picker = null; horDet = null; listo = false; respaldo = false; ancla = null; opt.clear(); anuncio = false; anuncioEstado = ""; recargando = false }
 }
 
 /** Lo que la interfaz le pide a la página (y al teléfono). */
@@ -683,7 +683,7 @@ fun Capa(a: Acciones) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     BarraTabs(pal, Modifier.weight(1f)) { a.ir(it) }
                     Spacer(Modifier.width(8.dp))
-                    Box(Modifier.size(58.dp).clip(CircleShape).background(pal.dock).border(1.dp, pal.dockEdge, CircleShape)
+                    Box(Modifier.size(62.dp).clip(CircleShape).background(pal.dock).border(1.dp, pal.dockEdge, CircleShape)
                         .semantics { contentDescription = "Buscar materia, pestaña o acción"; role = Role.Button }
                         .toque { a.vibrar(8); a.js("mallasNativo.buscar()") }, contentAlignment = Alignment.Center) { Ico(P.buscar, pal.text, 22.dp, 2f) }
                 }
@@ -1082,8 +1082,9 @@ fun Entrada(pal: Pal) {
         val salida = sal.value
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - salida }.background(Color.Black).pointerInput(Unit) { detectTapGestures { } }) {
             Canvas(Modifier.fillMaxSize().graphicsLayer { val e = 1f + 0.12f * salida; scaleX = e; scaleY = e }) {
-                // Geometría del ícono adaptable: lienzo de 108 dibujado a 240 dp en el centro (la del sistema)
-                val u = 240.dp.toPx() / 108f
+                // Geometría del ícono en la pantalla de inicio del sistema: como su fondo es igual al de la pantalla, Android lo
+                // dibuja sin fondo, con el lienzo de 108 a 288 dp en el centro (medido en tu video: coincide)
+                val u = 288.dp.toPx() / 108f
                 val c = center
                 fun pt(x: Float, y: Float) = Offset(c.x + (x - 54f) * u, c.y + (y - 54f) * u)
                 val a = pt(44f, 40f); val b = pt(64f, 54f); val r = pt(44f, 70f)

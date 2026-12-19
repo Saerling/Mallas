@@ -126,11 +126,14 @@ class MainActivity : ComponentActivity() {
                     } else {
                         // Cambio de carrera, doble titulación o respaldo: la página se recarga por dentro, pero la app no se
                         // reinicia. Se queda la pantalla que ves (un poco apagada) y la nueva entra encima con un fundido.
+                        val eraNativo = modoNativo == true
                         Est.recargando = true; recargaTab = Est.tab
-                        web.animate().cancel(); web.alpha = 0f
-                        pantalla.animate().cancel(); pantalla.animate().alpha(0.45f).setDuration(160).start()
+                        if (eraNativo) {
+                            web.animate().cancel(); web.alpha = 0f
+                            pantalla.animate().cancel(); pantalla.animate().alpha(0.45f).setDuration(160).start()
+                        }
                         val n = ++recargas
-                        view.postDelayed({ if (recargas == n && Est.recargando) terminarRecarga() }, 6000)
+                        view.postDelayed({ if (recargas == n && Est.recargando) { terminarRecarga(); syncCapas() } }, 6000)
                     }
                 }
                 override fun onPageFinished(view: WebView, url: String) {
@@ -394,9 +397,9 @@ class MainActivity : ComponentActivity() {
     private fun terminarRecarga() {
         Est.recargando = false
         pantalla.animate().cancel(); pantalla.animate().alpha(1f).setDuration(240).start()
-        if (modoNativo != true) web.alpha = 1f
+        if (modoNativo == false) web.alpha = 1f
     }
-    private var tabPedida = "
+    private var tabPedida = ""
     private var tabHasta = 0L
     lateinit var acc: Acciones
     // Importar un respaldo: el selector lo abre la app (la página no puede abrirlo sola) y le pasa el archivo.
@@ -426,18 +429,22 @@ class MainActivity : ComponentActivity() {
             modoNativo = nativo
             web.animate().cancel()
             if (nativo) {
-                // La página se ve solo cuando ya quedó transparente: así nunca asoma por debajo
-                web.alpha = 0f
-                web.evaluateJavascript("window.mallasNativo && mallasNativo.modo(true)") { if (modoNativo == true) web.alpha = 1f }
                 pantalla.visibility = View.VISIBLE
-                if (antes == false) { pantalla.animate().cancel(); pantalla.alpha = 0f; pantalla.animate().alpha(1f).setDuration(220).start() }
+                val pasarANativo = { web.evaluateJavascript("window.mallasNativo && mallasNativo.modo(true)") { if (modoNativo == true) web.alpha = 1f } }
+                if (antes == false) {
+                    // La Malla nativa ya está debajo, entera; la página se desvanece encima y luego queda transparente
+                    pantalla.animate().cancel(); pantalla.alpha = 1f
+                    web.animate().alpha(0f).setDuration(200).withEndAction { if (modoNativo == true) pasarANativo() }.start()
+                } else {
+                    // La página se ve solo cuando ya quedó transparente: así nunca asoma por debajo
+                    web.alpha = 0f; pasarANativo()
+                }
             } else {
                 web.evaluateJavascript("window.mallasNativo && mallasNativo.modo(false)", null)
                 if (antes == true) {
                     // Fundido cruzado: la página aparece mientras la parte nativa se apaga (sin doble imagen)
                     web.alpha = 0f
                     web.animate().alpha(1f).setDuration(220).withEndAction { if (modoNativo == false) pantalla.visibility = View.INVISIBLE }.start()
-                    pantalla.animate().cancel(); pantalla.animate().alpha(0f).setDuration(180).start()
                 } else { web.alpha = 1f; pantalla.visibility = View.INVISIBLE }
             }
         }
@@ -465,7 +472,7 @@ class MainActivity : ComponentActivity() {
         Est.malla = m; Est.dark = m.dark
         // Tras un cambio de malla, sigues en la pestaña donde estabas
         recargaTab?.let { t -> recargaTab = null
-            if (t != m.tab && t in NATIVAS) { tabPedida = t; tabHasta = SystemClock.uptimeMillis() + 1500
+            if (!m.landing && t != m.tab && t in NATIVAS) { Est.tab = t; tabPedida = t; tabHasta = SystemClock.uptimeMillis() + 1500
                 web.evaluateJavascript("window.mallasNativo && mallasNativo.ir(${JSONObject.quote(t)})", null) } }
         if (Est.recargando) terminarRecarga()
         // Un estado viejo no devuelve a la pestaña anterior si acabas de tocar otra
