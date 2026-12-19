@@ -5,7 +5,7 @@ const ring = (p, s = 120, w = 12) => { const r = (s - w) / 2, c = 2 * Math.PI * 
 window.SKIN = {
   logo: () => `<span class="b-logo">${ring(68, 72, 9)}</span>`,
   head(tab) {
-    const d = new Date().toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'long' });
+    const d = UI.cap(new Date().toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'long' }));
     return `<div class="top-l"><span class="top-k">${d}</span><h1>${UI.TITLES[tab].replace('Calculadora histórica', 'Promedio').replace('Programa por agrupaciones', 'Programa').replace(' y calendario', '')}</h1></div><button class="icon-btn glass" data-act="ajustes" aria-label="Ajustes">${UI.ic('gear', 20)}</button>`;
   },
   card(m) {

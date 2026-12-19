@@ -24,6 +24,7 @@ const P = {
 const ic = (k, s = 20) => `<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${P[k] || ''}"/></svg>`;
 const TABS = [['malla', 'Malla'], ['promedio', 'Promedio'], ['programa', 'Programa'], ['libre', 'Libre'], ['horario', 'Horario'], ['info', 'Info']];
 const TITLES = { malla: 'Malla curricular', promedio: 'Calculadora histórica', programa: 'Programa por agrupaciones', libre: 'Libre elección', horario: 'Horario semanal', info: 'Info y calendario' };
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 const n2 = v => v == null ? '—' : v.toFixed(2);
 const vib = (ms = 8) => { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) {} };
 const EJ = '<p class="ej">Datos de ejemplo: en la app salen del SIA.</p>';
@@ -126,11 +127,11 @@ R.info = () => { const a = C.semActual(), ev = C.eventos(), t = C.hoy(); if (!ca
   const prox = ev.filter(e => (e.f || e.d) >= t).slice(0, 6);
   const pct = Math.round(a.semana / a.s.semanas * 100);
   return `<section class="hero-sem"><span class="tag">Semestre ${esc(a.s.nombre)}</span><h2>${a.antes ? 'Empieza el ' + C.fmt(C.pD(a.s.inicio)) : a.despues ? 'Clases terminadas' : 'Semana ' + a.semana + ' de ' + a.s.semanas}</h2><div class="bar"><i style="width:${a.antes ? 0 : a.despues ? 100 : pct}%"></i></div><p>${a.despues ? 'Notas al 100% hasta el ' + C.fmt(C.pD(a.s.cierreFin)) : 'Clases hasta el ' + C.fmt(C.pD(a.s.fin))}</p></section>
-  <section class="card"><header class="cal-nav"><button class="icon-btn" data-act="mes" data-d="-1" aria-label="Mes anterior">${ic('chev', 18)}</button><h3>${calM.toLocaleDateString('es-CO', { month: 'long', year: 'numeric' })}</h3><button class="icon-btn" data-act="mes" data-d="1" aria-label="Mes siguiente">${ic('chev', 18)}</button></header>
+  <section class="card"><header class="cal-nav"><button class="icon-btn" data-act="mes" data-d="-1" aria-label="Mes anterior">${ic('chev', 18)}</button><h3>${cap(calM.toLocaleDateString('es-CO', { month: 'long', year: 'numeric' }))}</h3><button class="icon-btn" data-act="mes" data-d="1" aria-label="Mes siguiente">${ic('chev', 18)}</button></header>
   <div class="month">${['L', 'M', 'M', 'J', 'V', 'S', 'D'].map(d => `<b>${d}</b>`).join('')}${'<span></span>'.repeat(off)}${Array.from({ length: dim }, (_, i) => { const d = new Date(y, mo, i + 1), es = evd(d); return `<span class="${+d === +t ? 'hoy' : ''} ${es.length ? 'ev' : ''}" style="${es.length ? '--ev:' + C.MD.ev[es[0].t].c : ''}" title="${esc(es.map(e => C.MD.ev[e.t].n).join(', '))}">${i + 1}</span>`; }).join('')}</div></section>
   <section class="card"><h3>Próximas fechas</h3><ul class="evs">${prox.map(e => `<li><i style="background:${C.MD.ev[e.t].c}"></i><span>${esc(C.MD.ev[e.t].n)}</span><small>${C.fmt(e.d)}${e.f ? ' – ' + C.fmt(e.f) : ''}</small></li>`).join('')}</ul></section>
   <section class="card emerg"><h3>${ic('alert', 18)} En caso de emergencia</h3><p>Dentro del campus: Servicio de Atención Prioritaria, Edificio de Genética.</p><ul class="tel"><li><span>Salud mental · CPRAE</span><b>(601) 316 5000 ext. 88888</b></li><li><span>Póliza estudiantil · Positiva</span><b>#533 · 018000 111170</b></li><li><span>Emergencias Bogotá</span><b>123</b></li><li><span>Línea 106 · salud mental</span><b>106</b></li></ul><p class="mut">Verifica siempre en los canales oficiales.</p></section>
-  <section class="card"><h3>Trámites</h3><a class="lnk" href="https://procesofibog.unal.edu.co" target="_blank" rel="noopener"><b>Cupo FIBOG · sobrecupo</b><span>procesofibog.unal.edu.co</span>${ic('chev', 18)}</a></section>
+  <section class="card"><h3>Trámites</h3><a class="lnk" href="https://procesofibog.unal.edu.co" target="_blank" rel="noopener"><div><b>Cupo FIBOG · sobrecupo</b><span>procesofibog.unal.edu.co</span></div>${ic('chev', 18)}</a></section>
   <section class="card"><header class="row-t"><h3>Mis enlaces</h3><button class="btn small" data-act="addlink">${ic('plus', 16)} Guardar</button></header>${S.links.length ? S.links.map((l, i) => `<div class="lnk"><a href="${esc(/^https?:\/\//.test(l.u) ? l.u : 'https://' + l.u)}" target="_blank" rel="noopener"><b>${esc(l.t)}</b><span>${esc(l.u)}</span></a><button class="icon-btn" data-act="dellink" data-i="${i}" aria-label="Quitar">${ic('x', 16)}</button></div>`).join('') : '<p class="mut">Guarda aquí los enlaces que más usas.</p>'}</section>
   <section class="card"><h3>${ic('save', 18)} Respaldo</h3><p class="mut">Tu avance vive en este teléfono. Guárdalo para pasarlo a otro o no perderlo.</p><div class="dlg-row"><button class="btn solid" data-act="export">Copiar respaldo</button><button class="btn ghost" data-act="import">Restaurar</button></div></section>
   <section class="card thanks"><h3>${ic('heart', 18)} Gracias</h3><p>A los amigos que probaron cada versión y encontraron los errores que nadie más vio.</p></section>`; };
@@ -233,8 +234,10 @@ document.addEventListener('input', e => { const b = e.target;
 addEventListener('keydown', e => { if (e.key === 'Escape' && sheets.length) close(); });
 addEventListener('popstate', () => {});
 addEventListener('resize', lens);
+document.fonts && document.fonts.ready.then(lens);
+try { const roDock = new ResizeObserver(lens); roDock.observe($('#dock')); } catch (e) {}
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
 const h = location.hash.slice(1); if (TABS.some(t => t[0] === h)) tab = h;
-window.UI = { R, ic, esc, sheet, close, toast, confirmar, render, go, get tab() { return tab; }, n2, TABS, TITLES };
+window.UI = { cap, R, ic, esc, sheet, close, toast, confirmar, render, go, get tab() { return tab; }, n2, TABS, TITLES };
 render();
 })();

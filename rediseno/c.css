@@ -9,10 +9,10 @@ html.dark{--bg:#2E3440;--ink:#ECEFF4;--mut:#9AA3B5;--line:#434C5E;--s1:#3B4252;-
 .c-gear{background:var(--s1);box-shadow:0 3px 0 var(--edge)}
 .c-gear:active{transform:translateY(3px);box-shadow:none}
 #dock{background:var(--s1);border-radius:28px;padding:6px;box-shadow:0 4px 0 var(--edge),0 14px 30px rgba(46,52,64,.16);gap:2px}
-.tab{flex:0 0 auto;flex-direction:row;gap:6px;padding:0 13px;min-height:48px;color:var(--mut);transition:color .3s,flex-grow .45s var(--spring)}
-.tab-l{font-size:13px;font-weight:600;max-width:0;overflow:hidden;white-space:nowrap;opacity:0;transition:max-width .45s var(--spring),opacity .2s}
+.tab{flex:0 0 auto;flex-direction:row;gap:6px;padding:0 10px;min-height:48px;color:var(--mut);transition:color .3s,flex-grow .45s var(--spring)}
+.tab-l{font-size:12.5px;font-weight:600;max-width:0;overflow:hidden;white-space:nowrap;opacity:0;transition:max-width .45s var(--spring),opacity .2s}
 .tab.on{flex:1 0 auto;color:#fff}html.dark .tab.on{color:#2E3440}
-.tab.on .tab-l{max-width:90px;opacity:1}
+.tab.on .tab-l{max-width:76px;opacity:1}
 #dock{justify-content:space-between}
 .lens{top:6px;bottom:6px;border-radius:22px;background:var(--acc);transition:transform .5s var(--spring),width .5s var(--spring)}
 /* resumen */

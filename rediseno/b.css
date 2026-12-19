@@ -2,8 +2,8 @@
 :root{--font:'Inter',system-ui,sans-serif;--bg:#F2F2F5;--ink:#141416;--mut:#77777E;--line:#E2E2E7;--s1:#fff;--s2:#F2F2F5;--acc:#3D7BFF;
 --F:#4C86F0;--D:#EE6B5B;--L:#E9A93A;--N:#8E8E93;--ok:#34C27A;--bad:#E5484D;--warn:#E9A93A;--ease-out:cubic-bezier(.23,1,.32,1);--ease-io:cubic-bezier(.77,0,.175,1);--ease-drawer:cubic-bezier(.32,.72,0,1)}
 html.dark{--bg:#0F0F11;--ink:#F4F4F6;--mut:#8D8D95;--line:#26262B;--s1:#1A1A1D;--s2:#232327;--acc:#5B93FF}
-#top{background:linear-gradient(var(--bg) 60%,transparent);}
-.top-k{font-size:13px;color:var(--mut);text-transform:capitalize;display:block}
+#top{background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4)}
+.top-k{font-size:13px;color:var(--mut);display:block}
 #top h1{font-size:32px;font-weight:800;letter-spacing:-.03em;line-height:1.05}
 .glass{background:var(--s1);box-shadow:0 1px 0 rgba(255,255,255,.04) inset,0 6px 20px rgba(0,0,0,.08)}
 #dock{background:color-mix(in srgb,var(--s1) 72%,transparent);backdrop-filter:blur(20px) saturate(1.6);-webkit-backdrop-filter:blur(20px) saturate(1.6);border-radius:999px;padding:6px;border:1px solid color-mix(in srgb,var(--ink) 8%,transparent);box-shadow:0 16px 40px rgba(0,0,0,.18)}
@@ -36,8 +36,8 @@ html.dark{--bg:#0F0F11;--ink:#F4F4F6;--mut:#8D8D95;--line:#26262B;--s1:#1A1A1D;-
 .mat-n{display:grid;gap:1px;font-size:14.5px}.mat-n small{font-size:12px;color:var(--mut);font-weight:500}
 .b-ic{width:42px;height:42px;border-radius:15px;display:grid;place-items:center;font-size:13px;font-weight:800;color:#fff;flex:none;transition:transform .35s cubic-bezier(.34,1.56,.64,1),background .25s}
 .k-F .b-ic{background:var(--F)}.k-D .b-ic{background:var(--D)}.k-L .b-ic{background:var(--L)}.k-N .b-ic{background:var(--N)}
-.mat.e-ap{background:color-mix(in srgb,var(--ok) 14%,var(--s1))}.mat.e-ap .b-ic{background:var(--ok);transform:rotate(-8deg) scale(1.04)}
-.mat.e-ap .mat-n{color:var(--mut)}
+.mat.e-ap .b-ic{transform:rotate(-6deg)}.mat.e-ap::after{content:"";position:absolute;right:46px;top:50%;width:8px;height:8px;margin-top:-4px;border-radius:50%;background:var(--ok)}
+.mat.e-ap .mat-n{color:var(--mut)}.mat.e-ap .mat-n small{color:var(--ok)}
 .mat.e-blo{opacity:.5}.mat.e-blo .b-ic{background:var(--s2);color:var(--mut)}
 .mat.e-par .mat-n small{color:var(--warn)}.mat.e-dis .mat-n small{color:var(--acc)}
 .mat.e-rep{box-shadow:inset 0 0 0 2px var(--bad)}.mat.e-rep .mat-n small{color:var(--bad)}

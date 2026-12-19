@@ -60,9 +60,9 @@ const DIAS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
 function grupos(cod, n) {
   const h = hash(cod || n), k = 2 + h % 2, out = [];
   for (let g = 0; g < k; g++) {
-    const x = hash(h + ':' + g), d1 = x % 5, d2 = (d1 + 2) % 5, ini = 7 + (x >> 3) % 6 * 2, dur = 2;
-    const cupo = 25 + (x >> 7) % 20, usados = (x >> 11) % (cupo + 1);
-    out.push({ g: g + 1, prof: PROF[(x >> 5) % PROF.length], bloques: [{ d: d1, h: ini, f: ini + dur }, { d: d2, h: ini, f: ini + dur }], cupo, libres: cupo - usados, aula: (401 + (x >> 4) % 40) + '-' + (100 + (x >> 9) % 300) });
+    const x = hash(h + ':' + g), d1 = x % 5, d2 = (d1 + 2) % 5, ini = 7 + (x >>> 3) % 6 * 2, dur = 2;
+    const cupo = 25 + (x >>> 7) % 20, usados = (x >>> 11) % (cupo + 1);
+    out.push({ g: g + 1, prof: PROF[(x >>> 5) % PROF.length], bloques: [{ d: d1, h: ini, f: ini + dur }, { d: d2, h: ini, f: ini + dur }], cupo, libres: cupo - usados, aula: (401 + (x >>> 4) % 40) + '-' + (100 + (x >>> 9) % 300) });
   }
   return out;
 }

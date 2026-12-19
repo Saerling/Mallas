@@ -79,7 +79,7 @@ html.has-sheet #dock{transform:translate(-50%,140%);opacity:0}
 .det h4{font-size:12.5px;margin:22px 0 8px;color:var(--mut);font-weight:600}
 .det-top{padding:18px;margin:0 -20px;display:grid;gap:6px}
 .det-top h2{font-size:26px;line-height:1.1}
-.det-act{display:flex;gap:8px;margin-top:16px}.det-act .btn{flex:1}
+.det-act{display:flex;gap:8px;margin-top:16px}.det-act .btn{flex:1;white-space:nowrap;font-size:14px;padding:0 10px}
 .reqs li{display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
 .reqs li .ic{color:var(--bad)}.reqs li.ok .ic{color:var(--ok)}
 .mini{display:flex;flex-wrap:wrap;gap:6px}
@@ -91,7 +91,7 @@ html.has-sheet #dock{transform:translate(-50%,140%);opacity:0}
 .rev-h span{color:var(--warn);letter-spacing:1px}
 /* promedio */
 .card{padding:16px;margin-top:12px}
-.card>header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.card>header span{white-space:nowrap}.card>header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
 .card h3{font-size:16px;font-weight:700;display:flex;align-items:center;gap:8px}
 .hs header{gap:6px}.h-name{flex:1;border:0;background:none;font-weight:700;font-size:17px;outline:0;padding:6px 0}
 .papi{font-size:13px;font-weight:700;white-space:nowrap}
@@ -138,7 +138,7 @@ html.has-sheet #dock{transform:translate(-50%,140%);opacity:0}
 /* info */
 .hero-sem{padding:20px;display:grid;gap:10px}
 .hero-sem h2{font-size:30px;line-height:1.05}
-.cal-nav h3{text-transform:capitalize}
+.cal-nav h3{}
 .cal-nav [data-d="-1"] .ic{transform:rotate(180deg)}
 .month{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center;font-size:13px}
 .month b{font-size:11px;color:var(--mut);font-weight:600;padding:4px 0}
@@ -149,7 +149,7 @@ html.has-sheet #dock{transform:translate(-50%,140%);opacity:0}
 .tel{display:grid;gap:2px;margin:10px 0}.tel li{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:13.5px}
 .tel b{white-space:nowrap}
 .lnk{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;padding:10px 0;text-decoration:none;gap:8px}
-.lnk a{text-decoration:none;display:grid}.lnk b{font-weight:600}.lnk span{font-size:12.5px;color:var(--mut)}
+.lnk a,.lnk>div{text-decoration:none;display:grid}.lnk b{font-weight:600}.lnk span{font-size:12.5px;color:var(--mut)}
 .emerg p{font-size:14px}
 /* ajustes */
 .set{display:grid;gap:14px}
