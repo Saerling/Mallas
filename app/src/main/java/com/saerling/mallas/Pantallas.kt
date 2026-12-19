@@ -152,12 +152,12 @@ private const val BORRAR = "M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2
 }
 
 /** Campo de texto con el estilo de la app; mientras escribes no lo pisa lo que vuelve de la página. */
-@Composable fun Campo(valor: String, pal: Pal, ph: String, modifier: Modifier = Modifier, num: Boolean = false, soloLectura: Boolean = false, onCambio: (String) -> Unit) {
+@Composable fun Campo(valor: String, pal: Pal, ph: String, modifier: Modifier = Modifier, num: Boolean = false, soloLectura: Boolean = false, max: Int = 60, onCambio: (String) -> Unit) {
     var txt by remember { mutableStateOf(valor) }
     var foco by remember { mutableStateOf(false) }
     LaunchedEffect(valor, foco) { if (!foco) txt = valor }
     BasicTextField(txt, { v ->
-            val limpio = if (num) v.replace(',', '.').filter { it.isDigit() || it == '.' }.take(5) else v.take(60)
+            val limpio = if (num) v.replace(',', '.').filter { it.isDigit() || it == '.' }.take(5) else v.take(max)
             txt = limpio; onCambio(limpio)
         },
         modifier.clip(RoundedCornerShape(12.dp)).background(if (soloLectura) Color.Transparent else pal.chip)

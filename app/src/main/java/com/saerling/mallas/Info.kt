@@ -51,7 +51,7 @@ data class ITarjeta(val id: String, val emerg: Boolean, val b: List<IBloque>)
 data class ICelda(val wk: String?, val cur: Boolean, val n: String, val out: Boolean, val insem: Boolean, val hoy: Boolean, val sel: Boolean, val ev: String, val dots: List<String>, val id: String)
 data class IEv(val t: String, val c: String, val f: String = "", val rel: String = "", val id: String = "")
 data class ICal(val titulo: String, val mes: String, val prev: Pair<String, Boolean>?, val next: Pair<String, Boolean>?, val hoy: String, val com: IAcc?, val celdas: List<ICelda>,
-                val ley: List<IEv>, val fecha: String, val sub: String, val evs: List<IEv>, val nada: String, val prox: List<IEv>)
+                val ley: List<IEv>, val fecha: String, val sub: String, val evs: List<IEv>, val nada: String, val prox: List<IEv>, val proxNada: String = "")
 data class IHero(val nombre: String, val fase: String, val wk: List<Int>, val pct: Float, val lbl: String, val nota: String, val target: Long)
 data class Info(val hero: IHero?, val cal: ICal?, val tarjetas: List<ITarjeta>)
 
@@ -70,7 +70,7 @@ fun parseInfo(o: JSONObject): Info {
                     d.optJSONArray("dots").let { a -> if (a == null) emptyList() else (0 until a.length()).map { i -> a.optString(i) } }, d.optString("id")) },
             c.optJSONArray("ley").os { IEv(it.optString("t"), it.optString("c")) },
             det?.optString("fecha") ?: "", det?.optString("sub") ?: "", det?.optJSONArray("evs").os { IEv(it.optString("t"), it.optString("c")) }, det?.optString("nada") ?: "",
-            c.optJSONArray("prox").os { IEv(it.optString("t"), it.optString("c"), it.optString("f"), it.optString("rel"), it.optString("id")) })
+            c.optJSONArray("prox").os { IEv(it.optString("t"), it.optString("c"), it.optString("f"), it.optString("rel"), it.optString("id")) }, c.optString("proxNada"))
     }
     val t = o.optJSONArray("tarjetas").os { tj -> ITarjeta(tj.optString("id"), tj.optBoolean("emerg"), tj.optJSONArray("b").os { b ->
         IBloque(b.optString("k"), b.optString("t"), b.optString("id"), b.optString("c"), b.optBoolean("on"), b.optBoolean("past"), b.optBoolean("ok"), b.optString("ph"), b.optString("v"),
@@ -179,6 +179,7 @@ fun Calendario(c: ICal, pal: Pal, a: Acciones) {
         if (c.evs.isEmpty() && c.nada.isNotBlank()) T(c.nada, ts(13, 400, pal.faint))
         c.evs.forEach { e -> Row(Modifier.padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(width = 4.dp, height = 16.dp).clip(CircleShape).background(col(e.c, pal.late))); Spacer(Modifier.width(8.dp)); T(e.t, ts(14, 500, pal.text)) } }
+        if (c.prox.isEmpty() && c.proxNada.isNotBlank()) { Spacer(Modifier.height(12.dp)); Eyebrow("Próximos eventos", pal.faint); T(c.proxNada, ts(13, 400, pal.faint)) }
         if (c.prox.isNotEmpty()) {
             Spacer(Modifier.height(12.dp))
             Eyebrow("Próximos eventos", pal.faint)
@@ -197,7 +198,9 @@ fun Calendario(c: ICal, pal: Pal, a: Acciones) {
 @Composable
 fun TarjetaInfo(tj: ITarjeta, pal: Pal, a: Acciones) {
     val clip = LocalClipboardManager.current
+    val foco = androidx.compose.ui.platform.LocalFocusManager.current
     fun pulsar(x: IAcc) {
+        foco.clearFocus()
         if (x.cp.isNotBlank()) { clip.setText(AnnotatedString(x.cp)); Est.aviso = "Copiado" to x.cp; Est.avisoN++; return }
         a.js("mallasNativo.info.tocar(${JSONObject.quote(x.id)})")
     }
@@ -206,14 +209,14 @@ fun TarjetaInfo(tj: ITarjeta, pal: Pal, a: Acciones) {
             val etiqueta = x.t.ifBlank { if (x.cp.isNotBlank()) "Copiar" else "Abrir" }.let { if (x.cp.isNotBlank() && it.length <= 2) "Copiar" else it }
             Box(Modifier.clip(CircleShape).background(when { x.on -> pal.ink; x.tel -> pal.live.copy(alpha = 0.16f); else -> pal.chip })
                 .toque(x.id + x.on, enabled = !x.dis) { pulsar(x) }.padding(horizontal = 14.dp, vertical = 12.dp)) {
-                T(etiqueta + if (x.url) " ↗" else "", ts(13, 500, when { x.dis -> pal.faint; x.on -> pal.inkOn; x.tel -> pal.live; else -> pal.text }), max = 2)
+                T(etiqueta + if (x.url && !etiqueta.trimEnd().endsWith("↗")) " ↗" else "", ts(13, 500, when { x.dis -> pal.faint; x.on -> pal.inkOn; x.tel -> pal.live; else -> pal.text }), max = 2)
             }
         } })
     }
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(if (tj.emerg) pal.alert.copy(alpha = 0.08f) else pal.surface)
         .border(1.dp, if (tj.emerg) pal.alert.copy(alpha = 0.35f) else if (Est.dark) Color.Transparent else pal.border, RoundedCornerShape(22.dp)).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        tj.b.forEach { b ->
+        tj.b.forEachIndexed { i, b -> key(i, b.k, b.id) {
             when (b.k) {
                 "h3" -> T(b.t, ts(18, 600, pal.text, -0.4f, lh = 23f))
                 "h4" -> T(b.t, ts(14, 600, pal.text, lh = 19f), Modifier.padding(top = 4.dp))
@@ -236,7 +239,7 @@ fun TarjetaInfo(tj: ITarjeta, pal: Pal, a: Acciones) {
                     }
                     if (b.a.isNotEmpty()) Botones(b.a)
                 }
-                "input" -> Campo(b.v, pal, b.ph, Modifier.fillMaxWidth()) { v -> a.js("mallasNativo.info.valor(${JSONObject.quote(b.id)}, ${JSONObject.quote(v)})") }
+                "input" -> Campo(b.v, pal, b.ph, Modifier.fillMaxWidth(), max = if (b.id == "ln-u") 2000 else 60) { v -> a.js("mallasNativo.info.valor(${JSONObject.quote(b.id)}, ${JSONObject.quote(v)})") }
                 "tabla" -> Column(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
                     b.filas.forEach { (head, cls, celdas) ->
                         val actual = cls.contains("cur"); val pasada = cls.contains("past")
@@ -250,6 +253,6 @@ fun TarjetaInfo(tj: ITarjeta, pal: Pal, a: Acciones) {
                     }
                 }
             }
-        }
+        } }
     }
 }

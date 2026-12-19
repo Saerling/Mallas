@@ -762,7 +762,9 @@
     var on = el.getAttribute('aria-selected') === 'true' || el.getAttribute('aria-pressed') === 'true' || /(^|\s)(on|cur|active)(\s|$)/.test(el.className || '');
     var href = el.tagName === 'A' ? (el.getAttribute('href') || '') : '';
     var cp = /infoCopiar\('([^']+)'/.exec(el.getAttribute('onclick') || '');
-    return { t: texto(el), id: nid(el), on: on, dis: !!el.disabled, tel: href.indexOf('tel:') === 0, url: /^https?:/.test(href), cp: cp ? cp[1] : '' };
+    var sm = el.querySelector('small'), t = texto(el);
+    if (sm) { var c2 = el.cloneNode(true); var s2 = c2.querySelector('small'); if (s2) s2.remove(); t = texto(c2) + ' · ' + texto(sm); }
+    return { t: t, id: nid(el), on: on, dis: !!el.disabled, tel: href.indexOf('tel:') === 0, url: /^https?:/.test(href), cp: cp ? cp[1] : '' };
   }
   function bloques(root) {
     var out = [], acts = null;
@@ -775,6 +777,22 @@
       if (tag === 'BUTTON' || tag === 'A') { (acts = acts || []).push(accion(el)); return; }
       if (tag === 'INPUT' || tag === 'TEXTAREA') { flush(); out.push({ k: 'input', id: el.id, ph: el.placeholder || '', v: el.value || '' }); return; }
       if (tag === 'H3') { flush(); out.push({ k: 'h3', t: texto(el) }); return; }
+      if (tag === 'DETAILS') {
+        flush(); var su = el.querySelector('summary');
+        if (su) out.push({ k: 'fila', t: texto(su) + (el.open ? '  ▴' : '  ▾'), id: nid(su), c: '', on: false, past: false, a: [] });
+        if (el.open) Array.prototype.forEach.call(el.childNodes, function (n) { if (n !== su) walk(n); });
+        return;
+      }
+      if (tag === 'LI' && el.querySelector('button')) {
+        flush(); var bt = el.querySelector('button'), abierto = bt.getAttribute('aria-expanded') === 'true';
+        out.push({ k: 'fila', t: texto(bt).replace(/\s*›\s*$/, '') + (abierto ? '  ▴' : '  ▾'), id: nid(bt), c: '', on: abierto, past: false, a: [] });
+        if (abierto) { var dd = el.cloneNode(true); var b2 = dd.querySelector('button'); if (b2) b2.remove(); var td = texto(dd); if (td) out.push({ k: 'p', t: td }); }
+        return;
+      }
+      if (/src/.test(cls) && el.querySelector('a')) {
+        flush(); out.push({ k: 'src', t: texto(el) });
+        acts = Array.prototype.map.call(el.querySelectorAll('a,button'), accion); flush(); return;
+      }
       if (tag === 'TABLE') { flush(); out.push({ k: 'tabla', filas: Array.prototype.map.call(el.rows, function (rw) { return { cls: rw.className || '', head: rw.parentNode.tagName === 'THEAD', c: Array.prototype.map.call(rw.cells, texto) }; }) }); return; }
       if (/(^|\s)gr-meter(\s|$)/.test(cls)) { flush(); var sp = el.querySelectorAll('.gr-meter-l span'), bi = el.querySelector('.gr-bar i');
         out.push({ k: 'meter', l: texto(sp[0]), v: texto(sp[1]), pct: parseFloat(bi && bi.style.width) || 0 }); return; }
@@ -785,7 +803,7 @@
         var lab = [], a2 = [];
         (function w2(n) { if (n.nodeType === 3) { var t = n.textContent.replace(/\s+/g, ' ').trim(); if (t) lab.push(t); return; } if (n.nodeType !== 1) return;
           if (n.tagName === 'BUTTON' || n.tagName === 'A') { a2.push(accion(n)); return; } Array.prototype.forEach.call(n.childNodes, w2); })(el);
-        out.push({ k: 'fila', t: lab.join(' · '), id: clic ? nid(el) : '', c: colorDe(el.querySelector('i')) || colorDe(el), on: /(^|\s)(cur|sel)(\s|$)/.test(cls), past: /(^|\s)(past|done)(\s|$)/.test(cls), a: a2 });
+        out.push({ k: 'fila', t: lab.join(' ').replace(/\s*·\s*(·\s*)+/g, ' · ').replace(/^[\s·]+|[\s·]+$/g, ''), id: clic ? nid(el) : '', c: colorDe(el.querySelector('i')) || colorDe(el), on: /(^|\s)(cur|sel)(\s|$)/.test(cls), past: /(^|\s)(past|done)(\s|$)/.test(cls), a: a2 });
         return;
       }
       if (tag === 'LI') { flush(); out.push({ k: 'li', t: texto(el) }); return; }
@@ -833,6 +851,7 @@
           celdas: celdas, ley: Array.prototype.map.call(cc.querySelectorAll('.cal-leg .lg'), function (x) { return { t: texto(x), c: colorDe(x.querySelector('i')) }; }),
           det: cc.querySelector('.cal-detail') ? { fecha: texto(cc.querySelector('.cd-date')), sub: texto(cc.querySelector('.cd-sub')),
             evs: Array.prototype.map.call(cc.querySelectorAll('.cal-detail .ev-chip'), function (x) { return { t: texto(x), c: colorDe(x) }; }), nada: texto(cc.querySelector('.cal-detail .cd-none')) } : null,
+          proxNada: (function () { var n = cc.querySelector('.cal-layout > div:last-child > .cd-none'); return n ? texto(n) : ''; })(),
           prox: Array.prototype.map.call(cc.querySelectorAll('.up-item'), function (x) { return { id: nid(x), t: texto(x.querySelector('b')), f: texto(x.querySelector('small')), rel: texto(x.querySelector('span')), c: colorDe(x.querySelector('i')) }; }) };
       }
       return { hero: hero, cal: cal, tarjetas: tarjetas };
