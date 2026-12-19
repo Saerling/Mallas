@@ -438,7 +438,8 @@ fun Cuadricula(m: Malla, pal: Pal, rel: Rel, a: Acciones, vs: ScrollState) {
     val vista = LocalView.current
     fun medir(id: String, c: LayoutCoordinates): Boolean {
         val r = raiz ?: return false
-        if (!c.isAttached || !r.isAttached) return false
+        if (!c.isAttached) { coords.remove(id); return cajas.remove(id) != null }
+        if (!r.isAttached) return false
         val b = r.localBoundingBoxOf(c)
         if (cajas[id] == b) return false
         cajas[id] = b; return true
@@ -463,13 +464,13 @@ fun Cuadricula(m: Malla, pal: Pal, rel: Rel, a: Acciones, vs: ScrollState) {
     Row(Modifier.horizontalScroll(hs).onPlaced { r ->
             if (raiz !== r) raiz = r
             var cambio = false
-            coords.forEach { (id, c) -> if (medir(id, c)) cambio = true }
+            coords.entries.toList().forEach { (id, c) -> if (medir(id, c)) cambio = true }
             if (cambio) tick++
         }
         .drawBehind {
             tick
             if (lineasAlpha <= 0f) return@drawBehind
-            fun caja(id: String): Rect? = cajas[id]
+            fun caja(id: String): Rect? = if (id in m.mats) cajas[id] else null
             m.mats.values.forEach { t ->
                 t.rq.forEach { rid ->
                     val esIn = enFoco && t.id == rel.foco && rid in rel.req
@@ -500,6 +501,7 @@ fun Cuadricula(m: Malla, pal: Pal, rel: Rel, a: Acciones, vs: ScrollState) {
                         is Cat -> Eyebrow(it.n, pal.faint, Modifier.padding(start = 4.dp, top = 8.dp, bottom = 2.dp))
                         is MatItem -> key(it.m.id) {
                             val mt = it.m
+                            androidx.compose.runtime.DisposableEffect(mt.id) { onDispose { coords.remove(mt.id); if (cajas.remove(mt.id) != null) tick++ } }
                             val estado = when { !enFoco -> 0; mt.id == rel.foco -> 1; mt.id in rel.req -> 2; mt.id in rel.abre -> 3; else -> -1 }
                             Tarjeta(mt, pal, estado, Modifier.onPlaced { c -> coords[mt.id] = c; if (medir(mt.id, c)) tick++ },
                                 onTap = { if (enFoco) Est.foco = mt.id else a.js("mallasNativo.tocar(${JSONObject.quote(mt.id)})") },

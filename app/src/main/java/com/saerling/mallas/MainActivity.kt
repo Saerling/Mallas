@@ -398,5 +398,12 @@ class Bridge(private val a: MainActivity) {
 /** La página como motor: cuando está la Malla nativa, los toques pasan a través de ella. */
 class Motor(ctx: android.content.Context) : WebView(ctx) {
     var pasar = false
-    override fun dispatchTouchEvent(e: android.view.MotionEvent): Boolean = if (pasar) false else super.dispatchTouchEvent(e)
+    private var pasarGesto = false
+    // Se decide al empezar cada gesto: la página nunca recibe un toque a medias
+    override fun dispatchTouchEvent(e: android.view.MotionEvent): Boolean {
+        if (e.actionMasked == android.view.MotionEvent.ACTION_DOWN) pasarGesto = pasar
+        return if (pasarGesto) false else super.dispatchTouchEvent(e)
+    }
+    override fun dispatchHoverEvent(e: android.view.MotionEvent): Boolean = if (pasar) false else super.dispatchHoverEvent(e)
+    override fun dispatchGenericMotionEvent(e: android.view.MotionEvent): Boolean = if (pasar) false else super.dispatchGenericMotionEvent(e)
 }

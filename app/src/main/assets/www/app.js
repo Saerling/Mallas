@@ -718,11 +718,6 @@
     estado: enviarEstado,
     ir: function (t) {
       if (window.switchTab) switchTab(t); scrollTo(0, 0); enviarEstado();
-      // Diagnóstico temporal para las pruebas en el emulador (sale en el registro del teléfono)
-      setTimeout(function () { try { var v = $(t + '-view'), cs = v && getComputedStyle(v), r = v && v.getBoundingClientRect();
-        console.info('mallas-diag ' + t + ' html=' + H.className + ' view=' + (v && v.className) + ' disp=' + (cs && cs.display) + ' vis=' + (cs && cs.visibility) + ' op=' + (cs && cs.opacity) +
-          ' rect=' + (r && [Math.round(r.top), Math.round(r.height)]) + ' scrollY=' + scrollY + ' hidden=' + document.hidden + ' kids=' + (v && v.querySelectorAll('*').length) +
-          ' firstop=' + (v && v.firstElementChild ? getComputedStyle(v.firstElementChild).opacity + '/' + getComputedStyle(v.firstElementChild).visibility + '/' + getComputedStyle(v.firstElementChild).transform : '')); } catch (e) { console.info('mallas-diag err ' + e); } }, 1000);
     },
     tocar: function (id) {
       var hc = fn('handleCardClick'), gc = fn('getCombinedState'), cp = fn('checkProgress');
@@ -770,7 +765,7 @@
       var l = H.classList.contains('landing');
       var fx = ['fx-p', 'fx-a', 'fx-r', 'fx-s'].filter(function (k) { return H.classList.contains(k); }).join();
       if (recs.some(function (r) { return r.attributeName !== 'class'; }) || l !== landingN || fx !== fxN) { landingN = l; fxN = fx; enviarEstado(); }
-    }).observe(H, { attributes: true, attributeFilter: ['data-theme', 'class', 'style'] });
+    }).observe(H, { attributes: true, attributeFilter: ['data-theme', 'class'] });
     // Personalizar: cada cambio de color, radio o letra llega también a la Malla nativa.
     var fxu = $('fx-user');
     if (fxu) new MutationObserver(function () { enviarEstado(); }).observe(fxu, { childList: true, characterData: true, subtree: true });
