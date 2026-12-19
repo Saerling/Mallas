@@ -19,4 +19,5 @@ jobs:
           sleep 2
           node tools/capturas.mjs
       - uses: actions/upload-artifact@v4
+        if: always()
         with: { name: capturas, path: capturas, retention-days: 14 }

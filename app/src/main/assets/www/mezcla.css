@@ -44,7 +44,7 @@ html[data-app] .info-card h2, html[data-app] .info-card h3, html[data-app] .ic-h
 
 /* Cabecera compacta tipo app: título a la izquierda, ajustes a la derecha, carrera debajo */
 html[data-app] header {
-  position: sticky !important; top: 0 !important; z-index: 60 !important; max-width: none !important;
+  position: relative !important; top: auto !important; z-index: 60 !important; max-width: none !important;
   margin: 0 0 14px !important; padding: 12px 16px 12px !important; border-radius: 0 !important;
   border: 0 !important; border-bottom: 1px solid var(--border) !important; box-shadow: none !important;
   background: var(--glass) !important; backdrop-filter: blur(24px) saturate(1.6); -webkit-backdrop-filter: blur(24px) saturate(1.6);
@@ -64,7 +64,7 @@ html[data-app] .nof-pill { font-family: Inter, system-ui, sans-serif !important;
 
 /* Pestañas abajo, en el mismo orden del lab */
 html[data-app] .tabs#app-tabs {
-  position: fixed !important; left: 0; right: 0; bottom: 0; z-index: 2600 !important; margin: 0 !important;
+  position: fixed !important; left: 0; right: 0; bottom: 0; z-index: 990 !important; margin: 0 !important;
   display: grid !important; grid-template-columns: repeat(6, 1fr); gap: 0 !important; padding: 6px 4px 8px !important;
   background: var(--glass); backdrop-filter: blur(24px) saturate(1.6); -webkit-backdrop-filter: blur(24px) saturate(1.6);
   border-top: 1px solid var(--border); overflow: visible !important; mask-image: none !important; -webkit-mask-image: none !important;
@@ -82,7 +82,11 @@ html[data-app] #app-tabs .tab-btn.active svg { stroke-width: 2.3; }
 html[data-app] #app-tabs .tab-btn.active .t-dot { opacity: 1; }
 html[data-app] #app-tabs .t-dot { width: 4px; height: 4px; border-radius: 50%; background: currentColor; opacity: 0; }
 html[data-app] #app-tabs .tab-ink, html[data-app] #fx-dock, html[data-app] .tabs-tip { display: none !important; }
-html[data-app].landing #app-tabs { display: none !important; }
+html[data-app].landing #app-tabs, html[data-app].kb #app-tabs,
+html[data-app] body:has(.modal-overlay.active) #app-tabs, html[data-app] body:has(#app-set.on) #app-tabs { display: none !important; }
+/* Lo que el lab fija abajo queda encima de las pestañas */
+html[data-app] :is(.focus-chip, .plan-toast, .fb-tip, #fx-pomo) { bottom: calc(var(--app-tabs-h) + 14px) !important; z-index: 995 !important; }
+html[data-app].kb :is(.focus-chip, .plan-toast, .fb-tip, #fx-pomo) { bottom: 14px !important; }
 
 /* Malla: materias como cápsulas con el color de su componente; sin líneas entre materias */
 html[data-app] .materia { --k: var(--text-dim);
@@ -101,7 +105,6 @@ html[data-app] .materia.status-locked-partial { opacity: .7 !important; border-s
 html[data-app] .materia.status-failed { border-color: var(--danger) !important; box-shadow: inset 4px 0 0 var(--danger) !important; }
 html[data-app] .materia:hover { transform: none !important; }
 html[data-app] .materia .m-name { font-weight: 600; }
-html[data-app] .links-svg, html[data-app] .lk { display: none !important; }
 html[data-app] .sem-header { font-family: var(--serif) !important; font-size: 17px !important; font-weight: 500 !important; color: var(--text) !important; letter-spacing: -.01em !important; }
 html[data-app] .cat-tag { color: var(--text-dim) !important; border-bottom-style: solid !important; }
 
@@ -109,7 +112,6 @@ html[data-app] .cat-tag { color: var(--text-dim) !important; border-bottom-style
 html[data-app] .kpi, html[data-app] .info-card, html[data-app] .agrupacion-card, html[data-app] .respaldo { border-radius: 20px !important; box-shadow: none !important; }
 html[data-app] .modal-content { border-radius: 24px 24px 0 0 !important; width: 100% !important; max-width: 640px !important; max-height: 88vh !important; box-shadow: 0 -10px 40px rgba(0,0,0,.35) !important; }
 html[data-app] .modal-overlay.active { align-items: flex-end !important; }
-html[data-app] .tab-btn.active, html[data-app] .hor-btn:not(.sec):not(.del) { }
 html[data-app] ::selection { background: var(--primary-soft); }
 
 /* Hoja de Ajustes de la app */

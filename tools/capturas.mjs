@@ -5,6 +5,7 @@ const b = await chromium.launch();
 const errores = [];
 for (const tema of ['dark', 'light']) {
   const p = await b.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  await p.addInitScript(t => { if (!localStorage.getItem('theme_iq')) localStorage.setItem('theme_iq', t); }, tema);
   p.on('pageerror', e => errores.push(tema + ': ' + e.message));
   await p.goto(base);
   await p.screenshot({ path: `capturas/${tema}-0-portada.png` });
@@ -16,11 +17,12 @@ for (const tema of ['dark', 'light']) {
     await p.screenshot({ path: `capturas/${tema}-${i + 1}-${tabs[i]}.png` });
   }
   await p.evaluate(() => switchTab('malla')); await p.waitForTimeout(500);
-  await p.click('.materia'); await p.waitForTimeout(700);
+  await p.evaluate(() => { const b = document.querySelector('.materia .dots-btn'); if (b) b.click(); }); await p.waitForTimeout(700);
   await p.screenshot({ path: `capturas/${tema}-7-materia.png` });
-  await p.evaluate(() => mallasBack()); await p.click('#app-gear'); await p.waitForTimeout(500);
+  await p.evaluate(() => { mallasBack(); document.getElementById('app-gear').click(); }); await p.waitForTimeout(500);
   await p.screenshot({ path: `capturas/${tema}-8-ajustes.png` });
   await p.close();
 }
 await b.close();
 console.log('Errores de la página:', errores.length ? errores.join('\n') : 'ninguno');
+if (errores.length) process.exit(1);

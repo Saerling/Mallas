@@ -13,6 +13,9 @@ import android.content.ClipboardManager
 import android.print.PrintAttributes
 import android.print.PrintManager
 import android.webkit.JavascriptInterface
+import android.webkit.JsPromptResult
+import android.webkit.JsResult
+import android.widget.EditText
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -40,6 +43,7 @@ class MainActivity : ComponentActivity() {
     private var pendingInstall: Uri? = null
     private var fileCallback: ValueCallback<Array<Uri>>? = null
     private var pendingSave: String? = null
+    private var keyboard = false
 
     // Importar respaldo o estilo: el selector de archivos del sistema.
     private val pickFile = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -68,6 +72,22 @@ class MainActivity : ComponentActivity() {
             overScrollMode = WebView.OVER_SCROLL_NEVER
             addJavascriptInterface(Bridge(this@MainActivity), "MallasApp")
             webChromeClient = object : WebChromeClient() {
+                // Avisos de la página con el nombre de la app, no con la dirección interna.
+                override fun onJsAlert(view: WebView, url: String, message: String, result: JsResult): Boolean {
+                    AlertDialog.Builder(this@MainActivity).setTitle("Mallas").setMessage(message)
+                        .setPositiveButton("Aceptar") { _, _ -> result.confirm() }.setOnCancelListener { result.cancel() }.show(); return true
+                }
+                override fun onJsConfirm(view: WebView, url: String, message: String, result: JsResult): Boolean {
+                    AlertDialog.Builder(this@MainActivity).setTitle("Mallas").setMessage(message)
+                        .setPositiveButton("Aceptar") { _, _ -> result.confirm() }.setNegativeButton("Cancelar") { _, _ -> result.cancel() }
+                        .setOnCancelListener { result.cancel() }.show(); return true
+                }
+                override fun onJsPrompt(view: WebView, url: String, message: String, defaultValue: String?, result: JsPromptResult): Boolean {
+                    val input = EditText(this@MainActivity).apply { setText(defaultValue ?: "") }
+                    AlertDialog.Builder(this@MainActivity).setTitle("Mallas").setMessage(message).setView(input)
+                        .setPositiveButton("Aceptar") { _, _ -> result.confirm(input.text.toString()) }.setNegativeButton("Cancelar") { _, _ -> result.cancel() }
+                        .setOnCancelListener { result.cancel() }.show(); return true
+                }
                 override fun onShowFileChooser(view: WebView, cb: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
                     fileCallback?.onReceiveValue(null); fileCallback = cb
                     return runCatching { pickFile.launch(arrayOf("application/json", "text/plain", "*/*")) }.map { true }
@@ -83,6 +103,9 @@ class MainActivity : ComponentActivity() {
                     if (u.scheme == "https" && u.host == HOST) return false
                     // Cualquier enlace de afuera se abre en el navegador, nunca dentro de la app.
                     if (u.scheme == "https" || u.scheme == "http") runCatching { startActivity(Intent(Intent.ACTION_VIEW, u)) }
+                    // Teléfonos y correos de la pestaña Info: abren el marcador o el correo, sin llamar ni enviar solos.
+                    if (u.scheme == "tel") runCatching { startActivity(Intent(Intent.ACTION_DIAL, u)) }
+                    if (u.scheme == "mailto") runCatching { startActivity(Intent(Intent.ACTION_SENDTO, u)) }
                     return true
                 }
             }
@@ -91,7 +114,11 @@ class MainActivity : ComponentActivity() {
         // En Android 15 la app va de borde a borde: deja espacio para las barras y el teclado.
         ViewCompat.setOnApplyWindowInsetsListener(web) { v, i ->
             val b = i.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.ime())
-            v.setPadding(b.left, b.top, b.right, b.bottom); WindowInsetsCompat.CONSUMED
+            v.setPadding(b.left, b.top, b.right, b.bottom)
+            // Con el teclado abierto se esconden las pestañas de abajo.
+            val kb = i.isVisible(WindowInsetsCompat.Type.ime())
+            if (kb != keyboard) { keyboard = kb; web.evaluateJavascript("window.mallasKeyboard && mallasKeyboard($kb)", null) }
+            WindowInsetsCompat.CONSUMED
         }
         if (savedInstanceState == null || web.restoreState(savedInstanceState) == null) web.loadUrl("https://$HOST/assets/www/index.html")
 

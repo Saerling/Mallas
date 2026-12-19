@@ -15,7 +15,10 @@
     window.__mallasHttp = function (id, status, type, body) {
       var w = waiting[id]; if (!w) return; delete waiting[id];
       if (status === 0) { w.reject(new TypeError(body || 'Sin conexión')); return; }
-      w.resolve(new Response(status === 204 ? null : body, { status: status, headers: { 'Content-Type': type || 'application/json' } }));
+      try {
+        var vacio = status === 204 || status === 205 || status === 304;
+        w.resolve(new Response(vacio ? null : body, { status: status, headers: { 'Content-Type': type || 'application/json' } }));
+      } catch (e) { w.reject(new TypeError('Respuesta inválida del servidor')); }
     };
     window.fetch = function (input, init) {
       var url = typeof input === 'string' ? input : (input && input.url) || '';
@@ -48,17 +51,23 @@
     } catch (e) {}
     window.print = function () { A.print(); };
     // Descargas de la página (respaldo, estilo): el teléfono pregunta dónde guardar el archivo.
-    var aClick = HTMLAnchorElement.prototype.click;
+    var aClick = HTMLAnchorElement.prototype.click, leyendo = 0, revoke = URL.revokeObjectURL ? URL.revokeObjectURL.bind(URL) : function () {};
+    // El lab suelta el archivo al segundo; mientras el teléfono lo lee, se espera.
+    URL.revokeObjectURL = function (u) { if (leyendo) setTimeout(function () { revoke(u); }, 15000); else revoke(u); };
     HTMLAnchorElement.prototype.click = function () {
       var href = this.href || '';
       if (this.hasAttribute('download') && href.indexOf('blob:') === 0) {
         var name = this.getAttribute('download') || 'mallas.json';
-        nativeFetch(href).then(function (r) { return r.text(); }).then(function (t) { A.saveFile(name, 'application/json', t); });
+        leyendo++;
+        nativeFetch(href).then(function (r) { return r.text(); })
+          .then(function (t) { A.saveFile(name, 'application/json', t); })
+          .catch(function () { window.mallasToast && mallasToast('No pude exportar el archivo'); })
+          .then(function () { leyendo--; });
         return;
       }
       return aClick.call(this);
     };
-    var syncBars = function () { try { A.setDark(H.getAttribute('data-theme') !== 'light'); } catch (e) {} };
+    var syncBars = function () { try { A.setDark(H.getAttribute('data-theme') !== 'light'); } catch (e) {} if ($('app-set') && $('app-set').classList.contains('on')) pintarAjustes(); };
     new MutationObserver(syncBars).observe(H, { attributes: true, attributeFilter: ['data-theme'] });
     syncBars();
   }
@@ -115,11 +124,12 @@
     s.addEventListener('click', function (e) {
       var b = e.target.closest('[data-a]'); if (!b) return;
       var a = b.getAttribute('data-a');
-      if (a === 'tema') { if (window.toggleTheme) toggleTheme(); setTimeout(pintarAjustes, 50); return; }
+      if (a === 'tema') { if (window.toggleTheme) toggleTheme(); setTimeout(pintarAjustes, 700); return; }
       if (a === 'upd') { if (A) A.checkUpdate(); return; }
+      if (a === 'ver') return;
       cerrarAjustes();
-      var fn = { estilo: 'fxOpen', carrera: 'openProgramas', novedades: 'openNovedades', comentarios: 'openFeedback', cafe: 'openCoffeeModal', portada: 'openLanding' }[a];
-      if (fn && typeof window[fn] === 'function') setTimeout(function () { a === 'portada' ? window[fn](true) : window[fn](); }, 60);
+      var fn = { estilo: 'fxOpen', carrera: 'openProgramas', novedades: 'openNovedades', comentarios: 'openFeedback', cafe: 'openCoffeeModal' }[a];
+      if (fn && typeof window[fn] === 'function') setTimeout(function () { window[fn](); }, 60);
     });
   }
   function pintarAjustes() {
@@ -130,8 +140,7 @@
         fila('🌗', 'Modo día o noche', 'tema', temaTexto()) +
         fila('🎨', 'Personalizar', 'estilo') + '</div>' +
       '<div class="lbl">Tu carrera</div><div class="grp">' +
-        fila('🎓', 'Cambiar de carrera', 'carrera') +
-        fila('🧭', 'Volver a la portada', 'portada') + '</div>' +
+        fila('🎓', 'Cambiar de carrera', 'carrera') + '</div>' +
       '<div class="lbl">Mallas</div><div class="grp">' +
         fila('✨', 'Novedades', 'novedades') +
         fila('💬', 'Comentarios', 'comentarios') +
@@ -148,6 +157,7 @@
   var CIERRES = { 'status-modal': 'closeStatusModal', 'cupos-modal': 'closeCuposModal', 'resenas-modal': 'closeResenas',
     'libre-pick-modal': 'libPickCerrar', 'prog-modal': 'closeProgramas', 'nv-modal': 'closeNovedades', 'fb-modal': 'closeFeedback',
     'coffee-modal': 'closeCoffeeModal', 'fx-modal': 'fxClose' };
+  window.mallasKeyboard = function (abierto) { H.classList.toggle('kb', !!abierto); };
   window.mallasBack = function () {
     var s = $('app-set'); if (s && s.classList.contains('on')) { cerrarAjustes(); return true; }
     if ($('materia-menu') && window.closeMateriaMenu) { closeMateriaMenu(); return true; }

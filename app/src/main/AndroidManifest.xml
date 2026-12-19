@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Internet solo para buscar actualizaciones en GitHub; la malla funciona sin conexión. -->
+    <!-- Internet para el SIA, las reseñas y los comentarios (servidor de Mallas) y para buscar actualizaciones en GitHub; la malla funciona sin conexión. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.VIBRATE" />
