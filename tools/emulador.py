@@ -15,7 +15,12 @@ def nodos():
 def buscar(rx):
     for t, b in nodos():
         if re.search(rx, t, re.I): return ((b[0] + b[2]) // 2, (b[1] + b[3]) // 2)
+def asegurar():
+    # Si la app quedó atrás (un «atrás» de más), se vuelve a abrir sin perder el recorrido
+    if 'com.saerling.mallas' not in sh('shell', 'dumpsys', 'window', 'windows').split('mCurrentFocus', 1)[-1][:200]:
+        sh('shell', 'am', 'start', '-n', 'com.saerling.mallas/.MainActivity'); time.sleep(5)
 def tocar(rx, largo=False):
+    asegurar()
     p = buscar(rx)
     if not p: print('no encontré', rx); return False
     if largo: sh('shell', 'input', 'swipe', str(p[0]), str(p[1]), str(p[0]), str(p[1]), '900')
@@ -36,7 +41,7 @@ sh('shell', 'input', 'keyevent', '4'); time.sleep(1)
 tocar(r'Más opciones de'); foto('06-menu')
 sh('shell', 'input', 'keyevent', '4'); time.sleep(1)
 sh('shell', 'input', 'swipe', '540', '700', '540', '1900', '300'); time.sleep(1)
-tocar(r'^ \| Ajustes$|\| Ajustes'); foto('07-ajustes')
+time.sleep(1.5); tocar(r'\| Ajustes$'); foto('07-ajustes')
 sh('shell', 'input', 'keyevent', '4'); time.sleep(1)
 for i, tab in enumerate(['Promedio', 'Programa', 'Libre', 'Horario', 'Info']):
     if tocar(r'\| ' + tab + '$'): foto(f'{8 + i:02d}-{tab.lower()}')
