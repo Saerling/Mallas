@@ -114,10 +114,8 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import org.json.JSONArray
 
 // =================================================================================================
 // Promedio (calculadora histórica) y Programa (agrupaciones), nativos. La página sigue haciendo las cuentas.
@@ -170,7 +168,7 @@ private const val BORRAR = "M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2
 }
 
 @Composable fun Interruptor(on: Boolean, pal: Pal, desc: String, onTap: () -> Unit) {
-    val x by animateDpAsState(if (on) 22.dp else 2.dp, resortePop, label = "int")
+    val x by animateDpAsState(if (on) 22.dp else 2.dp, spring(dampingRatio = 0.7f, stiffness = 500f), label = "int")
     val bg by animateColorAsState(if (on) pal.live else pal.surface2, tween(180), label = "intbg")
     Box(Modifier.size(width = 50.dp, height = 30.dp).clip(CircleShape).background(bg).semantics { contentDescription = desc; role = Role.Switch }.toque(onTap = onTap)) {
         Box(Modifier.offset(x = x, y = 2.dp).size(26.dp).clip(CircleShape).background(Color.White))
