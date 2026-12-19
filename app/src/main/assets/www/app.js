@@ -123,7 +123,7 @@
         v.classList.remove('app-in'); void v.offsetWidth; v.classList.add('app-in');
         setTimeout(function () { v.classList.remove('app-in'); }, 500);
       }
-      marcar(); return r;
+      marcar(); actualizarMini(); return r;
     };
     // Toque en una pestaña: vibración corta (solo cuando la tocas tú).
     tabs.addEventListener('click', function (e) { if (A && e.target.closest('.tab-btn')) try { A.vibrate(8); } catch (x) {} });
@@ -143,15 +143,12 @@
     f.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>';
     f.onclick = function () {
       if (A) try { A.vibrate(8); } catch (x) {}
-      // En el celular la paleta del lab viene apagada (es de computador): ahí se usa el buscador de la malla.
-      if (typeof window.fxCmd === 'function') window.fxCmd();
-      var cmd = $('fx-cmd');
-      if (cmd && cmd.classList.contains('on')) return;
-      if (typeof window.tbFind === 'function') {
-        if (window.switchTab) switchTab('malla');
-        var tb = $('tb-dyn'); if (tb) tb.scrollIntoView({ block: 'center' });
-        tbFind(true);
-      }
+      // La lupa abre la paleta de búsqueda de la página (materias, pestañas y acciones).
+      // En el celular la página la deja apagada para el atajo Ctrl+K; la lupa la abre igual, sin tocar ese ajuste.
+      if (typeof window.fxCmd !== 'function') return;
+      var c = H.classList.contains('fxo-cmdk');
+      if (!c) H.classList.add('fxo-cmdk');
+      try { window.fxCmd(true); } finally { if (!c) H.classList.remove('fxo-cmdk'); }
     };
     document.body.appendChild(f);
     var mini = document.createElement('button');
@@ -253,10 +250,9 @@
     upd: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
     ver: '<rect x="7" y="2" width="10" height="20" rx="3"/><path d="M11 18h2"/>'
   };
-  var COLOR = { tema: '#5e5ce6', estilo: '#ff2d55', carrera: '#0a84ff', respaldo: '#30b0c7', novedades: '#ff9f0a', comentarios: '#34c759', cafe: '#a2845e', upd: '#0a84ff', ver: '#8e8e93' };
   var CHEV = '<svg class="chev" viewBox="0 0 8 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 1.5 6.5 6.5 1.5 11.5"/></svg>';
   function fila(icono, texto, accion, valor, sinFlecha) {
-    return '<button type="button" class="row" data-a="' + accion + '"><span class="ic" style="background:' + COLOR[icono] + '"><svg viewBox="0 0 24 24">' + SVG[icono] + '</svg></span><span>' + texto + '</span>' +
+    return '<button type="button" class="row" data-a="' + accion + '"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true">' + SVG[icono] + '</svg></span><span>' + texto + '</span>' +
       (valor != null ? '<span class="v">' + valor + '</span>' : '') + (sinFlecha ? '' : CHEV) + '</button>';
   }
   function temaTexto() { return H.getAttribute('data-theme') === 'light' ? 'Día' : 'Noche'; }
@@ -288,7 +284,7 @@
     var s = $('app-set'); if (!s) return;
     var v = A ? A.version() : '';
     s.innerHTML = '<div class="s"><div class="grab"></div>' +
-      '<div class="top"><div class="logo">' + LOGO + '</div><div><h2>Ajustes</h2><small>Mallas' + (v ? ' ' + esc(v) : '') + ' · no oficial</small></div></div>' +
+      '<div class="top"><div class="logo">' + LOGO + '</div><div><span class="eb">Mallas' + (v ? ' ' + esc(v) : '') + ' · no oficial</span><h2>Ajustes</h2></div></div>' +
       '<div class="lbl">Apariencia</div><div class="grp">' +
         fila('tema', 'Modo día o noche', 'tema', temaTexto(), true) +
         fila('estilo', 'Personalizar', 'estilo') + '</div>' +
