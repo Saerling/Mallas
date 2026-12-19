@@ -300,8 +300,149 @@
         fila('ver', 'Versión', 'ver', esc(v), true) + '</div>' : '') +
       '<p class="note">Mallas no es oficial: la hacen estudiantes para estudiantes, sin ánimo de lucro. No es un sitio de la Universidad Nacional de Colombia. Tu avance se guarda en este teléfono.</p></div>';
   }
-  function abrirAjustes() { pintarAjustes(); $('app-set').classList.add('on'); }
-  function cerrarAjustes() { var s = $('app-set'); if (s) s.classList.remove('on'); }
+  function abrirAjustes() { var s = $('app-set'); s.classList.remove('cerrando'); pintarAjustes(); s.classList.add('on'); }
+  var cierreT;
+  function cerrarAjustes() {
+    var s = $('app-set'); if (!s || !s.classList.contains('on') || s.classList.contains('cerrando')) return;
+    var p = s.querySelector('.s'); if (p) { p.style.transform = ''; p.style.transition = ''; }
+    s.classList.add('cerrando');
+    clearTimeout(cierreT); cierreT = setTimeout(function () { s.classList.remove('on', 'cerrando'); }, 220);
+  }
+  // El panel de Ajustes se cierra deslizándolo hacia la derecha (un toque rápido basta).
+  function arrastreAjustes() {
+    var s = $('app-set'); if (!s) return;
+    var d = null;
+    s.addEventListener('pointerdown', function (e) {
+      var p = e.target.closest('.s'); if (!p || e.pointerType === 'mouse') return;
+      d = { p: p, x: e.clientX, y: e.clientY, t: Date.now(), dx: 0, on: false };
+    });
+    s.addEventListener('pointermove', function (e) {
+      if (!d) return;
+      var dx = e.clientX - d.x, dy = e.clientY - d.y;
+      if (!d.on) { if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { d = null; return; } if (dx < 8) return; d.on = true; d.p.style.transition = 'none'; }
+      d.dx = Math.max(0, dx); d.p.style.transform = 'translateX(' + d.dx + 'px)';
+    });
+    var soltar = function () {
+      if (!d) return; var x = d; d = null; if (!x.on) return;
+      var v = x.dx / Math.max(1, Date.now() - x.t);
+      if (x.dx > 90 || v > 0.5) { cerrarAjustes(); return; }
+      x.p.style.transition = 'transform .25s cubic-bezier(.23,1,.32,1)'; x.p.style.transform = '';
+    };
+    s.addEventListener('pointerup', soltar); s.addEventListener('pointercancel', soltar);
+  }
+
+  /* ---------- Si hay una ventana abierta, la barra de abajo se esconde (sin selectores pesados) ---------- */
+  function vigilarVentanas() {
+    var sync = function () { H.classList.toggle('app-modal', !!document.querySelector('.modal-overlay.active, #app-set.on, #app-hoja.on, #fx-cmd.on')); };
+    new MutationObserver(function (recs) {
+      for (var i = 0; i < recs.length; i++) {
+        var t = recs[i].target;
+        if (t.id === 'app-set' || t.id === 'app-hoja' || t.id === 'fx-cmd' || (t.classList && t.classList.contains('modal-overlay'))) { sync(); return; }
+      }
+    }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'] });
+    sync();
+  }
+
+  /* ---------- Materias: toque = acción principal de la página; dejar presionado = hoja con requisitos y lo que abre ---------- */
+  var tactil = false;
+  document.addEventListener('pointerdown', function (e) { tactil = e.pointerType !== 'mouse'; }, true);
+  // En el celular, el "pasar el cursor" de la página (que oscurece la malla) no se dispara al tocar.
+  document.addEventListener('mouseover', function (e) { if (tactil && e.target.closest && e.target.closest('#grid')) e.stopImmediatePropagation(); }, true);
+  var lp = null, tragarClic = 0;
+  document.addEventListener('pointerdown', function (e) {
+    if (e.pointerType === 'mouse' && e.button > 0) return;
+    var c = e.target.closest && e.target.closest('#grid .materia[data-id]');
+    if (!c || e.target.closest('button') || $('grid').classList.contains('plan')) return;
+    lp = { c: c, x: e.clientX, y: e.clientY, t: setTimeout(function () {
+      if (!lp) return; var id = lp.c.dataset.id; lp = null; tragarClic = Date.now();
+      if (A) try { A.vibrate(14); } catch (x) {}
+      hojaMateria(id);
+    }, 430) };
+  }, true);
+  var cancelarLp = function () { if (lp) { clearTimeout(lp.t); lp = null; } };
+  document.addEventListener('pointermove', function (e) { if (lp && Math.hypot(e.clientX - lp.x, e.clientY - lp.y) > 9) cancelarLp(); }, true);
+  ['pointerup', 'pointercancel'].forEach(function (ev) { document.addEventListener(ev, cancelarLp, true); });
+  addEventListener('scroll', cancelarLp, { passive: true, capture: true });
+  // El toque que soltaste después de dejarla presionada no marca la materia.
+  document.addEventListener('click', function (e) {
+    if (tragarClic && Date.now() - tragarClic < 900 && e.target.closest && e.target.closest('#grid .materia')) { e.preventDefault(); e.stopImmediatePropagation(); }
+    tragarClic = 0;
+  }, true);
+  document.addEventListener('contextmenu', function (e) { if (e.target.closest && e.target.closest('#grid .materia')) e.preventDefault(); }, true);
+
+  function fn(n) { return typeof window[n] === 'function' ? window[n] : null; }
+  function estadoDe(id) {
+    var gc = fn('getCombinedState'), cp = fn('checkProgress');
+    var st = gc ? gc(id) : '';
+    if (st === 'approved') return 'ok';
+    if (st === 'failed') return 'failed';
+    var p = cp ? cp(id) : null;
+    return p && p.status === 'ready' ? 'ready' : p && p.status === 'partial' ? 'partial' : 'locked';
+  }
+  function todas() {
+    var out = [];
+    try { if (typeof nivelacionMaterias !== 'undefined' && Array.isArray(nivelacionMaterias)) nivelacionMaterias.forEach(function (m) { out.push({ m: m, sem: 0 }); }); } catch (e) {}
+    try { if (typeof data !== 'undefined' && Array.isArray(data)) data.forEach(function (s) { (s.mat || []).forEach(function (m) { out.push({ m: m, sem: s.sem }); }); }); } catch (e) {}
+    return out;
+  }
+  function hojaMateria(id) {
+    var gm = fn('getMatInfo'), ar = fn('allReqs'), rn = fn('reqNombre'), ro = fn('reqOk'), vs = fn('getVisualStats');
+    var m = gm ? gm(id) : null; if (!m) return;
+    var lista = todas(), aqui = null;
+    lista.forEach(function (x) { if (x.m.id === id) aqui = x; });
+    var stats = vs ? vs() : null;
+    var val = function (mm, r) { return (mm.rv || []).indexOf(r) >= 0 && (mm.r || []).indexOf(r) < 0; };
+    var nombre = function (x) { var g = gm ? gm(x) : null; return g ? g.n : (rn ? rn(x, m) : x); };
+    // Requisitos: materias (con "A o B"), y créditos aprobados o disciplinares
+    var reqs = (ar ? ar(m) : []).map(function (r) {
+      var v = val(m, r), k = /^(CRED|DISC)_(\d+)$/.exec(r);
+      if (k) return { t: rn ? rn(r, m) : r, cls: (stats && ro && ro(r, stats)) ? 'ok' : 'locked', v: v };
+      var alt = r.split('|');
+      if (alt.length > 1) return { t: alt.map(nombre).join(' o '), cls: (ro && stats && ro(r, stats)) ? 'ok' : 'locked', v: v };
+      return { id: r, t: nombre(r), cls: estadoDe(r), v: v };
+    });
+    // Lo que abre: materias que la piden
+    var abre = [];
+    lista.forEach(function (x) {
+      var rs = ar ? ar(x.m) : [];
+      for (var i = 0; i < rs.length; i++) if (rs[i].split('|').indexOf(id) >= 0) { abre.push({ id: x.m.id, t: x.m.n, cls: estadoDe(x.m.id), v: val(x.m, rs[i]) }); break; }
+    });
+    var chip = function (c, lado, i) {
+      var tag = c.id ? 'button type="button" data-mx="' + esc(c.id) + '"' : 'span';
+      return '<' + tag + ' class="mx-c ' + c.cls + (c.v ? ' val' : '') + '" data-l="' + lado + i + '"><i aria-hidden="true"></i>' + esc(c.t) + (c.v ? ' · por validar' : '') + '</' + (c.id ? 'button' : 'span') + '>';
+    };
+    var est = estadoDe(id), ESTT = { ok: 'Aprobada', failed: 'Reprobada', ready: 'Disponible', partial: 'Parcial', locked: 'Bloqueada' };
+    var eb = (aqui ? (aqui.sem === 0 ? 'Nivelación' : 'Semestre ' + aqui.sem) + ' · ' : '') + m.c + ' créditos' + (m.cat ? ' · ' + m.cat : '');
+    var html = '<p class="mx-eb">' + esc(eb) + '</p>' +
+      '<div class="mx-g">' +
+        '<svg aria-hidden="true"></svg>' +
+        '<p class="mx-l">Necesitas</p>' +
+        (reqs.length ? '<div class="mx-row">' + reqs.map(function (c, i) { return chip(c, 'q', i); }).join('') + '</div>' : '<p class="mx-none">Sin requisitos registrados</p>') +
+        '<div class="mx-gap"></div>' +
+        '<div class="mx-me" data-l="me"><small>' + ESTT[est] + '</small><b>' + esc(m.n) + '</b></div>' +
+        '<div class="mx-gap"></div>' +
+        '<p class="mx-l">Abre</p>' +
+        (abre.length ? '<div class="mx-row">' + abre.map(function (c, i) { return chip(c, 'a', i); }).join('') + '</div>' : '<p class="mx-none">No abre otras materias</p>') +
+      '</div>' +
+      '<div class="mx-foot"><button type="button" class="b sec" data-mx-ver>Ver en la malla</button></div>';
+    var h = hoja(html);
+    h.setAttribute('aria-label', 'Requisitos y lo que abre ' + m.n);
+    h.querySelectorAll('[data-mx]').forEach(function (b) { b.onclick = function () { hojaMateria(b.getAttribute('data-mx')); }; });
+    h.querySelector('[data-mx-ver]').onclick = function () { cerrarHoja(false); var pf = fn('pinFocus'); if (pf) { if (window.switchTab) switchTab('malla'); setTimeout(function () { pf(id); }, 60); } };
+    requestAnimationFrame(function () { requestAnimationFrame(function () { lineasMateria(h, reqs.length, abre.length, reqs, abre); }); });
+  }
+  // Líneas: de cada requisito a la materia, y de la materia a lo que abre.
+  function lineasMateria(h, nq, na, reqs, abre) {
+    var g = h.querySelector('.mx-g'), svg = g && g.querySelector('svg'), me = g && g.querySelector('[data-l="me"]'); if (!svg || !me) return;
+    var R = g.getBoundingClientRect(), M = me.getBoundingClientRect(), out = '';
+    var mx = M.left + M.width / 2 - R.left, top = M.top - R.top, bot = M.bottom - R.top;
+    var curva = function (x1, y1, x2, y2) { var c = (y2 - y1) * .55; return 'M' + x1 + ' ' + y1 + ' C' + x1 + ' ' + (y1 + c) + ' ' + x2 + ' ' + (y2 - c) + ' ' + x2 + ' ' + y2; };
+    for (var i = 0; i < nq; i++) { var q = g.querySelector('[data-l="q' + i + '"]'); if (!q) continue; var b = q.getBoundingClientRect();
+      out += '<path class="in' + (reqs[i].v ? ' val' : '') + '" d="' + curva(b.left + b.width / 2 - R.left, b.bottom - R.top, mx, top) + '"/>'; }
+    for (var j = 0; j < na; j++) { var a = g.querySelector('[data-l="a' + j + '"]'); if (!a) continue; var c = a.getBoundingClientRect();
+      out += '<path class="out' + (abre[j].v ? ' val' : '') + '" d="' + curva(mx, bot, c.left + c.width / 2 - R.left, c.top - R.top) + '"/>'; }
+    svg.innerHTML = out;
+  }
 
 
   /* ---------- Barras del teléfono (de borde a borde) ---------- */
@@ -440,6 +581,6 @@
     var poner = function () { H.style.setProperty('--hdr-h', h.offsetHeight + 'px'); };
     poner(); if (window.ResizeObserver) new ResizeObserver(poner).observe(h);
   }
-  function iniciar() { armarPestanas(); armarAjustes(); pintarFecha(); vigilarPersonalizar(); medirCabecera(); }
+  function iniciar() { armarPestanas(); armarAjustes(); arrastreAjustes(); vigilarVentanas(); pintarFecha(); vigilarPersonalizar(); medirCabecera(); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar); else iniciar();
 })();

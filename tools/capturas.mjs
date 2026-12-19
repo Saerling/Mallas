@@ -31,6 +31,15 @@ for (const tema of ['dark', 'light']) {
   await p.evaluate(() => document.getElementById('app-find').click()); await p.waitForTimeout(500);
   await p.screenshot({ path: `capturas/${tema}-13-buscar.png` });
   await p.evaluate(() => mallasBack()); await p.waitForTimeout(300);
+  // Dejar presionada una materia: hoja con requisitos y lo que abre
+  await p.evaluate(() => scrollTo(0, 520)); await p.waitForTimeout(400);
+  const antes = await p.evaluate(() => document.querySelectorAll('.materia.approved').length);
+  const bx = await p.locator('.semestre-col[data-sem="2"] .materia').nth(1).boundingBox();
+  if (bx) { await p.mouse.move(bx.x + bx.width / 2, bx.y + bx.height / 2); await p.mouse.down(); await p.waitForTimeout(700); await p.mouse.up(); }
+  await p.waitForTimeout(600); await p.screenshot({ path: `capturas/${tema}-14-materia-hoja.png` });
+  const aprobadas = await p.evaluate(() => document.querySelectorAll('.materia.approved').length);
+  if (aprobadas !== antes) errores.push(tema + ': dejar presionada cambió el estado (' + aprobadas + ' aprobadas)');
+  await p.evaluate(() => { mallasBack(); scrollTo(0, 0); }); await p.waitForTimeout(300);
   await p.evaluate(() => { const b = document.querySelector('.materia .dots-btn'); if (b) b.click(); }); await p.waitForTimeout(700);
   await p.screenshot({ path: `capturas/${tema}-7-materia.png` });
   await p.evaluate(() => { mallasBack(); document.getElementById('app-gear').click(); }); await p.waitForTimeout(500);
