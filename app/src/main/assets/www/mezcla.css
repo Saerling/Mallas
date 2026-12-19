@@ -137,3 +137,6 @@ html[data-app] ::selection { background: var(--primary-soft); }
 #app-toast.on { opacity: 1; transform: translateX(-50%); }
 @media print { #app-tabs, #app-gear, #app-set, #app-toast { display: none !important; } html[data-app] body { background-image: none !important; } }
 @media (prefers-reduced-motion: reduce) { #app-set .s { animation: none; } }
+/* Sin los puntos y brillos del lab debajo de las pestañas */
+html[data-app] #app-tabs .tab-btn::before, html[data-app] #app-tabs .tab-btn::after { display: none !important; }
+html[data-app] #app-tabs .tab-btn.tip-glow { animation: none !important; box-shadow: none !important; }
