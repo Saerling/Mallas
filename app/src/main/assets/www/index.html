@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mallas como app</title>
+<meta name="claude:search" content="Prototipo de app de celular para seguir la malla curricular de las carreras de Ingeniería: marcar materias vistas, ver requisitos, progreso, PAPA, plan del próximo semestre y personalización. Estilo minimal en blanco y negro con fondo de puntos, cápsulas y hojas que suben desde abajo. Proyecto estudiantil no oficial.">
+
+<style>
+@font-face{font-family:Inter;src:url(fonts/inter.woff2) format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:Newsreader;src:url(fonts/newsreader.woff2) format("woff2");font-weight:500;font-display:swap}
+@font-face{font-family:Newsreader;src:url(fonts/newsreader-italic.woff2) format("woff2");font-weight:500;font-style:italic;font-display:swap}
+:root{--ease:cubic-bezier(.2,0,0,1);--spring:cubic-bezier(.34,1.4,.64,1);--r:16px}
+html[data-t=dark]{color-scheme:dark;--bg:#000;--dot:rgba(255,255,255,.10);--ink:#f5f5f7;--sub:#a1a1a6;--line:rgba(255,255,255,.14);--card:rgba(255,255,255,.06);--glass:rgba(28,28,30,.80);--sheet:rgba(28,28,30,.96);--pill:rgba(255,255,255,.12);--inv:#000;--warn:#ffb340;--bad:#ff6b6b;--F:#6ea8ff;--D:#ff9f45;--L:#4cd08a;--Fs:rgba(110,168,255,.16);--Ds:rgba(255,159,69,.16);--Ls:rgba(76,208,138,.16);--lock:#2c2c2e;--lockSh:#1c1c1e;--inkSh:#8e8e93}
+html[data-t=light]{color-scheme:light;--bg:#f5f5f7;--dot:rgba(0,0,0,.11);--ink:#1d1d1f;--sub:#6e6e73;--line:rgba(0,0,0,.10);--card:rgba(255,255,255,.92);--glass:rgba(255,255,255,.84);--sheet:rgba(255,255,255,.97);--pill:rgba(0,0,0,.07);--inv:#fff;--warn:#a35f00;--bad:#c62828;--F:#2f6fed;--D:#f06a00;--L:#1f9d5c;--Fs:rgba(47,111,237,.10);--Ds:rgba(240,106,0,.10);--Ls:rgba(31,157,92,.10);--lock:#e5e5ea;--lockSh:#c7c7cc;--inkSh:#000}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Inter,-apple-system,system-ui,sans-serif;letter-spacing:-.011em;overflow-x:clip}
+body.puntos{background-image:radial-gradient(circle,var(--dot) 1px,transparent 1.3px);background-size:18px 18px;background-attachment:fixed}
+body.cuadricula{background-image:linear-gradient(var(--dot) 1px,transparent 1px),linear-gradient(90deg,var(--dot) 1px,transparent 1px);background-size:22px 22px;background-attachment:fixed}
+body.cuadrado{--r:6px}
+body.sinvidrio{--glass:var(--bg);--sheet:var(--bg)}
+body.sinanim *{transition:none!important;animation:none!important}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:inherit}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+#app{max-width:520px;margin:0 auto;min-height:100vh;padding:calc(env(safe-area-inset-top) + 18px) 16px calc(110px + env(safe-area-inset-bottom))}
+.eyebrow{font-size:13px;color:var(--sub)}
+h1{margin:0;font-family:Newsreader,Georgia,serif;font-size:36px;font-weight:500;letter-spacing:-.02em;line-height:1.05}
+h1 i{font-style:italic}
+h2{margin:0;font-size:15px;font-weight:600}
+.row{display:flex;align-items:center;gap:10px}
+.sp{justify-content:space-between}
+.cap{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 14px;border-radius:999px;background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(20px);font-weight:600;font-size:14px}
+.ico{width:44px;height:44px;border-radius:999px;display:grid;place-items:center;background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(20px)}
+.bar{flex:1;height:6px;border-radius:999px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--acc);border-radius:999px;transition:width .5s var(--ease)}
+.num{font-variant-numeric:tabular-nums}
+.view{display:none;animation:in .35s var(--ease)}
+.view.on{display:block}
+@keyframes in{from{opacity:0;transform:scale(.985);filter:blur(4px)}}
+.chips{position:sticky;top:0;z-index:5;display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:14px -16px 0;padding:8px 16px;background:linear-gradient(var(--bg) 70%,transparent)}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;min-width:44px;height:38px;padding:0 13px;border-radius:999px;border:1px solid var(--line);background:var(--glass);font-weight:600;font-size:14px}
+.chip.full{background:var(--acc);color:var(--accink);border-color:var(--acc)}
+.chip.cur{box-shadow:0 0 0 2px var(--ink)}
+.sem{margin-top:22px;scroll-margin-top:62px}
+.ban{padding:16px;border-radius:20px;background:var(--card);border:1px solid var(--line);box-shadow:0 5px 0 var(--line)}
+.ban.cur{background:var(--ink);color:var(--inv);border-color:var(--ink);box-shadow:0 5px 0 var(--inkSh)}
+.ban .row{font-size:13px;opacity:.75}
+.ban b{display:block;font-size:19px;font-weight:700;letter-spacing:-.02em;margin-top:2px}
+.path{position:relative}
+.nd{position:absolute;width:72px;transition:opacity .25s}
+.nd.dim{opacity:.18}
+.bt{width:72px;height:66px;border-radius:999px;border:0;display:grid;place-items:center;transition:transform .15s var(--spring)}
+.bt:active{transform:translateY(4px)}
+.bt.ok{background:var(--ink);color:var(--inv);box-shadow:0 6px 0 var(--inkSh)}
+.bt.av{background:var(--c);color:#fff;box-shadow:0 6px 0 rgba(0,0,0,.28),0 0 0 6px var(--bg),0 0 0 9px var(--c)}
+.bt.lk{background:var(--lock);color:var(--sub);box-shadow:0 6px 0 var(--lockSh)}
+.nd.hi .bt{outline:3px solid var(--ink);outline-offset:6px}
+.nd .lb{display:block;width:120px;margin-left:-24px;text-align:center;font-size:11.5px;line-height:1.25;margin-top:10px}
+.nd.lk .lb{color:var(--sub)}
+.nd .nx{position:absolute;left:50%;top:-30px;transform:translateX(-50%);white-space:nowrap;padding:4px 10px;border-radius:10px;background:var(--ink);color:var(--inv);font-size:12px;font-weight:700;animation:bob 1.6s ease-in-out infinite;z-index:2}
+@keyframes bob{50%{transform:translate(-50%,-4px)}}
+.nd .pl{position:absolute;right:-6px;top:-6px;font-size:10px;font-weight:700;padding:2px 7px;border-radius:999px;background:var(--ink);color:var(--inv);z-index:2}
+.nd.pop .bt{animation:pop .45s var(--spring)}
+@keyframes pop{40%{transform:scale(1.12)}}
+.cap.on{background:var(--ink);color:var(--inv);border-color:var(--ink)}
+.flow{display:flex;flex-direction:column;align-items:center;gap:10px;border-radius:26px;background:var(--card);border:1px solid var(--line);padding:18px}
+.flow .lab{align-self:flex-start;font-size:13px;font-weight:600;color:var(--sub)}
+.flow .big{width:100%;min-height:64px;padding:8px 14px;border-radius:18px;color:#fff;font-size:18px;font-weight:700;display:flex;align-items:center;justify-content:center;text-align:center;box-shadow:0 5px 0 rgba(0,0,0,.25)}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;width:100%}
+.from{min-height:44px;padding:6px 10px;border-radius:14px;border:0;font-size:13px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:6px;text-align:center}
+.from.ok{background:var(--ink);color:var(--inv)}
+.from.no{background:transparent;color:var(--ink);border:1.5px dashed var(--sub)}
+.to{min-height:40px;padding:6px 10px;border-radius:12px;border:1.5px solid var(--line);background:none;font-size:13px;display:flex;align-items:center;justify-content:center;text-align:center}
+.to.ok{border-color:var(--ink);font-weight:600}
+.b3{min-height:54px;padding:0 18px;border-radius:18px;border:0;background:var(--ink);color:var(--inv);font-weight:700;font-size:16px;box-shadow:0 5px 0 var(--inkSh);flex:1}
+.b3.g{background:transparent;color:var(--ink);border:1.5px solid var(--line);box-shadow:none}
+.b3:active{transform:translateY(3px);box-shadow:none}
+.tl{display:flex;gap:14px;align-items:flex-start;width:100%;border:0;background:none;padding:0;text-align:left}
+.tl .cp{flex:none;width:44px;border-radius:999px;display:flex;justify-content:center;padding-top:12px;color:#fff;font-size:12px;font-weight:800}
+.tl .ck{flex:none;margin-top:8px;width:30px;height:30px;border-radius:999px;border:2px solid var(--c);background:none;display:grid;place-items:center;color:var(--c)}
+.foot{margin:24px 4px 0;font-size:12px;color:var(--sub)}
+.tabs{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom));width:min(488px,calc(100% - 28px));height:66px;border-radius:999px;background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(28px) saturate(1.6);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:6px;z-index:20;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.tabs button{border:0;background:none;border-radius:999px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11px;color:var(--sub);transition:background .3s var(--ease),color .3s}
+.tabs button.on{background:var(--pill);color:var(--ink);font-weight:600}
+.card{border-radius:20px;background:var(--card);border:1px solid var(--line);padding:16px}
+.stack{display:flex;flex-direction:column;gap:12px}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);padding:4px;border-radius:999px;background:var(--card);border:1px solid var(--line)}
+.seg button{height:40px;border:0;border-radius:999px;background:none;font-weight:600;font-size:14px;transition:background .25s var(--ease)}
+.seg button.on{background:var(--ink);color:var(--inv)}
+.sw{width:100%;display:flex;justify-content:space-between;align-items:center;min-height:52px;padding:0 16px;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;font-size:15px}
+.sw:last-child{border-bottom:0}
+.tg{flex:none;width:48px;height:30px;border-radius:999px;background:var(--line);padding:3px;transition:background .25s}
+.tg i{display:block;width:24px;height:24px;border-radius:999px;background:var(--ink);transition:transform .3s var(--spring),background .25s}
+.sw[aria-checked=true] .tg{background:var(--acc)}
+.sw[aria-checked=true] .tg i{transform:translateX(18px);background:var(--accink)}
+.btn{min-height:50px;padding:0 20px;border-radius:999px;border:0;background:var(--ink);color:var(--inv);font-weight:600;font-size:15px}
+.btn.g{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btn.s{min-height:40px;font-size:14px;padding:0 14px}
+.list{border-radius:18px;background:var(--card);border:1px solid var(--line);overflow:hidden}
+.li{width:100%;display:flex;align-items:center;gap:10px;min-height:52px;padding:8px 14px;border:0;border-bottom:1px solid var(--line);background:none;text-align:left}
+.li:last-child{border-bottom:0}
+.li .t{flex:1;display:flex;flex-direction:column}
+.li small{color:var(--sub);font-size:12px}
+.dotst{flex:none;width:12px;height:12px;border-radius:999px;border:1.5px solid var(--sub)}
+.dotst.ok{background:var(--acc);border-color:var(--acc)}
+.dotst.av{border-color:var(--acc)}
+.warn{color:var(--warn)}
+#scrim{position:fixed;inset:0;background:rgba(0,0,0,.4);opacity:0;pointer-events:none;transition:opacity .35s var(--ease);z-index:30}
+#scrim.on{opacity:1;pointer-events:auto}
+.sheet{position:fixed;left:50%;bottom:0;width:min(520px,100%);max-height:88vh;overflow-y:auto;transform:translate(-50%,105%);transition:transform .44s cubic-bezier(.32,.72,0,1);background:var(--sheet);backdrop-filter:blur(30px);border-radius:28px 28px 0 0;z-index:31;padding:0 20px calc(24px + env(safe-area-inset-bottom));box-shadow:0 -10px 40px rgba(0,0,0,.25)}
+.sheet.on{transform:translate(-50%,0)}
+.grab{position:sticky;top:0;display:flex;justify-content:center;padding:10px 0 14px;background:linear-gradient(var(--sheet) 70%,transparent);touch-action:none;cursor:grab;z-index:2}
+.grab i{width:40px;height:5px;border-radius:999px;background:var(--line)}
+.tags{display:flex;flex-wrap:wrap;gap:6px}
+.tag{min-height:30px;padding:4px 12px;border-radius:999px;background:var(--pill);font-size:13px;display:inline-flex;align-items:center;gap:6px}
+.tag.ok{background:var(--acc);color:var(--accink);font-weight:600}
+.pills{display:flex;flex-wrap:wrap;gap:6px}
+.pills button{min-height:38px;padding:4px 14px;border-radius:999px;border:1.5px solid var(--line);background:none;font-size:13px;font-weight:500;display:inline-flex;align-items:center;gap:6px;text-align:left}
+.pills button.ok{border-color:var(--acc)}
+input.f,textarea.f{width:100%;min-height:46px;padding:10px 16px;border-radius:16px;border:1px solid var(--line);background:var(--card);font-size:16px}
+textarea.f{min-height:90px;font-size:13px;font-family:ui-monospace,monospace}
+.car{width:100%;display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:54px;padding:8px 16px;border-radius:16px;border:1px solid var(--line);background:var(--card);text-align:left;margin-bottom:8px;transition:transform .2s var(--spring)}
+.car:active{transform:scale(.98)}
+.car.on{background:var(--ink);color:var(--inv);border-color:var(--ink)}
+.car small{opacity:.7;font-size:12px}
+#toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translate(-50%,30px);opacity:0;pointer-events:none;transition:all .35s var(--spring);background:var(--ink);color:var(--inv);border-radius:999px;padding:6px 6px 6px 18px;display:flex;align-items:center;gap:12px;z-index:40;font-size:14px;max-width:calc(100% - 32px)}
+#toast.on{transform:translate(-50%,0);opacity:1;pointer-events:auto}
+#toast button{border:0;border-radius:999px;background:var(--inv);color:var(--ink);min-height:36px;padding:0 14px;font-weight:600}
+.sw8{display:flex;gap:12px;flex-wrap:wrap}
+.sw8 button{width:44px;height:44px;border-radius:999px;border:1px solid var(--line)}
+.sw8 button.on{box-shadow:0 0 0 3px var(--bg),0 0 0 5px var(--ink)}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.kpi span{font-size:12px;color:var(--sub)}
+.kpi div{font-size:28px;font-weight:700;letter-spacing:-.03em}
+.bars{display:grid;gap:5px;align-items:end;height:80px}
+.bars i{display:block;border-radius:6px;background:var(--line);height:100%;position:relative;overflow:hidden}
+.bars i b{position:absolute;left:0;right:0;bottom:0;background:var(--acc);transition:height .6s var(--ease)}
+.conf{position:fixed;top:-10px;width:8px;height:14px;z-index:50;pointer-events:none;animation:fall 1.6s var(--ease) forwards}
+@keyframes fall{to{transform:translateY(105vh) rotate(720deg);opacity:.2}}
+.srch{display:none;margin-top:12px}
+.srch.on{display:block}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body class="puntos">
+<div id="app">
+  <section class="view" id="v-malla" aria-label="Malla">
+    <div class="row sp">
+      <div><div class="eyebrow">Mallas · no oficial</div><h1>Tu <i>ruta</i></h1></div>
+      <div class="row" style="gap:8px">
+        <button class="cap" id="bMark" aria-pressed="false">Marcar</button>
+        <button class="ico" id="bSearch" aria-label="Buscar materia"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
+        <button class="cap" id="bCar"><span id="carShort">Carrera</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+      </div>
+    </div>
+    <div class="srch" id="srch"><input class="f" id="q" placeholder="Buscar por nombre o código" aria-label="Buscar materia" autocomplete="off"></div>
+    <div class="row" style="margin-top:14px"><div class="bar"><i id="pBar"></i></div><span class="num" style="font-size:13px;font-weight:600" id="pTxt"></span></div>
+    <div class="chips" id="chips"></div>
+    <div id="malla"></div>
+    <p class="foot">Toca una materia para ver de dónde llegas y qué te abre. Con «Marcar» activo, cada toque la marca como vista. Proyecto no oficial, hecho por estudiantes para estudiantes, sin ánimo de lucro: confirma siempre en el SIA.</p>
+  </section>
+
+  <section class="view" id="v-progreso" aria-label="Progreso">
+    <div class="eyebrow" id="gCar"></div><h1 id="progH">Tu avance</h1>
+    <div class="stack" style="margin-top:16px" id="prog"></div>
+  </section>
+
+  <section class="view" id="v-plan" aria-label="Plan del próximo semestre">
+    <div class="eyebrow">Próximo semestre</div><h1>Tu <i>plan</i></h1>
+    <div class="stack" style="margin-top:16px" id="plan"></div>
+  </section>
+
+  <section class="view" id="v-ajustes" aria-label="Personalización">
+    <div class="eyebrow">Ajustes</div><h1><i>Personalización</i></h1>
+    <div class="stack" style="margin-top:16px" id="aj"></div>
+  </section>
+</div>
+
+<nav class="tabs" aria-label="Secciones">
+  <button data-v="malla"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>Malla</button>
+  <button data-v="progreso"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9"/><path d="M12 3v9h9"/></svg>Progreso</button>
+  <button data-v="plan"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M3 9h18M8 2v4M16 2v4"/></svg>Plan</button>
+  <button data-v="ajustes"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Ajustes</button>
+</nav>
+
+<div id="scrim"></div>
+<section class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="Detalle de materia"><div class="grab"><i></i></div><div id="sheetIn"></div></section>
+<section class="sheet" id="picker" role="dialog" aria-modal="true" aria-label="Elegir carrera"><div class="grab"><i></i></div><div id="pickIn"></div></section>
+<div id="toast" role="status"><span id="tTxt"></span><button id="tUndo">Deshacer</button></div>
+
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = t => String(t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ACC = [['Blanco y negro', null], ['Azul', '#3b7cff'], ['Verde', '#2fa36b'], ['Ámbar', '#e39a1c'], ['Rosa', '#e0569b'], ['Violeta', '#8b6cf0']];
+const CAT = { F: 'Fundamentación', D: 'Disciplinar', L: 'Libre elección', O: 'Otra' };
+const KEY = 'mallasapp_v1';
+let D = {}, S, view = 'malla', cur = null, undo = null, tmr;
+const def = () => ({ car: null, on: {}, nota: {}, plan: {}, set: { tema: 'sistema', fondo: 'puntos', acc: 0, redondo: true, anim: true, vidrio: true, compacto: false, confeti: true, vib: true } });
+try { S = Object.assign(def(), JSON.parse(localStorage.getItem(KEY) || '{}')); S.set = Object.assign(def().set, S.set); } catch (e) { S = def(); }
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+
+// ---------- datos de la carrera ----------
+let M = [], BY = {}, ABRE = {}, C = null;
+function build() {
+  C = D[S.car]; M = []; BY = {}; ABRE = {};
+  C.s.forEach((sem, i) => sem.forEach(([id, n, c, k, r]) => { const m = { id, n, c, k, r, s: i + 1 }; M.push(m); BY[id] = m; }));
+  M.forEach(m => m.r.forEach(x => (ABRE[x] = ABRE[x] || []).push(m.id)));
+  S.on[S.car] = S.on[S.car] || {}; S.nota[S.car] = S.nota[S.car] || {}; S.plan[S.car] = S.plan[S.car] || [];
+}
+const ON = () => S.on[S.car];
+function stats() {
+  const on = ON(); let cred = 0; const cat = { F: [0, 0], D: [0, 0], L: [0, 0], O: [0, 0] };
+  M.forEach(m => { cat[m.k][1] += m.c; if (on[m.id]) { cred += m.c; cat[m.k][0] += m.c; } });
+  return { cred, disc: cat.D[0], cat };
+}
+function reqOk(x, st) {
+  if (x.startsWith('CRED_')) return st.cred >= +x.slice(5);
+  if (x.startsWith('DISC_')) return st.disc >= +x.slice(5);
+  return !BY[x] || !!ON()[x];
+}
+function reqName(x, st) {
+  if (x.startsWith('CRED_')) return x.slice(5) + ' créditos aprobados (llevas ' + st.cred + ')';
+  if (x.startsWith('DISC_')) return x.slice(5) + ' créditos disciplinares (llevas ' + st.disc + ')';
+  return BY[x] ? BY[x].n : 'Código ' + x;
+}
+const estado = (m, st) => ON()[m.id] ? 'ok' : m.r.every(x => reqOk(x, st)) ? 'av' : 'lk';
+const short = n => n.replace('Ingeniería ', '').replace('de Sistemas y Computación', 'Sistemas');
+
+// ---------- tema ----------
+function theme() {
+  const t = S.set.tema, dt = document.documentElement.getAttribute('data-theme');
+  const dark = t === 'oscuro' || (t === 'sistema' && (dt ? dt === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches));
+  document.documentElement.dataset.t = dark ? 'dark' : 'light';
+  try { window.MallasApp && MallasApp.setDark(dark); } catch (e) {}
+  const a = ACC[S.set.acc][1], r = document.documentElement.style;
+  r.setProperty('--acc', a || (dark ? '#f5f5f7' : '#1d1d1f'));
+  r.setProperty('--accink', a ? '#fff' : (dark ? '#000' : '#fff'));
+  const b = document.body.classList;
+  ['puntos', 'cuadricula'].forEach(c => b.toggle(c, S.set.fondo === c));
+  b.toggle('cuadrado', !S.set.redondo); b.toggle('sinanim', !S.set.anim); b.toggle('sinvidrio', !S.set.vidrio); b.toggle('compacto', S.set.compacto);
+}
+new MutationObserver(() => S.set.tema === 'sistema' && theme()).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', theme);
+
+// ---------- malla (ruta) ----------
+let mark = false;
+const KC = k => k === 'F' ? 'var(--F)' : k === 'D' ? 'var(--D)' : k === 'L' ? 'var(--L)' : 'var(--sub)';
+const ICO = { ok: '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>', lk: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>' };
+function renderMalla() {
+  const st = stats(), on = ON(), q = $('#q').value.trim().toLowerCase(), plan = S.plan[S.car], gap = S.set.compacto ? 96 : 118;
+  const X = [0, 70, 100, 70, 0, -70, -100, -70];
+  $('#carShort').textContent = short(C.n);
+  $('#pBar').style.width = Math.min(100, st.cred / C.t * 100) + '%';
+  $('#pTxt').textContent = st.cred + ' / ' + C.t + ' cr';
+  $('#bMark').classList.toggle('on', mark); $('#bMark').setAttribute('aria-pressed', mark);
+  let first = null, nextSet = false;
+  $('#chips').innerHTML = C.s.map((sem, i) => { const full = sem.every(m => on[m[0]]); return '<button class="chip' + (full ? ' full' : '') + '" data-s="' + (i + 1) + '" aria-label="Ir al semestre ' + (i + 1) + '">' + (i + 1) + '</button>'; }).join('');
+  $('#malla').innerHTML = C.s.map((sem, i) => {
+    const ms = sem.map(r => BY[r[0]]), done = ms.filter(m => on[m.id]).length, cr = ms.reduce((a, m) => a + m.c, 0), cur = done > 0 && done < ms.length;
+    return '<section class="sem" id="sem-' + (i + 1) + '"><div class="ban' + (cur ? ' cur' : '') + '"><div class="row sp"><span>Semestre ' + (i + 1) + '</span><span class="num">' + done + ' de ' + ms.length + ' · ' + cr + ' cr</span></div><b>' + (done === ms.length ? 'Completo' : cur ? 'En curso' : esc(ms.slice(0, 2).map(m => m.n.split(' ')[0]).join(', ')) + ' y más') + '</b></div>' +
+      '<div class="path" style="height:' + (ms.length * gap + 34) + 'px">' +
+      ms.map((m, j) => {
+        const e = estado(m, st), hit = q && (m.n.toLowerCase().includes(q) || m.id.toLowerCase().includes(q)), nx = e === 'av' && !nextSet && m.k !== 'L';
+        if (nx) nextSet = true; if (hit && !first) first = m.id;
+        return '<div class="nd ' + e + (q ? (hit ? ' hi' : ' dim') : '') + '" data-id="' + esc(m.id) + '" style="top:' + (j * gap + 44) + 'px;left:calc(50% - 36px + ' + X[j % 8] + 'px)">' +
+          (nx ? '<span class="nx">Siguiente</span>' : '') + (plan.includes(m.id) ? '<span class="pl">Plan</span>' : '') +
+          '<button class="bt ' + e + '" data-node="' + esc(m.id) + '" style="--c:' + KC(m.k) + '" aria-label="' + esc(m.n) + ', ' + (e === 'ok' ? 'vista' : e === 'av' ? 'disponible' : 'bloqueada') + '">' + (e === 'av' ? '<span style="font-size:15px;font-weight:800">' + m.c + '</span>' : ICO[e]) + '</button>' +
+          '<span class="lb">' + esc(m.n) + '</span></div>';
+      }).join('') + '</div></section>';
+  }).join('');
+  return first;
+}
+function toggle(id, quiet) {
+  const on = ON(), was = !!on[id], m = BY[id];
+  if (was) delete on[id]; else on[id] = true;
+  save();
+  if (S.set.vib) try { if (window.MallasApp) MallasApp.vibrate(was ? 8 : 18); else if (navigator.vibrate) navigator.vibrate(was ? 8 : [10, 30, 10]); } catch (e) {}
+  if (!was && S.set.confeti && C.s[m.s - 1].every(r => on[r[0]])) confetti();
+  render();
+  const el = document.querySelector('.nd[data-id="' + CSS.escape(id) + '"]'); if (el && !was) el.classList.add('pop');
+  if (!quiet) toast((was ? 'Desmarcaste ' : 'Marcaste ') + m.n, () => toggle(id, true));
+}
+function confetti() {
+  if (!S.set.anim || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  for (let i = 0; i < 40; i++) { const c = document.createElement('i'); c.className = 'conf'; c.style.left = Math.random() * 100 + 'vw'; c.style.background = ['var(--acc)', 'var(--ink)', 'var(--sub)'][i % 3]; c.style.animationDelay = Math.random() * .4 + 's'; c.style.borderRadius = i % 2 ? '999px' : '2px'; document.body.appendChild(c); setTimeout(() => c.remove(), 2200); }
+}
+function toast(t, fn) {
+  $('#tTxt').textContent = t; undo = fn; $('#toast').classList.add('on'); $('#tUndo').hidden = !fn;
+  clearTimeout(tmr); tmr = setTimeout(() => $('#toast').classList.remove('on'), 3500);
+}
+
+// ---------- hoja de detalle ----------
+const serif = n => { const w = n.split(' '); return w.length > 1 ? esc(w.slice(0, -1).join(' ')) + ' <i>' + esc(w[w.length - 1]) + '</i>' : '<i>' + esc(n) + '</i>'; };
+function openSheet(id) {
+  cur = id; const m = BY[id], st = stats(), e = estado(m, st), on = ON(), nota = S.nota[S.car][id], inPlan = S.plan[S.car].includes(id);
+  const reqs = m.r, abre = ABRE[id] || [], col = KC(m.k), soft = m.k === 'O' ? 'var(--pill)' : 'var(--' + m.k + 's)';
+  const chk = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>';
+  const down = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--sub)" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+  $('#sheetIn').innerHTML =
+    '<div class="stack"><div class="row sp"><span class="tag" style="background:' + soft + ';color:' + col + ';font-weight:700">' + CAT[m.k] + ' · Semestre ' + m.s + '</span><span class="eyebrow">' + m.c + ' créditos</span></div>' +
+    '<h1 style="font-size:40px">' + serif(m.n) + '</h1>' +
+    '<div class="flow"><span class="lab">' + (reqs.length ? 'Llegas desde' : 'No tiene requisitos en la malla') + '</span>' +
+    (reqs.length ? '<div class="g2">' + reqs.map(x => { const ok = reqOk(x, st); return BY[x] ? '<button class="from ' + (ok ? 'ok' : 'no') + '" data-open="' + esc(x) + '">' + (ok ? chk : '') + esc(BY[x].n) + '</button>' : '<span class="from ' + (ok ? 'ok' : 'no') + '">' + (ok ? chk : '') + esc(reqName(x, st)) + '</span>'; }).join('') + '</div>' + down : '') +
+    '<span class="big" style="background:' + col + '">' + esc(m.n) + '</span>' +
+    (abre.length ? down + '<span class="lab">Te abre</span><div class="g2">' + abre.map(x => '<button class="to' + (on[x] ? ' ok' : '') + '" data-open="' + esc(x) + '">' + esc(BY[x].n) + '</button>').join('') + '</div>' : '<span class="lab" style="align-self:center">No es requisito de otra materia</span>') + '</div>' +
+    '<div class="kpis" style="grid-template-columns:repeat(3,minmax(0,1fr))"><div class="card kpi" style="padding:12px"><div style="font-size:22px">' + (e === 'ok' ? (nota != null ? String(nota).replace('.', ',') : '—') : '—') + '</div><span>tu nota</span></div><div class="card kpi" style="padding:12px"><div style="font-size:22px">' + abre.length + '</div><span>te abre</span></div><div class="card kpi" style="padding:12px"><div style="font-size:22px">' + (e === 'ok' ? 'Vista' : e === 'av' ? 'Lista' : 'Falta') + '</div><span>estado</span></div></div>' +
+    (e === 'ok' ? '<label class="stack" style="gap:6px"><span class="eyebrow">Tu nota (para calcular el PAPA)</span><input class="f" id="nota" inputmode="decimal" placeholder="Ej: 4.2" value="' + (nota ?? '') + '"></label>' : '') +
+    '<div class="row"><button class="b3" data-tog="' + esc(id) + '">' + (e === 'ok' ? 'Desmarcar' : 'Marcar como vista') + '</button><button class="b3 g" data-plan="' + esc(id) + '">' + (inPlan ? 'Quitar del plan' : 'Al plan') + '</button></div>' +
+    (/^\d+$/.test(m.id) ? '<p class="eyebrow" style="margin:0;font-size:12px">Código ' + esc(m.id) + '. Cupos y horarios del SIA no están en este prototipo.</p>' : '<p class="eyebrow" style="margin:0;font-size:12px">Cupos y horarios del SIA no están en este prototipo.</p>') + '</div>';
+  show('#sheet');
+  const n = $('#nota'); if (n) n.addEventListener('change', () => { const v = parseFloat(n.value.replace(',', '.')); if (v >= 0 && v <= 5) S.nota[S.car][id] = Math.round(v * 10) / 10; else delete S.nota[S.car][id]; save(); render(); openSheet(id); });
+}
+function show(sel) { document.querySelectorAll('.sheet').forEach(s => s.classList.toggle('on', s.matches(sel))); $('#scrim').classList.add('on'); }
+function hide() { document.querySelectorAll('.sheet').forEach(s => { s.classList.remove('on'); s.style.transform = ''; }); $('#scrim').classList.remove('on'); cur = null; if (!S.car) setTimeout(openPicker, 300); }
+function togglePlan(id) {
+  const p = S.plan[S.car], i = p.indexOf(id);
+  if (i >= 0) p.splice(i, 1); else p.push(id);
+  save(); render(); if (cur) openSheet(cur);
+  toast(i >= 0 ? 'Quitada del plan' : 'Añadida a tu plan', () => togglePlan(id));
+}
+
+// ---------- carrera ----------
+function openPicker() {
+  const fil = ($('#pq') && $('#pq').value || '').toLowerCase();
+  $('#pickIn').innerHTML = '<div class="stack"><span class="tag" style="align-self:flex-start;font-weight:600">No oficial · hecha por estudiantes</span><h1 style="font-size:32px">¿Qué estudias?</h1><p class="eyebrow" style="margin:0;font-size:15px">Facultad de Ingeniería, sede Bogotá. Cada carrera guarda su propio avance.</p><input class="f" id="pq" placeholder="Buscar carrera" aria-label="Buscar carrera" autocomplete="off"><div id="cars"></div></div>';
+  const draw = () => {
+    const f = $('#pq').value.toLowerCase();
+    $('#cars').innerHTML = Object.entries(D).filter(([k, c]) => c.n.toLowerCase().includes(f)).map(([k, c]) => {
+      const n = Object.keys(S.on[k] || {}).length;
+      return '<button class="car' + (k === S.car ? ' on' : '') + '" data-car="' + k + '"><span>' + esc(c.n) + '</span><small>' + (k === S.car ? 'Tu carrera' : n ? n + ' vistas' : '') + '</small></button>';
+    }).join('');
+  };
+  draw(); $('#pq').value = fil; $('#pq').addEventListener('input', draw);
+  show('#picker');
+}
+function pickCar(k) { S.car = k; save(); build(); hide(); render(); scrollTo({ top: 0 }); toast('Ahora ves ' + D[k].n); }
+
+// ---------- progreso ----------
+function renderProg() {
+  const st = stats(), on = ON(), notas = S.nota[S.car], n = C.s.length;
+  let pp = 0, pc = 0; M.forEach(m => { if (on[m.id] && notas[m.id] != null) { pp += notas[m.id] * m.c; pc += m.c; } });
+  const papa = pc ? (pp / pc).toFixed(2).replace('.', ',') : '—';
+  const av = M.filter(m => estado(m, st) === 'av' && m.k !== 'L');
+  const semCr = C.s.map(sem => sem.reduce((a, r) => a + r[2], 0)), semOk = C.s.map(sem => sem.reduce((a, r) => a + (on[r[0]] ? r[2] : 0), 0));
+  const ideal = [], real = []; semCr.reduce((a, v, i) => (ideal[i] = a + v), 0); semOk.reduce((a, v, i) => (real[i] = a + v), 0);
+  const last = semOk.reduce((k, v, i) => v > 0 ? i : k, -1), firstOpen = semOk.findIndex((v, i) => v < semCr[i]);
+  const done = firstOpen < 0 ? n : firstOpen, target = done ? ideal[done - 1] : 0;
+  const ratio = target ? st.cred / target : 1, sems = Math.max(1, done + (firstOpen >= 0 && semOk[firstOpen] ? semOk[firstOpen] / semCr[firstOpen] : 0));
+  const head = !st.cred ? 'Empieza tu <i>ruta</i>' : ratio >= .97 ? 'Vas a <i>buen ritmo</i>' : ratio >= .8 ? 'Vas <i>cerca</i> del ritmo' : 'Vas a <i>tu ritmo</i>';
+  const fin = st.cred ? Math.ceil(C.t / (st.cred / sems)) : null;
+  const W = 340, H = 170, PX = i => 14 + i * (W - 28) / Math.max(1, n - 1), PY = v => H - 6 - v / C.t * (H - 20);
+  const pts = real.slice(0, Math.max(1, last + 1)).map((v, i) => [PX(i), PY(v)]);
+  const sm = pts.map((q, i) => i ? 'C' + ((pts[i - 1][0] + q[0]) / 2).toFixed(1) + ' ' + pts[i - 1][1].toFixed(1) + ' ' + ((pts[i - 1][0] + q[0]) / 2).toFixed(1) + ' ' + q[1].toFixed(1) + ' ' + q[0].toFixed(1) + ' ' + q[1].toFixed(1) : 'M' + q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join('');
+  const area = sm + 'L' + pts[pts.length - 1][0].toFixed(1) + ' ' + H + 'L' + pts[0][0].toFixed(1) + ' ' + H + 'Z', lastP = pts[pts.length - 1];
+  const idl = ideal.map((v, i) => (i ? 'L' : 'M') + PX(i).toFixed(1) + ' ' + PY(v).toFixed(1)).join('');
+  const hitos = [...new Set(M.flatMap(m => m.r.filter(x => /^(CRED|DISC)_/.test(x))))].map(x => { const need = +x.slice(5), have = x[0] === 'C' ? st.cred : st.disc; return { x, need, have }; }).filter(h => h.have < h.need).sort((a, b) => (a.need - a.have) - (b.need - b.have));
+  const msg = hitos.length ? 'Te faltan ' + (hitos[0].need - hitos[0].have) + (hitos[0].x[0] === 'C' ? ' créditos aprobados' : ' créditos disciplinares') + ' para desbloquear materias que los piden.' : av.length ? 'Puedes inscribir ' + av.length + ' materias, sin contar libres.' : '';
+  $('#gCar').textContent = C.n;
+  $('#progH').innerHTML = head;
+  $('#prog').innerHTML =
+    '<p class="eyebrow" style="margin:0;font-size:15px">' + (st.cred ? 'Llevas ' + st.cred + ' de ' + C.t + ' créditos' + (fin ? '. A este paso terminas hacia el semestre ' + fin + '.' : '.') : 'Marca las materias que ya viste y aquí verás tu curva.') + '</p>' +
+    '<div class="card" style="border-radius:26px;padding:16px 16px 10px"><div class="row sp" style="font-size:13px;color:var(--sub)"><span>Créditos acumulados</span><span class="num" style="color:var(--ink);font-weight:700">' + st.cred + ' / ' + C.t + '</span></div>' +
+    '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" height="170" preserveAspectRatio="none" role="img" aria-label="Créditos acumulados por semestre frente al ritmo de la malla"><path d="' + area + '" fill="var(--Ds)"/><path d="' + idl + '" fill="none" stroke="var(--sub)" stroke-width="1.5" stroke-dasharray="4 5" vector-effect="non-scaling-stroke"/><path d="' + sm + '" fill="none" stroke="var(--D)" stroke-width="3.5" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>' +
+    '<div class="bars" style="height:auto;grid-template-columns:repeat(' + n + ',minmax(0,1fr));font-size:11px;text-align:center;color:var(--sub)">' + C.s.map((s, i) => '<span>' + (i + 1) + '</span>').join('') + '</div><div class="row" style="gap:14px;font-size:12px;color:var(--sub);margin-top:6px"><span class="row" style="gap:6px"><i style="width:14px;height:3px;border-radius:9px;background:var(--D)"></i>Tú</span><span class="row" style="gap:6px"><i style="width:14px;height:0;border-top:2px dashed var(--sub)"></i>Ritmo de la malla</span></div></div>' +
+    '<div class="kpis" style="grid-template-columns:repeat(3,minmax(0,1fr))">' + ['F', 'D', 'L'].map(k => { const [a, t] = st.cat[k]; return t ? '<div style="padding:12px;border-radius:18px;background:var(--' + k + 's);display:flex;flex-direction:column;gap:8px"><span style="font-size:12px;font-weight:600;color:var(--' + k + ')">' + (k === 'F' ? 'Fundam.' : k === 'D' ? 'Disciplinar' : 'Libre') + '</span><span class="num" style="font-size:20px;font-weight:800;letter-spacing:-.03em">' + a + '/' + t + '</span><div style="height:6px;border-radius:9px;background:var(--line)"><div style="height:100%;width:' + (a / t * 100) + '%;border-radius:9px;background:var(--' + k + ')"></div></div></div>' : ''; }).join('') + '</div>' +
+    '<div class="kpis"><div class="card kpi"><span>PAPA</span><div class="num">' + papa + '</div><span>' + (pc ? 'con ' + pc + ' créditos con nota' : 'Pon tus notas en cada materia vista') + '</span></div><div class="card kpi"><span>Puedes inscribir</span><div class="num">' + av.length + '</div><span>materias, sin contar libres</span></div></div>' +
+    (msg ? '<div class="row" style="padding:14px 16px;border-radius:18px;background:var(--ink);color:var(--inv);gap:12px"><span style="width:36px;height:36px;flex:none;border-radius:999px;background:var(--D);display:grid;place-items:center;color:#fff;font-weight:800">!</span><span style="font-size:14px">' + msg + '</span></div>' : '') +
+    (av.length ? '<div class="stack" style="gap:8px"><h2>Para el próximo semestre</h2><div class="list">' + av.slice(0, 6).map(m => '<button class="li" data-open="' + esc(m.id) + '"><span class="dotst" style="border-color:' + KC(m.k) + '"></span><span class="t"><span>' + esc(m.n) + '</span><small>Semestre ' + m.s + ' · ' + m.c + ' cr</small></span></button>').join('') + '</div></div>' : '');
+}
+
+// ---------- plan ----------
+function renderPlan() {
+  const st = stats(), p = S.plan[S.car].filter(id => BY[id]), cr = p.reduce((a, id) => a + BY[id].c, 0);
+  const x = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+  $('#plan').innerHTML =
+    '<div class="card row sp" style="border-radius:22px"><div><div class="num" style="font-size:34px;font-weight:800;letter-spacing:-.03em">' + cr + ' <span class="eyebrow" style="font-size:15px;font-weight:500">créditos</span></div><div class="eyebrow ' + (cr > 21 ? 'warn' : '') + '">' + (cr > 21 ? 'Pasas de 21 créditos: revisa la carga' : p.length + ' materias en el plan') + '</div></div>' +
+    '<div class="row" style="gap:6px"><button class="btn s" id="sug">Sugerir</button>' + (p.length ? '<button class="btn s g" id="vac">Vaciar</button>' : '') + '</div></div>' +
+    (p.length ? '<div class="stack" style="gap:12px">' + p.map(id => { const m = BY[id], e = estado(m, st); return '<div class="tl"><button class="cp" data-open="' + esc(id) + '" aria-label="Ver ' + esc(m.n) + '" style="height:' + (m.c * 20 + 14) + 'px;background:' + KC(m.k) + ';border:0">' + m.c + '</button><button style="flex:1;border:0;background:none;text-align:left;padding:4px 0 0;min-height:44px" data-open="' + esc(id) + '"><div class="eyebrow" style="font-size:12px">' + CAT[m.k] + ' · semestre ' + m.s + '</div><div style="font-size:16px;font-weight:600">' + esc(m.n) + '</div><div style="font-size:12px" class="' + (e === 'lk' ? 'warn' : 'eyebrow') + '">' + (e === 'lk' ? 'Aún no cumples los requisitos' : e === 'ok' ? 'Ya la viste' : 'Lista para inscribir') + '</div></button><button class="ck" style="--c:' + KC(m.k) + '" data-plan="' + esc(id) + '" aria-label="Quitar ' + esc(m.n) + ' del plan">' + x + '</button></div>'; }).join('') + '</div>'
+      : '<div class="card" style="text-align:center;color:var(--sub);border-radius:22px">Aún no hay materias. Añádelas desde su detalle en la ruta, o toca Sugerir.</div>') +
+    '<p class="foot" style="margin-top:4px">La altura de cada cápsula son sus créditos. Horarios y cupos del SIA no están en este prototipo.</p>';
+}
+function sugerir() {
+  const st = stats(); let cr = 0; const out = [];
+  M.filter(m => estado(m, st) === 'av').sort((a, b) => a.s - b.s || (a.k === 'L') - (b.k === 'L')).forEach(m => { if (cr + m.c <= 18) { out.push(m.id); cr += m.c; } });
+  S.plan[S.car] = out; save(); render(); toast('Te sugerí ' + out.length + ' materias (' + cr + ' cr)');
+}
+
+// ---------- ajustes ----------
+function renderAj() {
+  const s = S.set;
+  const seg = (k, opts) => '<div class="seg">' + opts.map(([v, n]) => '<button data-set="' + k + '" data-val="' + v + '" class="' + (s[k] === v ? 'on' : '') + '">' + n + '</button>').join('') + '</div>';
+  const sw = (k, n) => '<button class="sw" role="switch" aria-checked="' + !!s[k] + '" data-sw="' + k + '">' + n + '<span class="tg"><i></i></span></button>';
+  $('#aj').innerHTML =
+    '<div class="card row" style="justify-content:space-around;padding:22px 12px 16px;border-radius:22px" aria-hidden="true"><div style="text-align:center"><span class="bt ok" style="margin:auto">' + ICO.ok + '</span><div class="eyebrow" style="margin-top:12px;font-size:12px">Vista</div></div><div style="text-align:center"><span class="bt av" style="--c:var(--F);margin:auto"><b>4</b></span><div class="eyebrow" style="margin-top:12px;font-size:12px">Disponible</div></div><div style="text-align:center"><span class="bt lk" style="margin:auto">' + ICO.lk + '</span><div class="eyebrow" style="margin-top:12px;font-size:12px">Bloqueada</div></div></div>' +
+    '<div class="stack" style="gap:8px"><h2 class="eyebrow" style="font-weight:600">Tema</h2>' + seg('tema', [['sistema', 'Sistema'], ['oscuro', 'Oscuro'], ['claro', 'Claro']]) + '</div>' +
+    '<div class="stack" style="gap:8px"><h2 class="eyebrow" style="font-weight:600">Fondo</h2>' + seg('fondo', [['puntos', 'Puntos'], ['liso', 'Liso'], ['cuadricula', 'Cuadrícula']]) + '</div>' +
+    '<div class="stack" style="gap:8px"><h2 class="eyebrow" style="font-weight:600">Color de las materias vistas</h2><div class="sw8">' + ACC.map(([n, c], i) => '<button data-acc="' + i + '" class="' + (s.acc === i ? 'on' : '') + '" aria-label="' + n + '" style="background:' + (c || 'var(--ink)') + '"></button>').join('') + '</div></div>' +
+    '<div class="list">' + sw('anim', 'Animaciones') + sw('vidrio', 'Transparencias') + sw('redondo', 'Esquinas redondeadas') + sw('compacto', 'Ruta compacta') + sw('confeti', 'Confeti al cerrar un semestre') + sw('vib', 'Vibración al marcar') + '</div>' +
+    '<div class="stack" style="gap:8px"><h2 class="eyebrow" style="font-weight:600">Tu avance</h2><div class="row" style="flex-wrap:wrap"><button class="btn s g" id="exp">Copiar copia de seguridad</button><button class="btn s g" id="imp">Pegar copia</button><button class="btn s g" id="rst">Borrar avance de ' + esc(short(C.n)) + '</button></div><textarea class="f" id="io" hidden aria-label="Copia de seguridad"></textarea></div>' +
+    (window.MallasApp ? '<div class="stack" style="gap:8px"><h2 class="eyebrow" style="font-weight:600">App</h2><div class="card row sp" style="border-radius:18px;padding:12px 16px"><span>Versión ' + esc(MallasApp.version()) + '</span><button class="btn s" id="upd">Buscar actualización</button></div></div>' : '') +
+    '<p class="foot">Mallas es un proyecto no oficial, hecho por estudiantes para estudiantes, sin ánimo de lucro. No representa a la Universidad ni a la Facultad: confirma siempre en el SIA. Página actual: <a href="https://mallaiq.vercel.app/">mallaiq.vercel.app</a></p>';
+}
+
+// ---------- vistas y eventos ----------
+function render() {
+  if (!C) return;
+  renderMalla();
+  if (view === 'progreso') renderProg(); if (view === 'plan') renderPlan(); if (view === 'ajustes') renderAj();
+}
+function go(v, push) {
+  view = v; document.querySelectorAll('.view').forEach(e => e.classList.toggle('on', e.id === 'v-' + v));
+  document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  if (push && location.hash !== '#' + v) history.replaceState(null, '', '#' + v);
+  render(); scrollTo({ top: 0 });
+}
+document.addEventListener('click', e => {
+  const t = e.target.closest('button'); if (!t) return;
+  const d = t.dataset;
+  if (d.v) go(d.v, true);
+  else if (d.tog) toggle(d.tog), cur && openSheet(cur);
+  else if (d.node) { if (mark) toggle(d.node); else openSheet(d.node); }
+  else if (d.open) openSheet(d.open);
+  else if (d.plan) togglePlan(d.plan);
+  else if (d.s) document.getElementById('sem-' + d.s).scrollIntoView({ behavior: S.set.anim ? 'smooth' : 'auto' });
+  else if (d.car) pickCar(d.car);
+  else if (d.set) { S.set[d.set] = d.val; save(); theme(); renderAj(); }
+  else if (d.sw) { S.set[d.sw] = !S.set[d.sw]; save(); theme(); render(); }
+  else if (d.acc) { S.set.acc = +d.acc; save(); theme(); renderAj(); }
+  else if (t.id === 'bCar') openPicker();
+  else if (t.id === 'bMark') { mark = !mark; renderMalla(); toast(mark ? 'Modo marcar: toca una materia para marcarla' : 'Modo marcar apagado'); }
+  else if (t.id === 'bSearch') { $('#srch').classList.toggle('on'); if ($('#srch').classList.contains('on')) $('#q').focus(); else { $('#q').value = ''; render(); } }
+  else if (t.id === 'tUndo') { $('#toast').classList.remove('on'); const f = undo; undo = null; f && f(); }
+  else if (t.id === 'sug') sugerir();
+  else if (t.id === 'upd') { toast('Buscando…'); MallasApp.checkUpdate(); }
+  else if (t.id === 'vac') { const old = S.plan[S.car].slice(); S.plan[S.car] = []; save(); render(); toast('Plan vacío', () => { S.plan[S.car] = old; save(); render(); }); }
+  else if (t.id === 'exp') { const io = $('#io'); io.hidden = false; io.value = JSON.stringify({ on: S.on, nota: S.nota, plan: S.plan }); io.select(); navigator.clipboard && navigator.clipboard.writeText(io.value).then(() => toast('Copia copiada'), () => toast('Selecciona el texto y cópialo')); }
+  else if (t.id === 'imp') { const io = $('#io'); if (io.hidden || !io.value.trim()) { io.hidden = false; io.value = ''; io.placeholder = 'Pega aquí tu copia y toca otra vez «Pegar copia»'; io.focus(); return; } try { const o = JSON.parse(io.value); ['on', 'nota', 'plan'].forEach(k => o[k] && (S[k] = o[k])); build(); save(); render(); toast('Copia cargada'); } catch (er) { toast('Esa copia no se pudo leer'); } }
+  else if (t.id === 'rst') { if (t.dataset.c) { const old = { on: S.on[S.car], nota: S.nota[S.car], plan: S.plan[S.car] }; S.on[S.car] = {}; S.nota[S.car] = {}; S.plan[S.car] = []; save(); render(); toast('Avance borrado', () => { Object.assign(S.on, { [S.car]: old.on }); S.nota[S.car] = old.nota; S.plan[S.car] = old.plan; save(); render(); }); } else { t.dataset.c = 1; t.textContent = 'Toca otra vez para borrar'; t.style.color = 'var(--bad)'; } }
+});
+$('#scrim').addEventListener('click', hide);
+$('#q').addEventListener('input', () => { const f = renderMalla(); if (f) document.querySelector('.nd[data-id="' + CSS.escape(f) + '"]').scrollIntoView({ block: 'center', behavior: 'smooth' }); });
+window.mallasToast = t => toast(t);
+window.mallasBack = () => { if ($('#scrim').classList.contains('on')) { if (S.car) hide(); return true; } if ($('#srch').classList.contains('on')) { $('#srch').classList.remove('on'); $('#q').value = ''; render(); return true; } if (view !== 'malla') { go('malla', true); return true; } return false; };
+addEventListener('keydown', e => { if (e.key === 'Escape' && $('#scrim').classList.contains('on') && S.car) hide(); });
+addEventListener('hashchange', () => { const v = location.hash.slice(1); if (['malla', 'progreso', 'plan', 'ajustes'].includes(v) && v !== view) go(v); });
+// arrastrar las hojas para cerrarlas
+document.querySelectorAll('.sheet').forEach(sh => {
+  const g = sh.querySelector('.grab'); let y0 = null, dy = 0;
+  g.addEventListener('pointerdown', e => { y0 = e.clientY; dy = 0; g.setPointerCapture(e.pointerId); sh.style.transition = 'none'; });
+  g.addEventListener('pointermove', e => { if (y0 == null) return; dy = Math.max(0, e.clientY - y0); sh.style.transform = 'translate(-50%,' + dy + 'px)'; });
+  const end = () => { if (y0 == null) return; y0 = null; sh.style.transition = ''; if (dy > 110 && S.car) hide(); else sh.style.transform = ''; };
+  g.addEventListener('pointerup', end); g.addEventListener('pointercancel', end);
+});
+// barra de semestres: marca el semestre visible
+const io = new IntersectionObserver(es => es.forEach(en => { if (en.isIntersecting) document.querySelectorAll('.chip').forEach(c => c.classList.toggle('cur', 'sem-' + c.dataset.s === en.target.id)); }), { rootMargin: '-80px 0px -70% 0px' });
+const mo = new MutationObserver(() => document.querySelectorAll('.sem').forEach(s => io.observe(s)));
+mo.observe($('#malla'), { childList: true });
+
+theme();
+fetch('data.json').then(r => r.json()).then(j => {
+  D = j;
+  if (S.car && !D[S.car]) S.car = null;
+  const h = location.hash.slice(1);
+  if (S.car) { build(); go(['malla', 'progreso', 'plan', 'ajustes'].includes(h) ? h : 'malla'); }
+  else { S.car = 'quimica'; build(); go('malla'); S.car = null; openPicker(); }
+}).catch(() => { $('#malla').innerHTML = '<p class="foot">No se pudieron cargar las mallas. Recarga la página.</p>'; go('malla'); });
+}
+</script>
+</body>
+</html>
