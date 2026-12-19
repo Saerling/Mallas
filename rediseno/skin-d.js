@@ -8,7 +8,7 @@ const code = m => /^[A-Z0-9]{1,6}$/.test(m.id) ? m.id : m.cod ? m.cod : m.n.spli
 const CATN = { F: 'Fundamentación', D: 'Disciplinar', L: 'Libre elección', N: 'Otra' };
 const badge = (m, cls = '') => `<span class="bdg ${cls}"><i class="mk k-${C.catK(m)}"></i>${esc(code(m))}</span>`;
 const DOT = { ap: 'ok', dis: 'ink', par: 'late', rep: 'alert', blo: 'off' };
-const estado = e => `<span class="st st-${e}"><i class="dt ${DOT[e]}"></i>${C.EST[e]}</span>`;
+const estado = e => `<span class="st st-${e}"><i class="sd ${DOT[e]}"></i>${C.EST[e]}</span>`;
 const TT = { malla: 'Tu malla', promedio: 'Promedio', programa: 'Programa', libre: 'Libre elección', horario: 'Horario', info: 'Info' };
 const EB = { malla: () => C.prog().nombre, promedio: () => 'Calculadora histórica', programa: () => 'Por agrupaciones', libre: () => 'Catálogo del SIA', horario: () => 'Plan ' + C.S.hor.plan, info: () => 'Semestre ' + C.semActual().s.nombre };
 const saludo = () => { const h = new Date().getHours(); return h < 12 ? 'Buenos días' : h < 19 ? 'Buenas tardes' : 'Buenas noches'; };
@@ -27,8 +27,8 @@ window.SKIN = {
     return `<section class="box avance"><div class="av-h"><span>Avance</span><b><span data-b="c">${r.c}</span><small> / ${r.tot} créditos</small></b></div>
       <div class="av-bar">${r.porCat.map(x => `<i class="k-${x.k[0]}" style="flex:${x.t}"><u data-bp="${x.k[0]}p" style="--p:${x.t ? x.c / x.t : 0}"></u></i>`).join('')}</div>
       <ul class="av-l">${r.porCat.map(x => `<li><i class="mk k-${x.k[0]}"></i><span>${x.k}</span><b data-b="${x.k[0]}c">${x.c}/${x.t}</b></li>`).join('')}</ul></section>
-    <section class="grid4">${[['ap', 'Aprobadas', r.ap, 'ok'], ['dis', 'Disponibles', r.dis, 'ink'], ['disc', 'Disciplinares', r.disc, 'D'], ['papa', 'PAPA', UI.n2(p.v), 'late']].map(([k, l, v, d]) => `<div class="box st4"><span><i class="dt ${d}"></i>${l}</span><b data-b="${k}">${v}</b></div>`).join('')}</section>
-    <div class="chips" role="tablist" aria-label="Semestres"><button class="ch ${semF ? '' : 'on'}" data-act="dsem" data-s="0">Todas</button>${ss.map(s => `<button class="ch ${semF === s.i ? 'on' : ''}" data-act="dsem" data-s="${s.i}"><i class="dt ${s.ap === s.l.length ? 'ok' : 'off'}"></i>S${s.i}</button>`).join('')}</div>
+    <section class="grid4">${[['ap', 'Aprobadas', r.ap, 'ok'], ['dis', 'Disponibles', r.dis, 'ink'], ['disc', 'Disciplinares', r.disc, 'D'], ['papa', 'PAPA', UI.n2(p.v), 'late']].map(([k, l, v, d]) => `<div class="box st4"><span><i class="sd ${d}"></i>${l}</span><b data-b="${k}">${v}</b></div>`).join('')}</section>
+    <div class="chips" role="tablist" aria-label="Semestres"><button class="ch ${semF ? '' : 'on'}" data-act="dsem" data-s="0">Todas</button>${ss.map(s => `<button class="ch ${semF === s.i ? 'on' : ''}" data-act="dsem" data-s="${s.i}"><i class="sd ${s.ap === s.l.length ? 'ok' : 'off'}"></i>S${s.i}</button>`).join('')}</div>
     ${R.mallaTools()}
     ${ss.filter(s => !semF || s.i === semF).map(s => `<section class="sem d-sem"><header class="eb-row"><span class="eb">Semestre ${s.i} · ${s.c} créditos</span><span class="eb" data-sem="${s.i}">${s.ap}/${s.l.length}</span></header><div class="box list mats">${s.l.map(SKIN.card).join('')}</div></section>`).join('')}
     <div class="ley">${['dis', 'par', 'blo', 'rep', 'ap'].map(e => estado(e)).join('')}</div>
@@ -42,7 +42,7 @@ window.SKIN = {
       <div class="stat3"><div><span class="eb">Créditos</span><b>${m.c}</b></div><div><span class="eb">Estado</span>${estado(e)}</div><div><span class="eb">Abre</span><b>${des.length}</b></div></div>
       <div class="det-act"><button class="btn solid" data-act="ap" data-id="${id}">${S.ap[id] ? 'Quitar aprobada' : 'Marcar aprobada'}</button><button class="btn ghost" data-act="rep" data-id="${id}">${S.rep[id] ? 'Quitar reprobada' : 'Reprobada'}</button></div>
       ${S.plan ? `<span class="eb sec">Mover a semestre</span><div class="seg">${Array.from({ length: 10 }, (_, i) => `<button class="${C.semOf(m) === i + 1 ? 'on' : ''}" data-act="mover" data-id="${id}" data-s="${i + 1}">${i + 1}</button>`).join('')}</div>` : ''}
-      <div class="box next"><div class="eb-row"><span class="eb">Primer grupo</span><span class="eb">${C.DIAS[g0.bloques[0].d]} ${g0.bloques[0].h}:00</span></div>${badge(m, 'solid lg')}<h3>${esc(g0.prof)}</h3><div class="nx-f"><span class="st"><i class="dt ok"></i>Cupos de ejemplo</span><b class="big">${g0.libres}<small> libres</small></b></div></div>
+      <div class="box next"><div class="eb-row"><span class="eb">Primer grupo</span><span class="eb">${C.DIAS[g0.bloques[0].d]} ${g0.bloques[0].h}:00</span></div>${badge(m, 'solid lg')}<h3>${esc(g0.prof)}</h3><div class="nx-f"><span class="st"><i class="sd ok"></i>Cupos de ejemplo</span><b class="big">${g0.libres}<small> libres</small></b></div></div>
       <span class="eb sec">Requisitos</span>${m.r.length ? `<div class="box list">${m.r.map(r => { const x = C.ref(r), ok = C.reqOk(r); return `<div class="row">${x ? badge(x) : '<span class="bdg"><i class="mk k-N"></i>CR</span>'}<span class="mat-n">${esc(C.reqTxt(r))}</span>${estado(ok ? 'ap' : 'blo').replace(ok ? 'Aprobada' : 'Bloqueada', ok ? 'Cumplido' : 'Falta')}</div>`; }).join('')}</div>` : '<p class="mut">No tiene requisitos.</p>'}
       <span class="eb sec">Abre estas materias</span>${des.length ? `<div class="mini">${des.map(d => `<button class="ch" data-act="det" data-id="${d.id}"><i class="mk k-${C.catK(d)}"></i>${esc(d.n)}</button>`).join('')}</div>` : '<p class="mut">No es requisito de otra materia.</p>'}
       <span class="eb sec">Grupos</span><div class="box list">${gs.map(g => `<div class="row grp2"><span class="bdg">G${g.g}</span><span class="mat-n">${esc(g.prof)}<small>${g.bloques.map(b => `${C.DIAS[b.d]} ${b.h}–${b.f}`).join(' · ')} · Aula ${esc(g.aula)}</small></span><span class="cup ${g.libres < 4 ? 'poco' : ''}"><b>${g.libres}</b><small>/${g.cupo}</small></span><button class="icon-btn add" data-act="horadd" data-cod="${esc(m.cod)}" data-n="${esc(m.n)}" data-c="${m.c}" data-g="${g.g}" aria-label="Agregar grupo ${g.g} al horario">${ic('plus', 18)}</button></div>`).join('')}</div>
@@ -52,7 +52,7 @@ window.SKIN = {
   mini() {
     const hp = C.horPlan(), a = C.semActual();
     if (hp.length) { const it = hp[0], b = it.g.bloques[0]; return `<button class="mini-p" data-act="tab" data-k="horario"><span class="mp-art"><i class="mk k-F"></i></span><span class="mp-t"><b>${esc(it.n)}</b><small>${C.DIAS[b.d]} ${b.h}–${b.f} · Grupo ${it.g.g}</small></span><span class="mp-go">${ic('chev', 18)}</span></button>`; }
-    return `<button class="mini-p" data-act="tab" data-k="info"><span class="mp-art"><i class="dt ${a.despues ? 'off' : 'ok'}"></i></span><span class="mp-t"><b>${a.antes ? 'Clases desde el ' + C.fmt(C.pD(a.s.inicio)) : a.despues ? 'Clases terminadas' : 'Semana ' + a.semana + ' de ' + a.s.semanas}</b><small>Semestre ${esc(a.s.nombre)}</small></span><span class="mp-go">${ic('chev', 18)}</span></button>`;
+    return `<button class="mini-p" data-act="tab" data-k="info"><span class="mp-art"><i class="sd ${a.despues ? 'off' : 'ok'}"></i></span><span class="mp-t"><b>${a.antes ? 'Clases desde el ' + C.fmt(C.pD(a.s.inicio)) : a.despues ? 'Clases terminadas' : 'Semana ' + a.semana + ' de ' + a.s.semanas}</b><small>Semestre ${esc(a.s.nombre)}</small></span><span class="mp-go">${ic('chev', 18)}</span></button>`;
   },
   after(tab) {
     const v = document.getElementById('view');
