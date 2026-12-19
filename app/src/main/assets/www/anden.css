@@ -450,3 +450,13 @@ html[data-app].kb .focus-chip { display: none !important; }
 @media (prefers-reduced-motion: reduce) {
   html[data-app] .focus-chip, #app-hoja.cerrando .s { animation: none !important; transition: none !important; }
 }
+
+/* ---------- Dentro de la app nativa ---------- */
+/* La barra de pestañas, la lupa, la mini barra, los avisos y Ajustes los dibuja la app nativa */
+html.con-nativo :is(#app-tabs, #app-find, #app-mini, #app-fade, #app-toast, #app-set) { display: none !important; }
+html.con-nativo .modal-overlay .modal-content, html.con-nativo #app-hoja .s { margin-bottom: 0 !important; }
+/* Malla nativa: la página queda transparente y solo se ven sus ventanas encima de la app */
+html.nativo, html.nativo body { background: transparent !important; }
+html.nativo body > *:not(.modal-overlay):not(#app-hoja):not(#fx-cmd):not(script):not(style):not(link) { visibility: hidden !important; }
+html.nativo #materia-menu, html.nativo #no-toast, html.nativo #focus-chip { display: none !important; }
+html.nativo .modal-overlay.active { visibility: visible !important; }

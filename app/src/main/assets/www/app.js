@@ -76,6 +76,7 @@
   /* ---------- Aviso corto ---------- */
   var toastT;
   window.mallasToast = function (msg) {
+    if (A && typeof A.aviso === 'function' && H.classList.contains('con-nativo')) { try { A.aviso(JSON.stringify({ t: String(msg), s: '' })); return; } catch (e) {} }
     var t = $('app-toast');
     if (!t) { t = document.createElement('div'); t.id = 'app-toast'; t.setAttribute('role', 'status'); document.body.appendChild(t); }
     t.textContent = msg; t.classList.add('on');
@@ -127,7 +128,7 @@
           v.classList.remove('app-in'); void v.offsetWidth; v.classList.add('app-in');
           setTimeout(function () { v.classList.remove('app-in'); }, 500);
         }
-        marcar(); actualizarMini(); return r;
+        marcar(); actualizarMini(); if (NAT) try { A.tab(t); } catch (e) {} return r;
       };
       if (usarVT) {
         // Tocaste una pestaña: el cambio usa la transición nativa del navegador (deslizamiento con resorte).
@@ -205,6 +206,7 @@
     return null;
   }
   function actualizarMini() {
+    if (typeof enviarEstado === 'function') enviarEstado();
     var mini = $('app-mini'); if (!mini) return;
     var p = proxima();
     H.classList.toggle('has-mini', !!p);
@@ -276,7 +278,7 @@
     var header = document.querySelector('header'); if (!header || $('app-gear')) return;
     var g = document.createElement('button');
     g.id = 'app-gear'; g.type = 'button'; g.setAttribute('aria-label', 'Ajustes'); g.innerHTML = GEAR;
-    g.onclick = abrirAjustes;
+    g.onclick = function () { if (A && typeof A.ajustes === 'function') A.ajustes(); else abrirAjustes(); };
     var h1 = header.querySelector('h1');
     if (h1) h1.after(g); else header.appendChild(g);
     var s = document.createElement('div');
@@ -352,7 +354,12 @@
 
   /* ---------- Si hay una ventana abierta, la barra de abajo se esconde (sin selectores pesados) ---------- */
   function vigilarVentanas() {
-    var sync = function () { H.classList.toggle('app-modal', !!document.querySelector('.modal-overlay.active, #app-set.on, #app-hoja.on, #fx-cmd.on')); };
+    var ultimo = null;
+    var sync = function () {
+      var abierto = !!document.querySelector('.modal-overlay.active, #app-set.on, #app-hoja.on, #fx-cmd.on');
+      H.classList.toggle('app-modal', abierto);
+      if (NAT && abierto !== ultimo) { ultimo = abierto; try { A.capa(abierto); } catch (e) {} }
+    };
     new MutationObserver(function (recs) {
       for (var i = 0; i < recs.length; i++) {
         var t = recs[i].target;
@@ -613,6 +620,131 @@
     });
     pausarLineas();
   }
-  function iniciar() { armarPestanas(); armarAjustes(); arrastreAjustes(); vigilarVentanas(); envolverLineas(); pintarFecha(); vigilarPersonalizar(); medirCabecera(); }
+
+  /* ==========================================================================
+     Motor para la app nativa: la página sigue haciendo todos los cálculos (estados, requisitos, avance)
+     y la app nativa dibuja la Malla, la barra, Ajustes y las hojas. Las demás pestañas y las ventanas
+     de la página se ven encima de la parte nativa mientras se pasan.
+     ========================================================================== */
+  var NAT = !!(A && typeof A.estado === 'function');
+  function texto(el) { return el ? el.textContent.replace(/\s+/g, ' ').trim() : ''; }
+  function proximaInfo() {
+    var p = proxima(); if (!p) return null;
+    var s = p.s, cuando, cls = '';
+    if (p.k === 0 && s.s <= p.m) { cuando = 'Ahora · hasta ' + hhmm(s.e); cls = 'now'; }
+    else if (p.k === 0 && s.s - p.m < 60) { cuando = 'En ' + (s.s - p.m) + ' min'; cls = 'soon'; }
+    else if (p.k === 0) cuando = 'Hoy';
+    else if (p.k === 1) cuando = 'Mañana';
+    else if (p.k === 7) cuando = 'Próximo ' + DIAS_L[new Date().getDay()].toLowerCase();
+    else cuando = DIAS_L[(new Date().getDay() + p.k) % 7];
+    return { hora: hhmm(s.s), cuando: cuando + (s.salon ? ' · ' + s.salon : ''), nombre: p.h.nombre || p.h.codigo || 'Clase', cls: cls };
+  }
+  function estadoNativo() {
+    var g = $('grid'); if (!g) return null;
+    var gm = fn('getMatInfo'), lr = fn('linkReqs'), cn = fn('getCalcNota');
+    var sems = [];
+    g.querySelectorAll('.semestre-col').forEach(function (col) {
+      var head = col.querySelector('.sem-header'), cr = head && head.querySelector('.sem-cr');
+      var items = [];
+      Array.prototype.forEach.call(col.children, function (el) {
+        if (el.classList.contains('cat-tag')) { items.push({ t: 'cat', n: texto(el) }); return; }
+        if (!el.classList.contains('materia') || !el.dataset.id) return;
+        var id = el.dataset.id, m = (gm && gm(id)) || {};
+        var st = el.classList.contains('approved') ? 'ok' : el.classList.contains('status-failed') ? 'failed' :
+          el.classList.contains('status-ready') ? 'ready' : el.classList.contains('status-locked-partial') ? 'partial' : 'locked';
+        var rq = [], firm = [];
+        try { rq = lr ? lr(m, true) : []; firm = lr ? lr(m) : []; } catch (e) {}
+        var nm = el.querySelector('.m-name'), lib = el.querySelector('.m-libre');
+        items.push({ t: 'm', id: id, n: nm ? texto(nm).replace(/[✅❌]/g, '').trim() : (m.n || id), c: m.c || 0, k: el.dataset.k || m.cat || '',
+          st: st, lib: lib ? texto(lib).replace(/^📌\s*/, '') : '', rq: rq, rv: rq.filter(function (x) { return firm.indexOf(x) < 0; }),
+          calc: !!(cn && cn(id) !== -1) });
+      });
+      sems.push({ s: String(col.dataset.sem), t: head ? texto(head.childNodes[0]) : '', cr: texto(cr), items: items });
+    });
+    var kpis = [];
+    document.querySelectorAll('#kpi-row .kpi').forEach(function (k) { kpis.push({ l: texto(k.querySelector('span')), v: texto(k.querySelector('b')), s: texto(k.querySelector('small')) }); });
+    var acc = [];
+    ['plan-reset', 'plan-toggle', 'links-toggle'].forEach(function (id) { var b = $(id); if (b && !b.hidden) acc.push({ id: id, t: texto(b), on: b.getAttribute('aria-pressed') === 'true' }); });
+    var rs = document.querySelector('#malla-view .mt-actions .btn-reset:not([id])'); if (rs) acc.push({ id: 'reset', t: texto(rs), on: false });
+    var dt = [];
+    document.querySelectorAll('#dt-switch button').forEach(function (b, i) { dt.push({ i: i, t: texto(b), on: b.classList.contains('on') || b.getAttribute('aria-selected') === 'true' }); });
+    var bar = $('p-bar'), pct = bar ? parseFloat(bar.style.width) || 0 : 0;
+    return {
+      sems: sems, kpis: kpis, total: texto($('total-c')), perc: texto($('perc-c')), pct: pct, acc: acc, dt: dt,
+      prog: texto($('prog-nombre')), hint: texto(document.querySelector('#malla-view .hint')),
+      plan: !!(window.MallaPlan && MallaPlan.on), links: !g.classList.contains('links-off'),
+      landing: H.classList.contains('landing'), tab: (document.querySelector('.tab-btn.active') || { id: 'tab-malla' }).id.replace('tab-', ''),
+      prox: proximaInfo(), dark: H.getAttribute('data-theme') !== 'light', version: A ? String(A.version()) : ''
+    };
+  }
+  var envT = 0;
+  function enviarEstado() {
+    if (!NAT) return;
+    clearTimeout(envT);
+    envT = setTimeout(function () { try { var e = estadoNativo(); if (e) A.estado(JSON.stringify(e)); } catch (x) {} }, 16);
+  }
+  window.mallasNativo = {
+    // La app nativa muestra la Malla: la página queda transparente y solo deja ver sus ventanas.
+    modo: function (on) { H.classList.toggle('nativo', !!on); enviarEstado(); },
+    estado: enviarEstado,
+    ir: function (t) { if (window.switchTab) switchTab(t); scrollTo(0, 0); enviarEstado(); },
+    tocar: function (id) {
+      var hc = fn('handleCardClick'), gc = fn('getCombinedState'), cp = fn('checkProgress');
+      if (hc) hc(null, id, cp ? cp(id).status : '', gc ? gc(id) : '');
+    },
+    // Menú de una materia: se arma el mismo de la página y se le pasa a la app; al elegir, se toca el botón real.
+    menu: function (id) {
+      var om = fn('openMateriaMenu'); if (!om) return;
+      om({ stopPropagation: function () {}, preventDefault: function () {}, currentTarget: { getBoundingClientRect: function () { return { right: 0, bottom: 0, top: 0, left: 0 }; } } }, id);
+      var m = $('materia-menu'); if (!m) return;
+      var out = [], bi = 0;
+      Array.prototype.forEach.call(m.children, function (el) {
+        if (el.classList.contains('mm-sep')) out.push({ t: 'sep' });
+        else if (el.classList.contains('mm-note')) out.push({ t: 'note', l: texto(el) });
+        else if (el.classList.contains('mm-item')) out.push({ t: 'item', l: texto(el), i: bi++, on: el.classList.contains('on'), off: el.classList.contains('mm-off') });
+      });
+      var gm = fn('getMatInfo'), mi = gm ? gm(id) : null;
+      A.menu(JSON.stringify({ id: id, n: mi ? mi.n : id, items: out }));
+    },
+    elegir: function (i) { var m = $('materia-menu'); var its = m ? m.querySelectorAll('.mm-item') : []; if (its[i]) its[i].click(); var c = fn('closeMateriaMenu'); if (c) c(); },
+    cerrarMenu: function () { var c = fn('closeMateriaMenu'); if (c) c(); },
+    accion: function (id) {
+      var b = id === 'reset' ? document.querySelector('#malla-view .mt-actions .btn-reset:not([id])') : $(id);
+      if (b) b.click(); enviarEstado();
+    },
+    dt: function (i) { var b = document.querySelectorAll('#dt-switch button')[i]; if (b) b.click(); },
+    buscar: function () {
+      var c = H.classList.contains('fxo-cmdk'); if (!c) H.classList.add('fxo-cmdk');
+      try { if (window.fxCmd) fxCmd(true); } finally { if (!c) H.classList.remove('fxo-cmdk'); }
+    },
+    ajuste: function (a) {
+      if (a === 'tema') { if (window.toggleTheme) toggleTheme(); return; }
+      if (a === 'respaldo') { if (window.switchTab) switchTab('info'); setTimeout(function () { var r = document.querySelector('.respaldo'); if (r) r.scrollIntoView({ block: 'center' }); }, 160); return; }
+      var f = { estilo: 'fxOpen', carrera: 'openProgramas', novedades: 'openNovedades', comentarios: 'openFeedback', cafe: 'openCoffeeModal' }[a];
+      if (f && typeof window[f] === 'function') window[f]();
+    }
+  };
+  if (NAT) {
+    H.classList.add('con-nativo');
+    // Cada vez que la página vuelve a pintar la malla (aprobar, cambiar de carrera, plan, notas), la app se pone al día.
+    var rmN = window.renderMalla;
+    if (typeof rmN === 'function') window.renderMalla = function () { var r = rmN.apply(this, arguments); enviarEstado(); return r; };
+    var landingN = null;
+    new MutationObserver(function (recs) {
+      var l = H.classList.contains('landing');
+      if (recs.some(function (r) { return r.attributeName === 'data-theme'; }) || l !== landingN) { landingN = l; enviarEstado(); }
+    }).observe(H, { attributes: true, attributeFilter: ['data-theme', 'class'] });
+    // «Ver requisitos» del menú: lo muestra la app nativa con su malla oscurecida.
+    var pfN = window.pinFocus;
+    if (typeof pfN === 'function') window.pinFocus = function (id) { if (H.classList.contains('nativo')) { A.foco(String(id)); return; } return pfN.apply(this, arguments); };
+    // Avisos de la página que la app debe mostrar (por ejemplo «Aún no es el momento» al tocar una bloqueada).
+    new MutationObserver(function (recs) {
+      recs.forEach(function (r) { r.addedNodes.forEach(function (n) {
+        if (n.id === 'no-toast' && H.classList.contains('nativo')) A.aviso(JSON.stringify({ t: texto(n.querySelector('.no-title')), s: texto(n.querySelector('.no-sub')) }));
+      }); });
+    }).observe(document.body, { childList: true });
+  }
+
+  function iniciar() { armarPestanas(); armarAjustes(); arrastreAjustes(); vigilarVentanas(); envolverLineas(); pintarFecha(); vigilarPersonalizar(); medirCabecera(); if (NAT) enviarEstado(); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar); else iniciar();
 })();

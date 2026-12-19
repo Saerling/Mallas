@@ -15,6 +15,9 @@ import android.webkit.JavascriptInterface
 import android.webkit.JsPromptResult
 import android.webkit.JsResult
 import android.widget.FrameLayout
+import android.view.View
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.unit.dp
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -137,7 +140,22 @@ class MainActivity : ComponentActivity() {
         }
         // De borde a borde: la página pinta debajo de la barra de estado y la de gestos, y recibe sus medidas
         // (--sat, --sab…) para dejarles espacio con su propio fondo. El teclado sí encoge la vista.
-        root = FrameLayout(this).apply { addView(web, FrameLayout.LayoutParams(-1, -1)) }
+        // Tres capas: la Malla nativa abajo, la página en medio (pestañas que aún son web y sus ventanas)
+        // y arriba la barra, la lupa, las hojas y Ajustes nativos.
+        val acciones = object : Acciones {
+            override fun js(code: String) = web.evaluateJavascript(code, null)
+            override fun ir(tab: String) { Est.foco = null; Est.tab = tab; syncCapas(); web.evaluateJavascript("window.mallasNativo && mallasNativo.ir(${JSONObject.quote(tab)})", null) }
+            override fun vibrar(ms: Long) = vibrate(ms)
+            override fun buscarActualizacion() = checkUpdate(quiet = false)
+        }
+        pantalla = ComposeView(this).apply { visibility = View.INVISIBLE; setContent { PantallaMalla(acciones) } }
+        val capa = ComposeView(this).apply { setContent { Capa(acciones) } }
+        root = FrameLayout(this).apply {
+            addView(pantalla, FrameLayout.LayoutParams(-1, -1))
+            addView(web, FrameLayout.LayoutParams(-1, -1))
+            addView(capa, FrameLayout.LayoutParams(-1, -1))
+        }
+        Est.version = BuildConfig.VERSION_NAME
         setContentView(root)
         pedirMaximaFrecuencia()
         ViewCompat.setOnApplyWindowInsetsListener(root) { v, i ->
@@ -147,6 +165,7 @@ class MainActivity : ComponentActivity() {
             v.setPadding(0, 0, 0, if (kb) ime.bottom else 0)
             val d = resources.displayMetrics.density
             insets = intArrayOf((bars.top / d).toInt(), (if (kb) 0 else (bars.bottom / d).toInt()), (bars.left / d).toInt(), (bars.right / d).toInt())
+            Est.top = insets[0].dp; Est.bottom = insets[1].dp; Est.kb = kb
             pushInsets()
             if (kb != keyboard) { keyboard = kb; web.evaluateJavascript("window.mallasKeyboard && mallasKeyboard($kb)", null) }
             WindowInsetsCompat.CONSUMED
@@ -155,6 +174,9 @@ class MainActivity : ComponentActivity() {
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
+                if (Est.drawer) { Est.drawer = false; return }
+                if (Est.menu != null) { Est.menu = null; web.evaluateJavascript("window.mallasNativo && mallasNativo.cerrarMenu()", null); return }
+                if (Est.foco != null) { Est.foco = null; return }
                 web.evaluateJavascript("window.mallasBack ? mallasBack() : false") { r ->
                     if (r != "true") { isEnabled = false; onBackPressedDispatcher.onBackPressed(); isEnabled = true }
                 }
@@ -185,6 +207,7 @@ class MainActivity : ComponentActivity() {
 
     fun setBars(dark: Boolean) = runOnUiThread {
         this.dark = dark
+        Est.dark = dark
         val c = if (dark) Color.BLACK else Color.parseColor("#F5F5F7")
         @Suppress("DEPRECATION") run { window.statusBarColor = Color.TRANSPARENT; window.navigationBarColor = Color.TRANSPARENT }
         window.decorView.setBackgroundColor(c)
@@ -292,6 +315,29 @@ class MainActivity : ComponentActivity() {
         }.also { web.postDelayed(it, 500) }
     }
 
+    private lateinit var pantalla: ComposeView
+    private var modoNativo: Boolean? = null
+
+    /** Decide qué se ve: la Malla nativa (con la página transparente encima solo para sus ventanas) o la página. */
+    fun syncCapas() {
+        val m = Est.malla
+        val nativo = Est.tab == "malla" && m != null && !m.plan && !m.landing
+        if (nativo != modoNativo) {
+            modoNativo = nativo
+            web.evaluateJavascript("window.mallasNativo && mallasNativo.modo($nativo)", null)
+            if (nativo) { pantalla.alpha = 0f; pantalla.visibility = View.VISIBLE; pantalla.animate().alpha(1f).setDuration(180).start() }
+            else { web.alpha = 0f; web.animate().alpha(1f).setDuration(180).start(); pantalla.visibility = View.INVISIBLE }
+        }
+        web.visibility = if (!nativo || Est.capa) View.VISIBLE else View.INVISIBLE
+    }
+
+    fun recibirEstado(json: String) {
+        val m = parseMalla(json) ?: return
+        Est.malla = m; Est.dark = m.dark; Est.tab = m.tab
+        if (Est.foco != null && !m.mats.containsKey(Est.foco)) Est.foco = null
+        syncCapas()
+    }
+
     private fun toastJs(msg: String) {
         web.evaluateJavascript("window.mallasToast && mallasToast(" + JSONObject.quote(msg) + ")", null)
     }
@@ -308,6 +354,16 @@ class MainActivity : ComponentActivity() {
 
 /** Lo que la página puede pedirle al teléfono. Red solo hacia la API de Mallas; archivos solo los que tú eliges. */
 class Bridge(private val a: MainActivity) {
+    // Interfaz nativa: la página le cuenta a la app qué dibujar y qué pasó.
+    @JavascriptInterface fun estado(json: String) = a.runOnUiThread { a.recibirEstado(json) }
+    @JavascriptInterface fun capa(abierta: Boolean) = a.runOnUiThread { Est.capa = abierta; a.syncCapas() }
+    @JavascriptInterface fun tab(t: String) = a.runOnUiThread { Est.tab = t; a.syncCapas() }
+    @JavascriptInterface fun menu(json: String) = a.runOnUiThread { Est.menu = parseMenu(json) }
+    @JavascriptInterface fun foco(id: String) = a.runOnUiThread { Est.foco = id }
+    @JavascriptInterface fun ajustes() = a.runOnUiThread { Est.drawer = true }
+    @JavascriptInterface fun aviso(json: String) = a.runOnUiThread {
+        runCatching { JSONObject(json) }.getOrNull()?.let { Est.aviso = it.optString("t") to it.optString("s"); Est.avisoN++ }
+    }
     @JavascriptInterface fun version(): String = BuildConfig.VERSION_NAME
     @JavascriptInterface fun checkUpdate() = a.runOnUiThread { a.checkUpdate(quiet = false) }
     @JavascriptInterface fun downloadUpdate() = a.downloadUpdate()
