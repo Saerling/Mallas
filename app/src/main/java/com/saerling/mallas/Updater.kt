@@ -95,6 +95,18 @@ object Updater {
         return true
     }
 
+    /** Avance de la descarga en curso, de 0 a 100, o -1 si no se sabe. */
+    fun progress(ctx: Context): Int {
+        val id = activeId; if (id == -1L) return -1
+        val dm = ctx.applicationContext.getSystemService(DownloadManager::class.java) ?: return -1
+        return dm.query(DownloadManager.Query().setFilterById(id))?.use { c ->
+            if (!c.moveToFirst()) return@use -1
+            val done = c.getLong(c.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR))
+            val total = c.getLong(c.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES))
+            if (total > 0) (done * 100 / total).toInt().coerceIn(0, 100) else -1
+        } ?: -1
+    }
+
     fun install(ctx: Context, uri: Uri) {
         ctx.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
     }

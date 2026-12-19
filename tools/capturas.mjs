@@ -11,6 +11,7 @@ for (const tema of ['dark', 'light']) {
   await p.screenshot({ path: `capturas/${tema}-0-portada.png` });
   await p.evaluate(t => { localStorage.setItem('mallas_programa', 'quimica'); localStorage.setItem('theme_iq', t); localStorage.setItem('malla_iq_novedades_visto', '5.0'); }, tema);
   await p.goto(base); await p.waitForTimeout(1800);
+  await p.evaluate(() => mallasInsets(36, 24, 0, 0)); // como un teléfono con barra de estado y de gestos
   const tabs = ['malla', 'calc', 'agrupaciones', 'libre', 'horario', 'info'];
   for (let i = 0; i < tabs.length; i++) {
     await p.evaluate(t => switchTab(t), tabs[i]); await p.waitForTimeout(900);
@@ -21,6 +22,12 @@ for (const tema of ['dark', 'light']) {
   await p.screenshot({ path: `capturas/${tema}-7-materia.png` });
   await p.evaluate(() => { mallasBack(); document.getElementById('app-gear').click(); }); await p.waitForTimeout(500);
   await p.screenshot({ path: `capturas/${tema}-8-ajustes.png` });
+  await p.evaluate(() => mallasUpdate({ state: 'disponible', name: '0.1.9', current: '0.1.8', notes: 'Barras del teléfono respetadas y menús nuevos.', mb: 0.4 }));
+  await p.waitForTimeout(500); await p.screenshot({ path: `capturas/${tema}-9-actualizacion.png` });
+  await p.evaluate(() => mallasUpdate({ state: 'descargando', name: '0.1.9', pct: 42 }));
+  await p.waitForTimeout(500); await p.screenshot({ path: `capturas/${tema}-10-descargando.png` });
+  await p.evaluate(() => { mallasBack(); mallasBack(); mallasDialog('d1', 'confirm', '¿Borrar el Plan B del horario?', ''); });
+  await p.waitForTimeout(500); await p.screenshot({ path: `capturas/${tema}-11-aviso.png` });
   await p.close();
 }
 await b.close();

@@ -1,7 +1,6 @@
 package com.saerling.mallas
 
 import android.annotation.SuppressLint
-import android.app.AlertDialog
 import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
@@ -15,7 +14,7 @@ import android.print.PrintManager
 import android.webkit.JavascriptInterface
 import android.webkit.JsPromptResult
 import android.webkit.JsResult
-import android.widget.EditText
+import android.widget.FrameLayout
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -44,6 +43,12 @@ class MainActivity : ComponentActivity() {
     private var fileCallback: ValueCallback<Array<Uri>>? = null
     private var pendingSave: String? = null
     private var keyboard = false
+    private lateinit var root: FrameLayout
+    private var insets = intArrayOf(0, 0, 0, 0)
+    private var pendingQuietCheck = false
+    private var available: Release? = null
+    private val dialogs = HashMap<String, JsResult>()
+    private var dialogSeq = 0
 
     // Importar respaldo o estilo: el selector de archivos del sistema.
     private val pickFile = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -72,22 +77,11 @@ class MainActivity : ComponentActivity() {
             overScrollMode = WebView.OVER_SCROLL_NEVER
             addJavascriptInterface(Bridge(this@MainActivity), "MallasApp")
             webChromeClient = object : WebChromeClient() {
-                // Avisos de la página con el nombre de la app, no con la dirección interna.
-                override fun onJsAlert(view: WebView, url: String, message: String, result: JsResult): Boolean {
-                    AlertDialog.Builder(this@MainActivity).setTitle("Mallas").setMessage(message)
-                        .setPositiveButton("Aceptar") { _, _ -> result.confirm() }.setOnCancelListener { result.cancel() }.show(); return true
-                }
-                override fun onJsConfirm(view: WebView, url: String, message: String, result: JsResult): Boolean {
-                    AlertDialog.Builder(this@MainActivity).setTitle("Mallas").setMessage(message)
-                        .setPositiveButton("Aceptar") { _, _ -> result.confirm() }.setNegativeButton("Cancelar") { _, _ -> result.cancel() }
-                        .setOnCancelListener { result.cancel() }.show(); return true
-                }
-                override fun onJsPrompt(view: WebView, url: String, message: String, defaultValue: String?, result: JsPromptResult): Boolean {
-                    val input = EditText(this@MainActivity).apply { setText(defaultValue ?: "") }
-                    AlertDialog.Builder(this@MainActivity).setTitle("Mallas").setMessage(message).setView(input)
-                        .setPositiveButton("Aceptar") { _, _ -> result.confirm(input.text.toString()) }.setNegativeButton("Cancelar") { _, _ -> result.cancel() }
-                        .setOnCancelListener { result.cancel() }.show(); return true
-                }
+                // Avisos de la página (alert, confirm, prompt) como hojas de la app, no como el diálogo del sistema.
+                override fun onJsAlert(view: WebView, url: String, message: String, result: JsResult) = jsDialog("alert", message, null, result)
+                override fun onJsConfirm(view: WebView, url: String, message: String, result: JsResult) = jsDialog("confirm", message, null, result)
+                override fun onJsPrompt(view: WebView, url: String, message: String, defaultValue: String?, result: JsPromptResult) =
+                    jsDialog("prompt", message, defaultValue ?: "", result)
                 override fun onShowFileChooser(view: WebView, cb: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
                     fileCallback?.onReceiveValue(null); fileCallback = cb
                     return runCatching { pickFile.launch(arrayOf("application/json", "text/plain", "*/*")) }.map { true }
@@ -95,6 +89,11 @@ class MainActivity : ComponentActivity() {
                 }
             }
             webViewClient = object : WebViewClient() {
+                override fun onPageFinished(view: WebView, url: String) {
+                    pushInsets()
+                    if (pendingQuietCheck) { pendingQuietCheck = false; checkUpdate(quiet = true) }
+                }
+
                 override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
                     loader.shouldInterceptRequest(request.url)
 
@@ -110,13 +109,18 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
-        setContentView(web)
-        // En Android 15 la app va de borde a borde: deja espacio para las barras y el teclado.
-        ViewCompat.setOnApplyWindowInsetsListener(web) { v, i ->
-            val b = i.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.ime())
-            v.setPadding(b.left, b.top, b.right, b.bottom)
-            // Con el teclado abierto se esconden las pestañas de abajo.
+        // De borde a borde: la página pinta debajo de la barra de estado y la de gestos, y recibe sus medidas
+        // (--sat, --sab…) para dejarles espacio con su propio fondo. El teclado sí encoge la vista.
+        root = FrameLayout(this).apply { addView(web, FrameLayout.LayoutParams(-1, -1)) }
+        setContentView(root)
+        ViewCompat.setOnApplyWindowInsetsListener(root) { v, i ->
+            val bars = i.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            val ime = i.getInsets(WindowInsetsCompat.Type.ime())
             val kb = i.isVisible(WindowInsetsCompat.Type.ime())
+            v.setPadding(0, 0, 0, if (kb) ime.bottom else 0)
+            val d = resources.displayMetrics.density
+            insets = intArrayOf((bars.top / d).toInt(), (if (kb) 0 else (bars.bottom / d).toInt()), (bars.left / d).toInt(), (bars.right / d).toInt())
+            pushInsets()
             if (kb != keyboard) { keyboard = kb; web.evaluateJavascript("window.mallasKeyboard && mallasKeyboard($kb)", null) }
             WindowInsetsCompat.CONSUMED
         }
@@ -129,14 +133,38 @@ class MainActivity : ComponentActivity() {
                 }
             }
         })
-        if (Updater.due(this)) checkUpdate(quiet = true)
+        if (Updater.due(this)) pendingQuietCheck = true
+    }
+
+    private fun pushInsets() {
+        val (t, b, l, r) = insets.toList()
+        web.evaluateJavascript("window.mallasInsets && mallasInsets($t,$b,$l,$r)", null)
+    }
+
+    private fun jsDialog(kind: String, message: String, def: String?, result: JsResult): Boolean {
+        val id = "d" + (++dialogSeq)
+        dialogs[id] = result
+        val js = "window.mallasDialog ? (mallasDialog(${JSONObject.quote(id)},${JSONObject.quote(kind)},${JSONObject.quote(message.take(4000))},${JSONObject.quote(def ?: "")}),true) : false"
+        web.evaluateJavascript(js) { r -> if (r != "true") { dialogs.remove(id); result.cancel() } }
+        return true
+    }
+
+    fun dialogResult(id: String, ok: Boolean, value: String?) = runOnUiThread {
+        val r = dialogs.remove(id) ?: return@runOnUiThread
+        if (!ok) r.cancel() else if (r is JsPromptResult) r.confirm(value ?: "") else r.confirm()
+    }
+
+    /** Estado del actualizador para la hoja de la app. */
+    private fun upd(state: String, extra: JSONObject = JSONObject()) {
+        extra.put("state", state).put("current", BuildConfig.VERSION_NAME)
+        web.evaluateJavascript("window.mallasUpdate && mallasUpdate($extra)", null)
     }
 
     override fun onSaveInstanceState(outState: Bundle) { super.onSaveInstanceState(outState); web.saveState(outState) }
 
     override fun onResume() {
         super.onResume()
-        pendingInstall?.let { if (Updater.canInstall(this)) { pendingInstall = null; Updater.install(this, it) } }
+        pendingInstall?.let { if (Updater.canInstall(this)) { pendingInstall = null; upd("instalando"); Updater.install(this, it) } }
     }
 
     fun setBars(dark: Boolean) = runOnUiThread {
@@ -206,34 +234,42 @@ class MainActivity : ComponentActivity() {
 
     /** Busca una versión nueva; con quiet no dice nada si estás al día o si no hay conexión. */
     fun checkUpdate(quiet: Boolean) {
+        if (!quiet) upd("buscando")
         thread {
             val r = runCatching { Updater.latest() }
             runOnUiThread {
                 if (isFinishing) return@runOnUiThread
-                r.onFailure { if (!quiet) toastJs("No pude buscar actualizaciones: ${it.message ?: "sin conexión"}") }
+                r.onFailure { if (!quiet) upd("error", JSONObject().put("msg", it.message ?: "Sin conexión")) }
                 r.onSuccess { rel ->
-                    if (rel == null) { if (!quiet) toastJs("Ya tienes la última versión (${BuildConfig.VERSION_NAME})") ; return@onSuccess }
-                    val mb = if (rel.size > 0) " · %.1f MB".format(rel.size / 1_048_576.0) else ""
-                    AlertDialog.Builder(this)
-                        .setTitle("Mallas ${rel.name} está lista")
-                        .setMessage((rel.notes.ifBlank { "Hay una versión nueva." }) + mb)
-                        .setPositiveButton("Descargar") { _, _ -> startDownload(rel) }
-                        .setNegativeButton("Ahora no", null)
-                        .show()
+                    if (rel == null) { if (!quiet) upd("al-dia"); return@onSuccess }
+                    available = rel
+                    upd("disponible", JSONObject().put("name", rel.name).put("notes", rel.notes).put("mb", if (rel.size > 0) rel.size / 1_048_576.0 else 0.0))
                 }
             }
         }
     }
 
-    private fun startDownload(rel: Release) {
+    fun downloadUpdate() = runOnUiThread {
+        val rel = available ?: return@runOnUiThread
         val ok = Updater.download(this, rel) { uri ->
             runOnUiThread {
-                if (uri == null) { toastJs("La descarga falló"); return@runOnUiThread }
-                if (Updater.canInstall(this)) Updater.install(this, uri)
-                else { pendingInstall = uri; toastJs("Permite instalar apps de Mallas y vuelve"); Updater.askInstallPermission(this) }
+                if (uri == null) { upd("fallo"); return@runOnUiThread }
+                if (Updater.canInstall(this)) { upd("instalando"); Updater.install(this, uri) }
+                else { pendingInstall = uri; upd("permiso"); Updater.askInstallPermission(this) }
             }
         }
-        toastJs(if (ok) "Descargando Mallas ${rel.name}…" else "Ya hay una descarga en curso")
+        if (!ok) { upd("descargando", JSONObject().put("pct", Updater.progress(this))); return@runOnUiThread }
+        upd("descargando", JSONObject().put("name", rel.name).put("pct", 0))
+        // Avance de la descarga para la barra de la hoja.
+        val tick = object : Runnable {
+            override fun run() {
+                val p = Updater.progress(this@MainActivity)
+                if (p < 0 && pendingInstall == null) return
+                upd("descargando", JSONObject().put("name", rel.name).put("pct", p))
+                if (p in 0..99) web.postDelayed(this, 500)
+            }
+        }
+        web.postDelayed(tick, 500)
     }
 
     private fun toastJs(msg: String) {
@@ -254,6 +290,8 @@ class MainActivity : ComponentActivity() {
 class Bridge(private val a: MainActivity) {
     @JavascriptInterface fun version(): String = BuildConfig.VERSION_NAME
     @JavascriptInterface fun checkUpdate() = a.runOnUiThread { a.checkUpdate(quiet = false) }
+    @JavascriptInterface fun downloadUpdate() = a.downloadUpdate()
+    @JavascriptInterface fun dialogResult(id: String, ok: Boolean, value: String?) = a.dialogResult(id, ok, value)
     @JavascriptInterface fun vibrate(ms: Int) = a.vibrate(ms.toLong())
     @JavascriptInterface fun setDark(dark: Boolean) = a.setBars(dark)
     @JavascriptInterface fun copy(text: String) = a.copy(text.take(200_000))

@@ -99,15 +99,35 @@
       var b = $('tab-' + k); if (!b) return;
       b.setAttribute('aria-label', b.textContent.replace(/^[^\wÁÉÍÓÚáéíóúñ]+/, '').trim());
       b.setAttribute('role', 'tab');
-      b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICON[k] + '</svg><span>' + CORTO[k] + '</span><i class="t-dot"></i>';
+      b.innerHTML = '<span class="pill"><svg viewBox="0 0 24 24" aria-hidden="true">' + ICON[k] + '</svg></span><span>' + CORTO[k] + '</span>';
     });
     document.body.appendChild(tabs);
+    // La pestaña activa queda marcada en <html> (t-malla, t-info…) para mostrar u ocultar cosas por pestaña.
+    var marcar = function () { var a = document.querySelector('.tab-btn.active'); var k = a ? a.id.replace('tab-', '') : 'malla';
+      Object.keys(CORTO).forEach(function (t) { H.classList.toggle('t-' + t, t === k); }); };
+    var sw = window.switchTab;
+    if (typeof sw === 'function') window.switchTab = function (t) { var r = sw.apply(this, arguments); marcar(); return r; };
+    marcar();
   }
 
   /* ---------- Ajustes (con el actualizador) ---------- */
   var GEAR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
-  function fila(ic, texto, accion, valor) {
-    return '<button type="button" class="row" data-a="' + accion + '"><span class="ic">' + ic + '</span><span>' + texto + '</span>' + (valor ? '<span class="v">' + valor + '</span>' : '') + '</button>';
+  var SVG = {
+    tema: '<path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z"/>',
+    estilo: '<circle cx="13.5" cy="6.5" r="1.5"/><circle cx="17.5" cy="10.5" r="1.5"/><circle cx="8.5" cy="7.5" r="1.5"/><circle cx="6.5" cy="12.5" r="1.5"/><path d="M12 2a10 10 0 0 0 0 20c1.1 0 2-.9 2-2 0-.5-.2-1-.5-1.3-.3-.4-.5-.8-.5-1.3 0-1.1.9-2 2-2h2.4A5.6 5.6 0 0 0 22 9.8C22 5.5 17.5 2 12 2z"/>',
+    carrera: '<path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/>',
+    respaldo: '<path d="M4 7v12a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V7"/><path d="M2 4h20v3H2zM10 11h4"/>',
+    novedades: '<path d="M12 3l1.9 5.6L19.5 10l-5.6 1.9L12 17.5l-1.9-5.6L4.5 10l5.6-1.4z"/>',
+    comentarios: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>',
+    cafe: '<path d="M4 9h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM17 10h1.5a2.5 2.5 0 0 1 0 5H17M8 2v3M12 2v3"/>',
+    upd: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
+    ver: '<rect x="7" y="2" width="10" height="20" rx="3"/><path d="M11 18h2"/>'
+  };
+  var COLOR = { tema: '#5e5ce6', estilo: '#ff2d55', carrera: '#0a84ff', respaldo: '#30b0c7', novedades: '#ff9f0a', comentarios: '#34c759', cafe: '#a2845e', upd: '#0a84ff', ver: '#8e8e93' };
+  var CHEV = '<svg class="chev" viewBox="0 0 8 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 1.5 6.5 6.5 1.5 11.5"/></svg>';
+  function fila(icono, texto, accion, valor, sinFlecha) {
+    return '<button type="button" class="row" data-a="' + accion + '"><span class="ic" style="background:' + COLOR[icono] + '"><svg viewBox="0 0 24 24">' + SVG[icono] + '</svg></span><span>' + texto + '</span>' +
+      (valor != null ? '<span class="v">' + valor + '</span>' : '') + (sinFlecha ? '' : CHEV) + '</button>';
   }
   function temaTexto() { return H.getAttribute('data-theme') === 'light' ? 'Día' : 'Noche'; }
   function armarAjustes() {
@@ -128,30 +148,130 @@
       if (a === 'upd') { if (A) A.checkUpdate(); return; }
       if (a === 'ver') return;
       cerrarAjustes();
+      if (a === 'respaldo') { if (window.switchTab) switchTab('info'); setTimeout(function () { var r = document.querySelector('.respaldo'); if (r) r.scrollIntoView({ block: 'center' }); }, 120); return; }
       var fn = { estilo: 'fxOpen', carrera: 'openProgramas', novedades: 'openNovedades', comentarios: 'openFeedback', cafe: 'openCoffeeModal' }[a];
       if (fn && typeof window[fn] === 'function') setTimeout(function () { window[fn](); }, 60);
     });
   }
+  var LOGO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="6" r="2.2"/><circle cx="12" cy="18" r="2.2"/><circle cx="19" cy="6" r="2.2"/><path d="M6.4 7.8 10.6 16M13.4 16l4.2-8.2"/></svg>';
   function pintarAjustes() {
     var s = $('app-set'); if (!s) return;
     var v = A ? A.version() : '';
-    s.innerHTML = '<div class="s"><div class="grab"></div><h2>Ajustes</h2>' +
+    s.innerHTML = '<div class="s"><div class="grab"></div>' +
+      '<div class="top"><div class="logo">' + LOGO + '</div><div><h2>Ajustes</h2><small>Mallas' + (v ? ' ' + esc(v) : '') + ' · no oficial</small></div></div>' +
       '<div class="lbl">Apariencia</div><div class="grp">' +
-        fila('🌗', 'Modo día o noche', 'tema', temaTexto()) +
-        fila('🎨', 'Personalizar', 'estilo') + '</div>' +
+        fila('tema', 'Modo día o noche', 'tema', temaTexto(), true) +
+        fila('estilo', 'Personalizar', 'estilo') + '</div>' +
       '<div class="lbl">Tu carrera</div><div class="grp">' +
-        fila('🎓', 'Cambiar de carrera', 'carrera') + '</div>' +
+        fila('carrera', 'Cambiar de carrera', 'carrera') +
+        fila('respaldo', 'Respaldo de tu avance', 'respaldo') + '</div>' +
       '<div class="lbl">Mallas</div><div class="grp">' +
-        fila('✨', 'Novedades', 'novedades') +
-        fila('💬', 'Comentarios', 'comentarios') +
-        fila('☕', 'Invítame un café', 'cafe') + '</div>' +
+        fila('novedades', 'Novedades', 'novedades') +
+        fila('comentarios', 'Comentarios', 'comentarios') +
+        fila('cafe', 'Invítame un café', 'cafe') + '</div>' +
       (A ? '<div class="lbl">App</div><div class="grp">' +
-        fila('📱', 'Versión', 'ver', v) +
-        fila('⬇️', 'Buscar actualizaciones', 'upd') + '</div>' : '') +
+        fila('upd', 'Buscar actualizaciones', 'upd', '', true) +
+        fila('ver', 'Versión', 'ver', esc(v), true) + '</div>' : '') +
       '<p class="note">Mallas no es oficial: la hacen estudiantes para estudiantes, sin ánimo de lucro. No es un sitio de la Universidad Nacional de Colombia. Tu avance se guarda en este teléfono.</p></div>';
   }
   function abrirAjustes() { pintarAjustes(); $('app-set').classList.add('on'); }
   function cerrarAjustes() { var s = $('app-set'); if (s) s.classList.remove('on'); }
+
+
+  /* ---------- Barras del teléfono (de borde a borde) ---------- */
+  window.mallasInsets = function (t, b, l, r) {
+    var st = H.style;
+    st.setProperty('--sat', (t | 0) + 'px'); st.setProperty('--sab', (b | 0) + 'px');
+    st.setProperty('--sal', (l | 0) + 'px'); st.setProperty('--sar', (r | 0) + 'px');
+  };
+
+  /* ---------- Hojas de la app: una sola forma para avisos, confirmaciones y el actualizador ---------- */
+  function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  var hojaCierre = null;
+  function hoja(html, alCerrar) {
+    var h = $('app-hoja');
+    if (!h) {
+      h = document.createElement('div'); h.id = 'app-hoja'; h.setAttribute('role', 'dialog'); h.setAttribute('aria-modal', 'true');
+      h.addEventListener('click', function (e) { if (e.target === h) cerrarHoja(true); });
+      document.body.appendChild(h);
+    }
+    hojaCierre = alCerrar || null;
+    h.innerHTML = '<div class="s"><div class="grab"></div>' + html + '</div>';
+    h.classList.add('on');
+    return h;
+  }
+  function cerrarHoja(porFuera) {
+    var h = $('app-hoja'); if (!h || !h.classList.contains('on')) return false;
+    h.classList.remove('on');
+    var f = hojaCierre; hojaCierre = null; if (f) f(porFuera);
+    return true;
+  }
+
+  // alert / confirm / prompt de la página
+  window.mallasDialog = function (id, kind, msg, def) {
+    var listo = false;
+    var fin = function (ok, val) { if (listo) return; listo = true; try { A && A.dialogResult(id, ok, val == null ? null : String(val)); } catch (e) {} };
+    var cuerpo = '<p class="msg">' + esc(msg).replace(/\n/g, '<br>') + '</p>' +
+      (kind === 'prompt' ? '<input class="in" id="app-hoja-in" value="' + esc(def) + '">' : '') +
+      '<div class="acts">' + (kind === 'alert' ? '' : '<button type="button" class="b sec" data-r="no">Cancelar</button>') +
+      '<button type="button" class="b pri" data-r="si">' + (kind === 'alert' ? 'Entendido' : 'Aceptar') + '</button></div>';
+    var h = hoja('<h3>Mallas</h3>' + cuerpo, function () { fin(kind === 'alert', null); });
+    h.querySelectorAll('[data-r]').forEach(function (b) {
+      b.onclick = function () {
+        var ok = b.getAttribute('data-r') === 'si', inp = $('app-hoja-in');
+        fin(ok, ok && inp ? inp.value : null); cerrarHoja(false);
+      };
+    });
+    var inp = $('app-hoja-in'); if (inp) setTimeout(function () { inp.focus(); inp.select(); }, 250);
+  };
+
+  // Actualizador
+  var ICON_UPD = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>';
+  window.mallasUpdate = function (u) {
+    u = u || {};
+    var cab = function (t, sub) { return '<div class="upd-ic">' + ICON_UPD + '</div><h3>' + t + '</h3>' + (sub ? '<p class="msg">' + sub + '</p>' : ''); };
+    var setRow = function (txt) { var r = document.querySelector('#app-set [data-a="upd"] .v'); if (r) r.textContent = txt; };
+    switch (u.state) {
+      case 'buscando': setRow('Buscando…'); break;
+      case 'al-dia': setRow(''); mallasToast('Ya tienes la última versión (' + esc(u.current) + ')'); break;
+      case 'error': setRow(''); mallasToast('No pude buscar actualizaciones. ' + (u.msg || '')); break;
+      case 'disponible':
+        setRow('Nueva');
+        var h = hoja(cab('Mallas ' + esc(u.name) + ' está lista', 'Tienes la ' + esc(u.current) + '. Tu avance se queda en el teléfono.') +
+          (u.notes ? '<div class="notes">' + esc(u.notes) + '</div>' : '') +
+          '<div class="meta">' + (u.mb ? (Math.round(u.mb * 10) / 10).toString().replace('.', ',') + ' MB · ' : '') + 'desde GitHub</div>' +
+          '<div class="acts"><button type="button" class="b sec" data-u="no">Ahora no</button><button type="button" class="b pri" data-u="si">Descargar</button></div>');
+        h.querySelector('[data-u="no"]').onclick = function () { cerrarHoja(false); };
+        h.querySelector('[data-u="si"]').onclick = function () { if (A) A.downloadUpdate(); };
+        break;
+      case 'descargando':
+        var pct = u.pct >= 0 ? u.pct : null, bar = $('app-upd-bar');
+        if (!bar) {
+          hoja(cab('Descargando' + (u.name ? ' Mallas ' + esc(u.name) : '') + '…', 'Puedes seguir usando la app. Al terminar te pide instalarla.') +
+            '<div class="prog"><i id="app-upd-bar"></i></div><div class="meta" id="app-upd-pct"></div>' +
+            '<div class="acts"><button type="button" class="b sec" data-u="ok">Seguir usando</button></div>');
+          $('app-hoja').querySelector('[data-u="ok"]').onclick = function () { cerrarHoja(false); };
+          bar = $('app-upd-bar');
+        }
+        bar.style.width = (pct == null ? 30 : pct) + '%'; bar.classList.toggle('ind', pct == null);
+        var t = $('app-upd-pct'); if (t) t.textContent = pct == null ? 'Descargando…' : pct + ' %';
+        setRow(pct == null ? 'Descargando' : pct + ' %');
+        break;
+      case 'permiso':
+        hoja(cab('Falta un permiso', 'Android pide que permitas instalar apps desde Mallas. Actívalo y vuelve: la instalación sigue sola.') +
+          '<div class="acts"><button type="button" class="b pri" data-u="ok">Entendido</button></div>');
+        $('app-hoja').querySelector('[data-u="ok"]').onclick = function () { cerrarHoja(false); };
+        break;
+      case 'instalando': setRow(''); cerrarHoja(false); mallasToast('Abriendo el instalador…'); break;
+      case 'fallo':
+        setRow('');
+        hoja(cab('La descarga falló', 'Revisa tu conexión e inténtalo otra vez.') +
+          '<div class="acts"><button type="button" class="b sec" data-u="no">Cerrar</button><button type="button" class="b pri" data-u="si">Reintentar</button></div>');
+        $('app-hoja').querySelector('[data-u="no"]').onclick = function () { cerrarHoja(false); };
+        $('app-hoja').querySelector('[data-u="si"]').onclick = function () { cerrarHoja(false); if (A) A.checkUpdate(); };
+        break;
+    }
+  };
 
   /* ---------- Atrás del sistema ---------- */
   var CIERRES = { 'status-modal': 'closeStatusModal', 'cupos-modal': 'closeCuposModal', 'resenas-modal': 'closeResenas',
@@ -159,6 +279,7 @@
     'coffee-modal': 'closeCoffeeModal', 'fx-modal': 'fxClose' };
   window.mallasKeyboard = function (abierto) { H.classList.toggle('kb', !!abierto); };
   window.mallasBack = function () {
+    if (cerrarHoja(true)) return true;
     var s = $('app-set'); if (s && s.classList.contains('on')) { cerrarAjustes(); return true; }
     if ($('materia-menu') && window.closeMateriaMenu) { closeMateriaMenu(); return true; }
     var cmd = $('fx-cmd'); if (cmd && cmd.classList.contains('on')) { cmd.classList.remove('on'); return true; }
