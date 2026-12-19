@@ -74,6 +74,10 @@ class MainActivity : ComponentActivity() {
         val oscuroGuardado = prefs.getBoolean("oscuro", true)   // la página empieza en oscuro
         setTheme(if (oscuroGuardado) R.style.Theme_Mallas_Oscuro else R.style.Theme_Mallas_Claro)
         dark = oscuroGuardado; Est.dark = oscuroGuardado
+        Est.nordOk = prefs.getBoolean("nord_ok", false); Est.nord = Est.nordOk && prefs.getBoolean("nord", false)
+        // Cuántas veces se abrió y desde cuándo: la ventana con recompensa sale sola solo después de unos días de uso
+        if (savedInstanceState == null) prefs.edit().putInt("aperturas", prefs.getInt("aperturas", 0) + 1)
+            .apply { if (!prefs.contains("primera")) putLong("primera", System.currentTimeMillis()) }.apply()
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         // Barras del sistema totalmente transparentes: sin franja detrás de la barra de gestos ni de la de estado.
@@ -149,6 +153,27 @@ class MainActivity : ComponentActivity() {
             override fun ir(tab: String) { Est.foco = null; Est.tab = tab; tabPedida = tab; tabHasta = SystemClock.uptimeMillis() + 700; syncCapas(); web.evaluateJavascript("window.mallasNativo && mallasNativo.ir(${JSONObject.quote(tab)})", null) }
             override fun vibrar(ms: Long) = vibrate(ms)
             override fun buscarActualizacion() = checkUpdate(quiet = false)
+            override fun verAnuncio() {
+                if (Est.anuncioEstado == "cargando") return
+                Est.anuncioEstado = "cargando"
+                var ganado = false; var terminado = false
+                val fin = { ok: Boolean ->
+                    if (!terminado) {
+                        terminado = true
+                        if (ganado) { Est.anuncio = false; Est.anuncioEstado = ""; Est.nordOk = true; nord(true); Est.aviso = "Tema Nord puesto" to "Puedes quitarlo o volver a ponerlo en Ajustes."; Est.avisoN++ }
+                        else if (ok) { Est.anuncio = false; Est.anuncioEstado = "" }   // cerraste el video antes de tiempo
+                        else Est.anuncioEstado = "error"
+                    }
+                }
+                // Si el video no llega en un rato, se avisa en vez de quedarse cargando
+                pantalla.postDelayed({ if (Est.anuncioEstado == "cargando" && !terminado) fin(false) }, 12000)
+                runCatching { Anuncio.ver(this@MainActivity, { !terminado && Est.anuncio }, { ganado = true }, { ok -> runOnUiThread { fin(ok) } }) }.onFailure { fin(false) }
+            }
+            override fun anuncioNo() { Est.anuncio = false; Est.anuncioEstado = "" }
+            override fun nord(on: Boolean) {
+                Est.nord = on && Est.nordOk
+                getSharedPreferences("mallas", MODE_PRIVATE).edit().putBoolean("nord", Est.nord).apply { if (on) putBoolean("nord_ok", true) }.apply()
+            }
             override fun importarRespaldo() { runCatching { elegirRespaldo.launch(arrayOf("application/json", "text/plain", "*/*")) } }
         }
         acc = acciones
@@ -184,6 +209,7 @@ class MainActivity : ComponentActivity() {
             override fun handleOnBackPressed() {
                 if (Est.drawer) { Est.drawer = false; return }
                 if (Est.respaldo) { Est.respaldo = false; return }
+                if (Est.anuncio) { if (Est.anuncioEstado != "cargando") { Est.anuncio = false; Est.anuncioEstado = "" }; return }
                 if (Est.menu != null) { Est.menu = null; web.evaluateJavascript("window.mallasNativo && mallasNativo.cerrarMenu()", null); return }
                 if (Est.foco != null) { Est.foco = null; return }
                 if (Est.picker != null) { Est.picker = null; return }
@@ -336,6 +362,19 @@ class MainActivity : ComponentActivity() {
 
     private lateinit var pantalla: ComposeView
     private var sinCache = true
+
+    /** La ventana con recompensa sale sola una única vez: desde la 3.ª apertura y tras 2 días de uso, sin nada abierto encima. */
+    private fun quizasOfrecer() {
+        val p = getSharedPreferences("mallas", MODE_PRIVATE)
+        if (Est.nordOk || p.getBoolean("anuncio_ofrecido", false) || p.getInt("aperturas", 0) < 3) return
+        if (System.currentTimeMillis() - p.getLong("primera", System.currentTimeMillis()) < 2L * 24 * 3600 * 1000) return
+        pantalla.postDelayed({
+            val m = Est.malla
+            if (m == null || m.landing || Est.capa || Est.drawer || Est.foco != null || Est.menu != null || Est.respaldo || Est.picker != null || Est.horDet != null || Est.kb) return@postDelayed
+            p.edit().putBoolean("anuncio_ofrecido", true).apply()
+            Est.anuncioEstado = ""; Est.anuncio = true
+        }, 2500)
+    }
     private var tabPedida = ""
     private var tabHasta = 0L
     lateinit var acc: Acciones
@@ -397,7 +436,7 @@ class MainActivity : ComponentActivity() {
         Est.malla = m; Est.dark = m.dark
         // Un estado viejo no devuelve a la pestaña anterior si acabas de tocar otra
         if (SystemClock.uptimeMillis() > tabHasta || m.tab == tabPedida) Est.tab = m.tab
-        if (!Est.listo) Est.listo = true
+        if (!Est.listo) { Est.listo = true; quizasOfrecer() }
         if (Est.foco != null && !m.mats.containsKey(Est.foco)) Est.foco = null
         syncCapas()
     }

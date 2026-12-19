@@ -2,7 +2,7 @@
 
 Malla curricular interactiva de las carreras de la Facultad de Ingeniería de la Universidad Nacional, sede Bogotá, como app de Android.
 
-**Proyecto no oficial, hecho por estudiantes para estudiantes, sin ánimo de lucro.** No representa a la Universidad ni a la Facultad: confirma siempre tu información en el SIA y con tu coordinación curricular. La versión web está en [mallaiq.vercel.app](https://mallaiq.vercel.app/).
+**Proyecto no oficial, hecho por un estudiante para estudiantes. Gratis e independiente: un anuncio opcional (solo si lo eliges) ayuda a pagar los servidores.** No representa a la Universidad ni a la Facultad: confirma siempre tu información en el SIA y con tu coordinación curricular. La versión web está en [mallaiq.vercel.app](https://mallaiq.vercel.app/).
 
 ## Qué hace
 

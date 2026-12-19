@@ -53,6 +53,15 @@ sh('shell', 'input', 'keyevent', '4'); time.sleep(1)
 tocar(r'\| Ajustes$'); time.sleep(1); tocar(r'Novedades'); foto('07e-novedades')
 sh('shell', 'input', 'keyevent', '4'); time.sleep(1)
 sh('shell', 'input', 'keyevent', '4'); time.sleep(1)
+# Ventana con recompensa: tema Nord a cambio del video de prueba de Google
+tocar(r'\| Ajustes$'); time.sleep(1); tocar(r'Tema Nord'); foto('07f-ventana')
+if tocar(r'Ver video'):
+    time.sleep(10); foto('07g-video'); time.sleep(32)
+    for _ in range(3):
+        if not tocar(r'[Cc]lose|[Cc]errar|Skip|Omitir'): sh('shell', 'input', 'keyevent', '4')
+        time.sleep(3)
+        if buscar(r'\| Malla$'): break
+    foto('07h-nord')
 for i, tab in enumerate(['Promedio', 'Programa', 'Libre', 'Horario', 'Info']):
     if tocar(r'\| ' + tab + '$'): foto(f'{8 + i:02d}-{tab.lower()}')
     if tab == 'Promedio':

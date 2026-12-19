@@ -173,6 +173,7 @@ fun parseMalla(json: String): Malla? = runCatching {
 @androidx.compose.runtime.Immutable data class Tema(val ok: Color? = null, val okOn: Color? = null, val req: Color? = null, val radio: Float = 0f, val escala: Float = 1f)
 fun colorDe(hex: String): Color? = if (hex.isBlank()) null else runCatching { Color(android.graphics.Color.parseColor(hex)) }.getOrNull()
 fun paleta(): Pal {
+    if (Est.nord) return if (Est.dark) NordOscuro else NordClaro
     val b = if (Est.dark) Oscuro else Claro
     val t = Est.malla?.tema ?: return b
     return b.copy(ink = t.ok ?: b.ink, inkOn = if (t.ok != null) (t.okOn ?: b.inkOn) else b.inkOn, late = t.req ?: b.late)
@@ -208,7 +209,11 @@ object Est {
     var ancla by mutableStateOf<String?>(null)             // tarjeta de Info a la que hay que llevar la vista
     var anclaN by mutableIntStateOf(0)
     val opt = androidx.compose.runtime.mutableStateMapOf<String, String>()
-    var cargas by mutableIntStateOf(0)                    // cuántas veces empezó a cargar la página   // estado que se muestra antes de que la página confirme   // elegir materia en Promedio: (semestre, fila)
+    var cargas by mutableIntStateOf(0)
+    var anuncio by mutableStateOf(false)                   // ventana con recompensa abierta
+    var anuncioEstado by mutableStateOf("")                // "", "cargando" o "error"
+    var nordOk by mutableStateOf(false)                    // tema Nord ganado
+    var nord by mutableStateOf(false)                      // tema Nord puesto                    // cuántas veces empezó a cargar la página   // estado que se muestra antes de que la página confirme   // elegir materia en Promedio: (semestre, fila)
     /** Al recrear la pantalla no quedan hojas ni paneles abiertos de antes. */
     fun reiniciar() { drawer = false; menu = null; foco = null; capa = false; malla = null; upd = ""; picker = null; horDet = null; listo = false; respaldo = false; ancla = null; opt.clear() }
 }
@@ -220,6 +225,9 @@ interface Acciones {
     fun vibrar(ms: Long)
     fun buscarActualizacion()
     fun importarRespaldo()
+    fun verAnuncio()
+    fun anuncioNo()
+    fun nord(on: Boolean)
 }
 
 // ---------- Diseño «Andén» ----------
@@ -632,7 +640,7 @@ val TAB_ICON = mapOf("malla" to P.malla, "calc" to P.calc, "agrupaciones" to P.a
 fun Capa(a: Acciones) {
     val pal = paleta()
     val m = Est.malla
-    val oculto = m == null || !Est.listo || Est.respaldo || Est.picker != null || Est.horDet != null || Est.capa || Est.foco != null || Est.kb || m?.landing == true || Est.menu != null
+    val oculto = m == null || !Est.listo || Est.respaldo || Est.anuncio || Est.picker != null || Est.horDet != null || Est.capa || Est.foco != null || Est.kb || m?.landing == true || Est.menu != null
     Box(Modifier.fillMaxSize()) {
         // Mini barra y barra de pestañas
         AnimatedVisibility(!oculto, Modifier.align(Alignment.BottomCenter),
@@ -655,6 +663,7 @@ fun Capa(a: Acciones) {
         HojaMateriaCalc(pal, a)
         HojaClase(m?.hor, pal, a)
         HojaRespaldo(pal, a)
+        VentanaRecompensa(pal, a)
         Ajustes(pal, a)
         Aviso(pal, oculto)
         Entrada(pal)
@@ -844,11 +853,13 @@ fun Ajustes(pal: Pal, a: Acciones) {
                         Fila(P.cafe, "Invítame un café", null, pal) { Est.drawer = false; a.js("mallasNativo.ajuste('cafe')") }
                     }
                     Grupo("App", pal) {
+                        Fila(P.estilo, "Tema Nord", if (Est.nordOk) (if (Est.nord) "Puesto" else "Quitado") else "Ver video", pal, false) {
+                            if (Est.nordOk) a.nord(!Est.nord) else { Est.drawer = false; Est.anuncioEstado = ""; Est.anuncio = true } }
                         Fila(P.upd, "Buscar actualizaciones", Est.upd.ifBlank { null }, pal, false) { a.buscarActualizacion() }
                         Fila(P.ver, "Versión", Est.version, pal, false, activa = false) {}
                     }
                     Spacer(Modifier.height(18.dp))
-                    T("Mallas no es oficial: la hacen estudiantes para estudiantes, sin ánimo de lucro. No es un sitio de la Universidad Nacional de Colombia. Tu avance se guarda en este teléfono.",
+                    T("Mallas no es oficial: la hace un estudiante para estudiantes. Es gratis e independiente; un anuncio opcional, solo si tú lo eliges, ayuda a pagar los servidores. No es un sitio de la Universidad Nacional de Colombia. Tu avance se guarda en este teléfono.",
                         ts(12, 400, pal.dim, lh = 18f), Modifier.padding(horizontal = 6.dp))
                 }
             }

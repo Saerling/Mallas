@@ -15,6 +15,9 @@ android {
         versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
         versionName = "0.1.${System.getenv("GITHUB_RUN_NUMBER") ?: "0"}"
         resourceConfigurations += listOf("es")
+        // Anuncio con recompensa: estos son los IDs de PRUEBA de Google (no pagan). Cámbialos por los de tu cuenta de AdMob.
+        manifestPlaceholders["admobApp"] = "ca-app-pub-3940256099942544~3347511713"
+        buildConfigField("String", "ADMOB_RECOMPENSA", "\"ca-app-pub-3940256099942544/5224354917\"")
     }
 
     signingConfigs {
@@ -53,4 +56,5 @@ dependencies {
     implementation("androidx.compose.animation:animation")
     implementation("androidx.activity:activity-ktx:1.9.3")
     implementation("androidx.webkit:webkit:1.12.1")
+    implementation("com.google.android.gms:play-services-ads:23.6.0")
 }

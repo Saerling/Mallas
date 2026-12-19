@@ -21,6 +21,11 @@ if (h.includes('fonts.googleapis.com/css')) { console.error('No pude quitar Goog
 rep('card.className = `materia ${sClass}`;', 'card.className = `materia ${sClass}`; card.dataset.k = m.cat || \'\';', 'categoría de la materia');
 // 4. Marca de app (antes del primer pintado) y la capa de la app.
 rep('<meta charset="UTF-8">', '<meta charset="UTF-8">\n    <script>document.documentElement.setAttribute("data-app", "1"); if (window.MallasApp) document.documentElement.classList.add("con-nativo")</script>\n    <script src="migrar.js"></script>', 'meta charset');
+// 5. Textos legales: con un anuncio opcional ya no se dice «sin ánimo de lucro» (Ley 1480, publicidad engañosa).
+h = h.split('<strong>sin ánimo de lucro</strong> y con el único fin de ayudar').join('<strong>gratis e independiente</strong>; un anuncio opcional ayuda a pagar los servidores')
+  .split('Sin ánimo de lucro, solo para ayudar.').join('Gratis e independiente, solo para ayudar.')
+  .split('sin ánimo de lucro.').join('gratis e independiente.');
+if (h.includes('ánimo de lucro')) { console.error('Quedó un «sin ánimo de lucro» sin cambiar'); process.exit(1); }
 // Al final del body para que gane a los estilos del lab que también viven en el body.
 const bodyEnd = h.lastIndexOf('</body>');
 h = h.slice(0, bodyEnd) + '<link rel="stylesheet" href="anden.css">\n<script src="app.js"></script>\n' + h.slice(bodyEnd);
