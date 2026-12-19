@@ -71,8 +71,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         // Arranca ya con el fondo del último tema usado: sin destello blanco al abrir.
         val prefs = getSharedPreferences("mallas", MODE_PRIVATE)
-        val sistemaOscuro = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
-        val oscuroGuardado = if (prefs.contains("oscuro")) prefs.getBoolean("oscuro", true) else sistemaOscuro
+        val oscuroGuardado = prefs.getBoolean("oscuro", true)   // la página empieza en oscuro
         setTheme(if (oscuroGuardado) R.style.Theme_Mallas_Oscuro else R.style.Theme_Mallas_Claro)
         dark = oscuroGuardado; Est.dark = oscuroGuardado
         super.onCreate(savedInstanceState)
@@ -120,6 +119,8 @@ class MainActivity : ComponentActivity() {
                 }
                 override fun onPageFinished(view: WebView, url: String) {
                     pushInsets()
+                    // En la portada (primera vez) no llega estado de la malla: la entrada se retira igual al terminar de cargar
+                    view.postDelayed({ if (!Est.listo) { Est.listo = true; syncCapas() } }, 1500)
                     // Después de la entrada, para que el aviso no quede tapado
                     if (pendingQuietCheck) { pendingQuietCheck = false; view.postDelayed({ checkUpdate(quiet = true) }, 2500) }
                 }
