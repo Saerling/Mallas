@@ -154,7 +154,7 @@ class MainActivity : ComponentActivity() {
             override fun vibrar(ms: Long) = vibrate(ms)
             override fun buscarActualizacion() = checkUpdate(quiet = false)
             override fun verAnuncio() {
-                if (Est.anuncioEstado == "cargando") return
+                if (Est.anuncioEstado == "cargando" || Est.anuncioEstado == "mostrando") return
                 Est.anuncioEstado = "cargando"
                 var ganado = false; var terminado = false
                 val fin = { ok: Boolean ->
@@ -167,7 +167,7 @@ class MainActivity : ComponentActivity() {
                 }
                 // Si el video no llega en un rato, se avisa en vez de quedarse cargando
                 pantalla.postDelayed({ if (Est.anuncioEstado == "cargando" && !terminado) fin(false) }, 12000)
-                runCatching { Anuncio.ver(this@MainActivity, { !terminado && Est.anuncio }, { ganado = true }, { ok -> runOnUiThread { fin(ok) } }) }.onFailure { fin(false) }
+                runCatching { Anuncio.ver(this@MainActivity, { !terminado && Est.anuncio }, { Est.anuncioEstado = "mostrando" }, { ganado = true }, { ok -> runOnUiThread { fin(ok) } }) }.onFailure { fin(false) }
             }
             override fun anuncioNo() { Est.anuncio = false; Est.anuncioEstado = "" }
             override fun nord(on: Boolean) {
@@ -209,7 +209,7 @@ class MainActivity : ComponentActivity() {
             override fun handleOnBackPressed() {
                 if (Est.drawer) { Est.drawer = false; return }
                 if (Est.respaldo) { Est.respaldo = false; return }
-                if (Est.anuncio) { if (Est.anuncioEstado != "cargando") { Est.anuncio = false; Est.anuncioEstado = "" }; return }
+                if (Est.anuncio) { if (Est.anuncioEstado == "" || Est.anuncioEstado == "error") { Est.anuncio = false; Est.anuncioEstado = "" }; return }
                 if (Est.menu != null) { Est.menu = null; web.evaluateJavascript("window.mallasNativo && mallasNativo.cerrarMenu()", null); return }
                 if (Est.foco != null) { Est.foco = null; return }
                 if (Est.picker != null) { Est.picker = null; return }

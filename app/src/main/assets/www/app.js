@@ -316,7 +316,7 @@
       (A ? '<div class="lbl">App</div><div class="grp">' +
         fila('upd', 'Buscar actualizaciones', 'upd', '', true) +
         fila('ver', 'Versión', 'ver', esc(v), true) + '</div>' : '') +
-      '<p class="note">Mallas no es oficial: la hace un estudiante para estudiantes. Es gratis e independiente; un anuncio opcional, solo si tú lo eliges, ayuda a pagar los servidores. No es un sitio de la Universidad Nacional de Colombia. Tu avance se guarda en este teléfono.</p></div>';
+      '<p class="note">Mallas no es oficial: la hace un estudiante para estudiantes. Es gratis e independiente e incluye un video opcional a cambio de un tema. No es un sitio de la Universidad Nacional de Colombia. Tu avance se guarda en este teléfono.</p></div>';
     if (!abriendo) { var ps = s.querySelector('.s'); if (ps) ps.style.animation = 'none'; }
   }
   function abrirAjustes() { var s = $('app-set'); clearTimeout(cierreT); s.classList.remove('cerrando'); pintarAjustes(true); s.classList.add('on'); }

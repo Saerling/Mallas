@@ -17,7 +17,7 @@ object Anuncio {
     private var iniciado = false
 
     /** vigente: si ya se canceló (tardó mucho o cerraste la ventana), el video que llegue tarde no se muestra. */
-    fun ver(act: Activity, vigente: () -> Boolean, alGanar: () -> Unit, alTerminar: (ok: Boolean) -> Unit) {
+    fun ver(act: Activity, vigente: () -> Boolean, alMostrar: () -> Unit, alGanar: () -> Unit, alTerminar: (ok: Boolean) -> Unit) {
         if (!iniciado) {
             iniciado = true
             MobileAds.setRequestConfiguration(RequestConfiguration.Builder()
@@ -33,6 +33,7 @@ object Anuncio {
                     override fun onAdDismissedFullScreenContent() { alTerminar(true) }
                     override fun onAdFailedToShowFullScreenContent(e: AdError) { alTerminar(false) }
                 }
+                alMostrar()   // desde aquí ya no corre el límite de espera: el video dura lo que dure
                 ad.show(act) { alGanar() }
             }
             override fun onAdFailedToLoad(e: LoadAdError) { alTerminar(false) }

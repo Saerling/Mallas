@@ -127,7 +127,7 @@ fun VentanaRecompensa(pal: Pal, a: Acciones) {
     val visible = Est.anuncio
     Box(Modifier.fillMaxSize()) {
         AnimatedVisibility(visible, enter = fadeIn(tween(220)), exit = fadeOut(tween(180))) {
-            Box(Modifier.fillMaxSize().background(pal.scrim).pointerInput(Unit) { detectTapGestures { if (Est.anuncioEstado != "cargando") a.anuncioNo() } })
+            Box(Modifier.fillMaxSize().background(pal.scrim).pointerInput(Unit) { detectTapGestures { if (Est.anuncioEstado == "" || Est.anuncioEstado == "error") a.anuncioNo() } })
         }
         AnimatedVisibility(visible, Modifier.align(Alignment.Center),
             enter = fadeIn(tween(200)) + androidx.compose.animation.scaleIn(spring(dampingRatio = 0.8f, stiffness = 420f), initialScale = 0.94f),
@@ -167,7 +167,7 @@ fun VentanaRecompensa(pal: Pal, a: Acciones) {
                 }
                 Spacer(Modifier.height(20.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    val cargando = Est.anuncioEstado == "cargando"
+                    val cargando = Est.anuncioEstado == "cargando" || Est.anuncioEstado == "mostrando"
                     Box(Modifier.weight(1f).height(54.dp).clip(RoundedCornerShape(18.dp)).background(pal.chip)
                         .toque("Ahora no", enabled = !cargando) { a.anuncioNo() }, contentAlignment = Alignment.Center) {
                         T("Ahora no", ts(16, 600, pal.text))

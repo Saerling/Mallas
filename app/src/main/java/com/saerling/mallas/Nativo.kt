@@ -215,7 +215,7 @@ object Est {
     var nordOk by mutableStateOf(false)                    // tema Nord ganado
     var nord by mutableStateOf(false)                      // tema Nord puesto                    // cuántas veces empezó a cargar la página   // estado que se muestra antes de que la página confirme   // elegir materia en Promedio: (semestre, fila)
     /** Al recrear la pantalla no quedan hojas ni paneles abiertos de antes. */
-    fun reiniciar() { drawer = false; menu = null; foco = null; capa = false; malla = null; upd = ""; picker = null; horDet = null; listo = false; respaldo = false; ancla = null; opt.clear() }
+    fun reiniciar() { drawer = false; menu = null; foco = null; capa = false; malla = null; upd = ""; picker = null; horDet = null; listo = false; respaldo = false; ancla = null; opt.clear(); anuncio = false; anuncioEstado = "" }
 }
 
 /** Lo que la interfaz le pide a la página (y al teléfono). */
@@ -859,7 +859,7 @@ fun Ajustes(pal: Pal, a: Acciones) {
                         Fila(P.ver, "Versión", Est.version, pal, false, activa = false) {}
                     }
                     Spacer(Modifier.height(18.dp))
-                    T("Mallas no es oficial: la hace un estudiante para estudiantes. Es gratis e independiente; un anuncio opcional, solo si tú lo eliges, ayuda a pagar los servidores. No es un sitio de la Universidad Nacional de Colombia. Tu avance se guarda en este teléfono.",
+                    T("Mallas no es oficial: la hace un estudiante para estudiantes. Es gratis e independiente e incluye un video opcional a cambio de un tema. No es un sitio de la Universidad Nacional de Colombia. Tu avance se guarda en este teléfono.",
                         ts(12, 400, pal.dim, lh = 18f), Modifier.padding(horizontal = 6.dp))
                 }
             }
