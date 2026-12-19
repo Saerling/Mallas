@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Mallas como app</title>
-<meta name="claude:search" content="Prototipo de app de celular para seguir la malla curricular de las carreras de Ingeniería: marcar materias vistas, ver requisitos, progreso, PAPA, plan del próximo semestre y personalización. Estilo minimal en blanco y negro con fondo de puntos, cápsulas y hojas que suben desde abajo. Proyecto estudiantil no oficial.">
+<meta name="claude:search" content="App de celular para seguir la malla curricular de las carreras de Ingeniería: marcar materias vistas, ver requisitos, progreso, PAPA, plan del próximo semestre y personalización. Estilo minimal en blanco y negro con fondo de puntos, cápsulas y hojas que suben desde abajo. Proyecto estudiantil no oficial.">
 
 <style>
 @font-face{font-family:Inter;src:url(fonts/inter.woff2) format("woff2");font-weight:100 900;font-display:swap}
@@ -311,7 +311,7 @@ function openSheet(id) {
     '<div class="kpis" style="grid-template-columns:repeat(3,minmax(0,1fr))"><div class="card kpi" style="padding:12px"><div style="font-size:22px">' + (e === 'ok' ? (nota != null ? String(nota).replace('.', ',') : '—') : '—') + '</div><span>tu nota</span></div><div class="card kpi" style="padding:12px"><div style="font-size:22px">' + abre.length + '</div><span>te abre</span></div><div class="card kpi" style="padding:12px"><div style="font-size:22px">' + (e === 'ok' ? 'Vista' : e === 'av' ? 'Lista' : 'Falta') + '</div><span>estado</span></div></div>' +
     (e === 'ok' ? '<label class="stack" style="gap:6px"><span class="eyebrow">Tu nota (para calcular el PAPA)</span><input class="f" id="nota" inputmode="decimal" placeholder="Ej: 4.2" value="' + (nota ?? '') + '"></label>' : '') +
     '<div class="row"><button class="b3" data-tog="' + esc(id) + '">' + (e === 'ok' ? 'Desmarcar' : 'Marcar como vista') + '</button><button class="b3 g" data-plan="' + esc(id) + '">' + (inPlan ? 'Quitar del plan' : 'Al plan') + '</button></div>' +
-    (/^\d+$/.test(m.id) ? '<p class="eyebrow" style="margin:0;font-size:12px">Código ' + esc(m.id) + '. Cupos y horarios del SIA no están en este prototipo.</p>' : '<p class="eyebrow" style="margin:0;font-size:12px">Cupos y horarios del SIA no están en este prototipo.</p>') + '</div>';
+    (/^\d+$/.test(m.id) ? '<p class="eyebrow" style="margin:0;font-size:12px">Código ' + esc(m.id) + '. Cupos y horarios del SIA no están en esta app.</p>' : '<p class="eyebrow" style="margin:0;font-size:12px">Cupos y horarios del SIA no están en esta app.</p>') + '</div>';
   show('#sheet');
   const n = $('#nota'); if (n) n.addEventListener('change', () => { const v = parseFloat(n.value.replace(',', '.')); if (v >= 0 && v <= 5) S.nota[S.car][id] = Math.round(v * 10) / 10; else delete S.nota[S.car][id]; save(); render(); openSheet(id); });
 }
@@ -382,7 +382,7 @@ function renderPlan() {
     '<div class="row" style="gap:6px"><button class="btn s" id="sug">Sugerir</button>' + (p.length ? '<button class="btn s g" id="vac">Vaciar</button>' : '') + '</div></div>' +
     (p.length ? '<div class="stack" style="gap:12px">' + p.map(id => { const m = BY[id], e = estado(m, st); return '<div class="tl"><button class="cp" data-open="' + esc(id) + '" aria-label="Ver ' + esc(m.n) + '" style="height:' + (m.c * 20 + 14) + 'px;background:' + KC(m.k) + ';border:0">' + m.c + '</button><button style="flex:1;border:0;background:none;text-align:left;padding:4px 0 0;min-height:44px" data-open="' + esc(id) + '"><div class="eyebrow" style="font-size:12px">' + CAT[m.k] + ' · semestre ' + m.s + '</div><div style="font-size:16px;font-weight:600">' + esc(m.n) + '</div><div style="font-size:12px" class="' + (e === 'lk' ? 'warn' : 'eyebrow') + '">' + (e === 'lk' ? 'Aún no cumples los requisitos' : e === 'ok' ? 'Ya la viste' : 'Lista para inscribir') + '</div></button><button class="ck" style="--c:' + KC(m.k) + '" data-plan="' + esc(id) + '" aria-label="Quitar ' + esc(m.n) + ' del plan">' + x + '</button></div>'; }).join('') + '</div>'
       : '<div class="card" style="text-align:center;color:var(--sub);border-radius:22px">Aún no hay materias. Añádelas desde su detalle en la ruta, o toca Sugerir.</div>') +
-    '<p class="foot" style="margin-top:4px">La altura de cada cápsula son sus créditos. Horarios y cupos del SIA no están en este prototipo.</p>';
+    '<p class="foot" style="margin-top:4px">La altura de cada cápsula son sus créditos. Horarios y cupos del SIA no están en esta app.</p>';
 }
 function sugerir() {
   const st = stats(); let cr = 0; const out = [];
@@ -439,13 +439,13 @@ document.addEventListener('click', e => {
   else if (t.id === 'upd') { toast('Buscando…'); MallasApp.checkUpdate(); }
   else if (t.id === 'vac') { const old = S.plan[S.car].slice(); S.plan[S.car] = []; save(); render(); toast('Plan vacío', () => { S.plan[S.car] = old; save(); render(); }); }
   else if (t.id === 'exp') { const io = $('#io'); io.hidden = false; io.value = JSON.stringify({ on: S.on, nota: S.nota, plan: S.plan }); io.select(); navigator.clipboard && navigator.clipboard.writeText(io.value).then(() => toast('Copia copiada'), () => toast('Selecciona el texto y cópialo')); }
-  else if (t.id === 'imp') { const io = $('#io'); if (io.hidden || !io.value.trim()) { io.hidden = false; io.value = ''; io.placeholder = 'Pega aquí tu copia y toca otra vez «Pegar copia»'; io.focus(); return; } try { const o = JSON.parse(io.value); ['on', 'nota', 'plan'].forEach(k => o[k] && (S[k] = o[k])); build(); save(); render(); toast('Copia cargada'); } catch (er) { toast('Esa copia no se pudo leer'); } }
+  else if (t.id === 'imp') { const io = $('#io'); if (io.hidden || !io.value.trim()) { io.hidden = false; io.value = ''; io.placeholder = 'Pega aquí tu copia y toca otra vez «Pegar copia»'; io.focus(); return; } try { const o = JSON.parse(io.value), isObj = x => x && typeof x === 'object' && !Array.isArray(x); if (!isObj(o) || !isObj(o.on) || (o.nota && !isObj(o.nota)) || (o.plan && (!isObj(o.plan) || !Object.values(o.plan).every(Array.isArray)))) throw 0; ['on', 'nota', 'plan'].forEach(k => o[k] && (S[k] = o[k])); build(); save(); render(); toast('Copia cargada'); } catch (er) { toast('Esa copia no se pudo leer'); } }
   else if (t.id === 'rst') { if (t.dataset.c) { const old = { on: S.on[S.car], nota: S.nota[S.car], plan: S.plan[S.car] }; S.on[S.car] = {}; S.nota[S.car] = {}; S.plan[S.car] = []; save(); render(); toast('Avance borrado', () => { Object.assign(S.on, { [S.car]: old.on }); S.nota[S.car] = old.nota; S.plan[S.car] = old.plan; save(); render(); }); } else { t.dataset.c = 1; t.textContent = 'Toca otra vez para borrar'; t.style.color = 'var(--bad)'; } }
 });
 $('#scrim').addEventListener('click', hide);
 $('#q').addEventListener('input', () => { const f = renderMalla(); if (f) document.querySelector('.nd[data-id="' + CSS.escape(f) + '"]').scrollIntoView({ block: 'center', behavior: 'smooth' }); });
 window.mallasToast = t => toast(t);
-window.mallasBack = () => { if ($('#scrim').classList.contains('on')) { if (S.car) hide(); return true; } if ($('#srch').classList.contains('on')) { $('#srch').classList.remove('on'); $('#q').value = ''; render(); return true; } if (view !== 'malla') { go('malla', true); return true; } return false; };
+window.mallasBack = () => { if ($('#scrim').classList.contains('on')) { if (!S.car) return false; hide(); return true; } if ($('#srch').classList.contains('on')) { $('#srch').classList.remove('on'); $('#q').value = ''; render(); return true; } if (view !== 'malla') { go('malla', true); return true; } return false; };
 addEventListener('keydown', e => { if (e.key === 'Escape' && $('#scrim').classList.contains('on') && S.car) hide(); });
 addEventListener('hashchange', () => { const v = location.hash.slice(1); if (['malla', 'progreso', 'plan', 'ajustes'].includes(v) && v !== view) go(v); });
 // arrastrar las hojas para cerrarlas
@@ -468,7 +468,7 @@ fetch('data.json').then(r => r.json()).then(j => {
   const h = location.hash.slice(1);
   if (S.car) { build(); go(['malla', 'progreso', 'plan', 'ajustes'].includes(h) ? h : 'malla'); }
   else { S.car = 'quimica'; build(); go('malla'); S.car = null; openPicker(); }
-}).catch(() => { $('#malla').innerHTML = '<p class="foot">No se pudieron cargar las mallas. Recarga la página.</p>'; go('malla'); });
+}).catch(() => { $('#malla').innerHTML = '<p class="foot">No se pudieron cargar las mallas. Cierra y vuelve a abrir la app.</p>'; go('malla'); });
 }
 </script>
 </body>

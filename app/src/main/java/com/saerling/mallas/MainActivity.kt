@@ -15,7 +15,10 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import org.json.JSONObject
 import androidx.webkit.WebViewAssetLoader
 import kotlin.concurrent.thread
 
@@ -47,7 +50,7 @@ class MainActivity : ComponentActivity() {
 
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                     val u = request.url
-                    if (u.host == HOST) return false
+                    if (u.scheme == "https" && u.host == HOST) return false
                     // Cualquier enlace de afuera se abre en el navegador, nunca dentro de la app.
                     if (u.scheme == "https" || u.scheme == "http") runCatching { startActivity(Intent(Intent.ACTION_VIEW, u)) }
                     return true
@@ -55,7 +58,12 @@ class MainActivity : ComponentActivity() {
             }
         }
         setContentView(web)
-        if (savedInstanceState != null) web.restoreState(savedInstanceState) else web.loadUrl("https://$HOST/assets/www/index.html")
+        // En Android 15 la app va de borde a borde: deja espacio para las barras y el teclado.
+        ViewCompat.setOnApplyWindowInsetsListener(web) { v, i ->
+            val b = i.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.ime())
+            v.setPadding(b.left, b.top, b.right, b.bottom); WindowInsetsCompat.CONSUMED
+        }
+        if (savedInstanceState == null || web.restoreState(savedInstanceState) == null) web.loadUrl("https://$HOST/assets/www/index.html")
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -77,6 +85,7 @@ class MainActivity : ComponentActivity() {
     fun setBars(dark: Boolean) = runOnUiThread {
         val c = if (dark) Color.BLACK else Color.parseColor("#F5F5F7")
         @Suppress("DEPRECATION") run { window.statusBarColor = c; window.navigationBarColor = c }
+        window.decorView.setBackgroundColor(c)
         WindowCompat.getInsetsController(window, web).apply { isAppearanceLightStatusBars = !dark; isAppearanceLightNavigationBars = !dark }
     }
 
@@ -118,8 +127,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun toastJs(msg: String) {
-        val safe = msg.replace("\\", "\\\\").replace("'", "\\'").replace("\n", " ")
-        web.evaluateJavascript("window.mallasToast && mallasToast('$safe')", null)
+        web.evaluateJavascript("window.mallasToast && mallasToast(" + JSONObject.quote(msg) + ")", null)
     }
 
     companion object { const val HOST = "appassets.androidplatform.net" }

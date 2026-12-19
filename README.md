@@ -17,7 +17,7 @@ Malla curricular interactiva de las carreras de la Facultad de Ingeniería de la
 
 1. Descarga el último `Mallas-0.1.N.apk` de [Releases](../../releases/latest).
 2. Ábrelo en el celular y permite instalar apps de esa fuente.
-3. Las versiones nuevas se instalan encima y conservan tu avance. La app las busca sola cada 12 horas, o desde Ajustes › Buscar actualización.
+3. Las versiones nuevas se instalan encima y conservan tu avance. Al abrirla, la app busca versiones nuevas (como mucho una vez cada 12 horas); también puedes buscarlas en Ajustes › Buscar actualización.
 
 El actualizador necesita que el repositorio sea público.
 

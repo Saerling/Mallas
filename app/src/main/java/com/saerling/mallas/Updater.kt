@@ -81,9 +81,14 @@ object Updater {
         val rx = object : BroadcastReceiver() {
             override fun onReceive(c: Context, i: Intent) {
                 if (i.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1) != id) return
+                // Confirma con el gestor de descargas: otra app podría enviar este aviso.
+                val status = dm.query(DownloadManager.Query().setFilterById(id))?.use { cur ->
+                    if (cur.moveToFirst()) cur.getInt(cur.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)) else DownloadManager.STATUS_FAILED
+                } ?: DownloadManager.STATUS_FAILED
+                if (status != DownloadManager.STATUS_SUCCESSFUL && status != DownloadManager.STATUS_FAILED) return
                 runCatching { app.unregisterReceiver(this) }
                 activeId = -1L
-                onDone(dm.getUriForDownloadedFile(id))
+                onDone(if (status == DownloadManager.STATUS_SUCCESSFUL) dm.getUriForDownloadedFile(id) else null)
             }
         }
         ContextCompat.registerReceiver(app, rx, IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE), ContextCompat.RECEIVER_EXPORTED)
