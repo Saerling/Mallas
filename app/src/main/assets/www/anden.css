@@ -284,7 +284,7 @@ html[data-app] :is(input, select, textarea) { font-family: var(--ui); }
 html[data-app] #fx-cmd { padding: calc(var(--sat) + 14px) calc(10px + var(--sar)) 14px calc(10px + var(--sal)) !important; background: var(--overlay) !important; backdrop-filter: blur(8px) !important; }
 html[data-app] .fx-cmd-box { border-radius: 26px !important; background: var(--sheet) !important; border: 1px solid var(--glass-line) !important; box-shadow: var(--shadow-lg) !important; }
 html[data-app] .fx-cmd-in { padding: 15px 16px !important; }
-html[data-app] .fx-cmd-in input { font: 500 16px var(--ui) !important; }
+html[data-app] .fx-cmd-in input { font: 500 16px var(--ui) !important; outline: none !important; }
 html[data-app] :is(.fx-cmd-foot, .fx-cmd-in .fx-k) { display: none !important; }
 html[data-app] .fx-cmd-g { font: 500 10px/1 var(--mono) !important; letter-spacing: .16em !important; color: var(--faint) !important; padding: 14px 12px 6px !important; }
 html[data-app] .fx-cmd-i { border-radius: 14px !important; min-height: 46px; font-size: 15px !important; }
