@@ -102,11 +102,31 @@
       b.innerHTML = '<span class="pill"><svg viewBox="0 0 24 24" aria-hidden="true">' + ICON[k] + '</svg></span><span>' + CORTO[k] + '</span>';
     });
     document.body.appendChild(tabs);
+    var fade = document.createElement('div'); fade.id = 'app-fade'; fade.setAttribute('aria-hidden', 'true');
+    document.body.insertBefore(fade, tabs);
+    var lens = document.createElement('span'); lens.className = 'lens'; lens.setAttribute('aria-hidden', 'true'); tabs.prepend(lens);
+    var orden = Object.keys(CORTO);
+    var activa = function () { var a = document.querySelector('.tab-btn.active'); return a ? a.id.replace('tab-', '') : 'malla'; };
+    // El lente de vidrio se desliza hasta la pestaña activa.
+    var moverLente = function () {
+      var b = $('tab-' + activa()); if (!b) return;
+      lens.style.width = b.offsetWidth + 'px'; lens.style.transform = 'translateX(' + b.offsetLeft + 'px)';
+    };
     // La pestaña activa queda marcada en <html> (t-malla, t-info…) para mostrar u ocultar cosas por pestaña.
-    var marcar = function () { var a = document.querySelector('.tab-btn.active'); var k = a ? a.id.replace('tab-', '') : 'malla';
-      Object.keys(CORTO).forEach(function (t) { H.classList.toggle('t-' + t, t === k); }); };
+    var marcar = function () { var k = activa(); orden.forEach(function (t) { H.classList.toggle('t-' + t, t === k); }); moverLente(); };
     var sw = window.switchTab;
-    if (typeof sw === 'function') window.switchTab = function (t) { var r = sw.apply(this, arguments); marcar(); return r; };
+    if (typeof sw === 'function') window.switchTab = function (t) {
+      var antes = activa(), r = sw.apply(this, arguments), v = $(t + '-view');
+      if (v && t !== antes) {
+        v.style.setProperty('--dir', orden.indexOf(t) > orden.indexOf(antes) ? 1 : -1);
+        v.classList.remove('app-in'); void v.offsetWidth; v.classList.add('app-in');
+        setTimeout(function () { v.classList.remove('app-in'); }, 500);
+        if (A) try { A.vibrate(8); } catch (e) {}
+      }
+      marcar(); return r;
+    };
+    addEventListener('resize', moverLente);
+    requestAnimationFrame(marcar);
     marcar();
   }
 
@@ -300,6 +320,13 @@
     if (act && act.id !== 'tab-malla' && window.switchTab) { switchTab('malla'); return true; }
     return false;
   };
+
+  // Al bajar, el título grande se encoge (como en iOS).
+  var scT = false;
+  addEventListener('scroll', function () {
+    if (scT) return; scT = true;
+    requestAnimationFrame(function () { scT = false; H.classList.toggle('scrolled', scrollY > 24); });
+  }, { passive: true });
 
   function iniciar() { armarPestanas(); armarAjustes(); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar); else iniciar();

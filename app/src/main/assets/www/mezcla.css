@@ -15,7 +15,8 @@ html[data-app], html[data-app][data-theme="dark"] {
   --color-fundamentacion: var(--F); --color-disciplinar: var(--D); --color-libre: var(--L);
   --dot: rgba(255,255,255,.09); --serif: 'Newsreader', Georgia, serif; --ui: 'Inter', system-ui, sans-serif;
   --sat: 0px; --sab: 0px; --sal: 0px; --sar: 0px;
-  --tab-h: 58px; --app-tabs-h: calc(var(--tab-h) + var(--sab));
+  --tab-h: 62px; --app-tabs-h: calc(var(--tab-h) + var(--sab) + 10px);
+  --glass2: rgba(28,28,32,.58); --glass-edge: rgba(255,255,255,.14); --glass-hi: rgba(255,255,255,.14); --lens: rgba(255,255,255,.13);
   font-size: 15px; scroll-behavior: auto !important;
 }
 html[data-app][data-theme="light"] {
@@ -27,6 +28,7 @@ html[data-app][data-theme="light"] {
   --ring: 0 0 0 3px rgba(0,0,0,.18);
   --F: #2f6fed; --D: #f06a00; --L: #1f9d5c; --N: #7c3aed;
   --dot: rgba(0,0,0,.10);
+  --glass2: rgba(255,255,255,.62); --glass-edge: rgba(0,0,0,.07); --glass-hi: rgba(255,255,255,.9); --lens: rgba(0,0,0,.07);
 }
 
 /* Lienzo: puntos, sin brillos, sin rebote de página web */
@@ -45,54 +47,71 @@ html[data-app] :is(h1, #ld-title, .modal-header h2, .modal-header h3, .info-card
   font-family: var(--serif) !important; font-weight: 500 !important; letter-spacing: -.02em !important;
 }
 
-/* Barra superior: compacta, pegada arriba, con espacio para la barra de estado */
+/* Parte de arriba: transparente, con título grande y controles flotantes de vidrio; al bajar, el título se encoge */
 html[data-app] header {
   position: sticky !important; top: 0 !important; z-index: 60 !important; max-width: none !important; min-height: 0 !important;
-  margin: 0 calc(-12px - var(--sar)) 12px calc(-12px - var(--sal)) !important;
-  padding: calc(var(--sat) + 8px) calc(14px + var(--sar)) 10px calc(16px + var(--sal)) !important;
-  border-radius: 0 !important; border: 0 !important; border-bottom: 1px solid var(--glass-line) !important; box-shadow: none !important;
-  background: var(--glass) !important; backdrop-filter: blur(22px) saturate(1.6); -webkit-backdrop-filter: blur(22px) saturate(1.6);
+  margin: 0 calc(-12px - var(--sar)) 6px calc(-12px - var(--sal)) !important;
+  padding: calc(var(--sat) + 10px) calc(14px + var(--sar)) 18px calc(16px + var(--sal)) !important;
+  border-radius: 0 !important; border: 0 !important; box-shadow: none !important; backdrop-filter: none !important;
+  background: linear-gradient(to bottom, var(--bg) 0%, var(--bg) calc(var(--sat) + 8px), color-mix(in srgb, var(--bg) 82%, transparent) 62%, transparent 100%) !important;
   display: flex !important; flex-wrap: wrap !important; align-items: center !important; justify-content: flex-start !important;
-  gap: 6px 10px !important; text-align: left !important; animation: none !important;
+  gap: 8px 10px !important; text-align: left !important; animation: none !important; pointer-events: none;
 }
-html[data-app] header h1 { font-size: 26px !important; line-height: 1.1 !important; margin: 0 !important; flex: 1 1 auto; display: flex; align-items: center; gap: 8px; }
+html[data-app] header > * { pointer-events: auto; }
+html[data-app] header h1 { font-size: 34px !important; line-height: 1.05 !important; margin: 0 !important; flex: 1 1 auto; display: flex; align-items: center; gap: 8px;
+  transition: font-size .32s cubic-bezier(.2,.8,.2,1); transform-origin: left center; }
+html[data-app].scrolled header h1 { font-size: 22px !important; }
 html[data-app] header :is(.fx-hside, .fx-tag, #nv-chip, .fx-cd, .theme-toggle, .fb-btn, .coffee-btn, .fx-open-btn),
 html[data-app] header .dt-switch:empty { display: none !important; }
-html[data-app] header .prog-chip { order: 5; font-size: 13px !important; padding: 5px 12px !important; min-height: 0 !important; margin: 0 !important; }
+html[data-app] header .prog-chip, #app-gear {
+  background: var(--glass2) !important; border: 1px solid var(--glass-edge) !important;
+  backdrop-filter: blur(20px) saturate(1.8); -webkit-backdrop-filter: blur(20px) saturate(1.8);
+  box-shadow: inset 0 1px 0 var(--glass-hi), 0 6px 18px rgba(0,0,0,.18) !important; color: var(--text) !important;
+}
+html[data-app] header .prog-chip { order: 5; font-size: 13px !important; padding: 7px 14px !important; min-height: 0 !important; margin: 0 !important; border-radius: 999px !important;
+  transition: transform .25s cubic-bezier(.34,1.4,.64,1); }
+html[data-app] header .prog-chip:active { transform: scale(.94); }
 html[data-app] header .dt-switch { order: 6; width: 100%; margin: 0 !important; }
 html[data-app] .nof-pill { font: 600 10px/1 var(--ui) !important; letter-spacing: .02em; padding: 4px 7px !important; }
-#app-gear { order: 2; width: 36px; height: 36px; border-radius: 50%; border: 0; background: var(--surface-2);
-  color: var(--text); display: grid; place-items: center; padding: 0; cursor: pointer; transition: transform .15s; }
-#app-gear:active { transform: scale(.9); }
+#app-gear { order: 2; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; padding: 0; cursor: pointer;
+  transition: transform .25s cubic-bezier(.34,1.4,.64,1); }
+#app-gear:active { transform: scale(.88) rotate(-20deg); }
 #app-gear svg { width: 19px; height: 19px; }
 
-/* Pestañas abajo, de borde a borde, en el mismo orden del lab */
+/* Pestañas abajo: barra flotante de vidrio, con un lente que se desliza a la pestaña activa (mismo orden del lab) */
+#app-fade { position: fixed; left: 0; right: 0; bottom: 0; height: calc(var(--sab) + 120px); z-index: 980; pointer-events: none;
+  background: linear-gradient(to top, var(--bg) 0%, color-mix(in srgb, var(--bg) 80%, transparent) 35%, transparent 100%); }
 html[data-app] .tabs#app-tabs {
-  position: fixed !important; left: 0 !important; right: 0 !important; bottom: 0 !important; top: auto !important; z-index: 990 !important;
-  margin: 0 !important; transform: none !important; width: auto !important; max-width: none !important;
-  display: grid !important; grid-template-columns: repeat(6, 1fr); gap: 0 !important;
-  padding: 6px calc(4px + var(--sar)) calc(6px + var(--sab)) calc(4px + var(--sal)) !important; height: var(--app-tabs-h) !important;
-  background: var(--glass) !important; backdrop-filter: blur(22px) saturate(1.6); -webkit-backdrop-filter: blur(22px) saturate(1.6);
-  border: 0 !important; border-top: 1px solid var(--glass-line) !important; border-radius: 0 !important; box-shadow: none !important;
-  overflow: visible !important; mask-image: none !important; -webkit-mask-image: none !important;
+  position: fixed !important; left: calc(14px + var(--sal)) !important; right: calc(14px + var(--sar)) !important; bottom: calc(var(--sab) + 10px) !important; top: auto !important;
+  z-index: 990 !important; margin: 0 auto !important; transform: none !important; width: auto !important; max-width: 560px !important;
+  display: grid !important; grid-template-columns: repeat(6, 1fr); gap: 0 !important; padding: 6px !important; height: var(--tab-h) !important;
+  background: var(--glass2) !important; backdrop-filter: blur(26px) saturate(1.9); -webkit-backdrop-filter: blur(26px) saturate(1.9);
+  border: 1px solid var(--glass-edge) !important; border-radius: 999px !important;
+  box-shadow: inset 0 1px 0 var(--glass-hi), 0 12px 34px rgba(0,0,0,.30) !important;
+  overflow: visible !important; mask-image: none !important; -webkit-mask-image: none !important; isolation: isolate;
 }
+html[data-app] #app-tabs .lens { position: absolute; top: 6px; bottom: 6px; left: 0; width: 0; border-radius: 999px; z-index: -1;
+  background: var(--lens); box-shadow: inset 0 1px 0 var(--glass-hi);
+  transition: transform .5s cubic-bezier(.34,1.32,.64,1), width .5s cubic-bezier(.34,1.32,.64,1); }
 html[data-app] #app-tabs .tab-btn {
   border: 0 !important; background: transparent !important; box-shadow: none !important; color: var(--text-dim) !important;
-  display: flex !important; flex-direction: column; align-items: center; justify-content: flex-start; gap: 3px;
-  padding: 0 !important; margin: 0 !important; border-radius: 0 !important; min-width: 0; height: 46px;
-  font: 600 10.5px/1.1 var(--ui) !important; letter-spacing: 0 !important; white-space: nowrap; transform: none !important;
+  display: flex !important; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  padding: 0 !important; margin: 0 !important; border-radius: 999px !important; min-width: 0; height: 100%;
+  font: 600 10px/1.1 var(--ui) !important; letter-spacing: 0 !important; white-space: nowrap; transform: none !important;
+  transition: color .25s;
 }
-html[data-app] #app-tabs .tab-btn .pill { width: 52px; height: 28px; border-radius: 14px; display: grid; place-items: center; transition: background .2s, transform .2s; }
-html[data-app] #app-tabs .tab-btn svg { width: 21px; height: 21px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+html[data-app] #app-tabs .tab-btn .pill { display: grid; place-items: center; transition: transform .35s cubic-bezier(.34,1.5,.64,1); }
+html[data-app] #app-tabs .tab-btn svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 html[data-app] #app-tabs .tab-btn.active { color: var(--text) !important; }
-html[data-app] #app-tabs .tab-btn.active .pill { background: var(--surface-2); }
 html[data-app] #app-tabs .tab-btn.active svg { stroke-width: 2.2; }
-html[data-app] #app-tabs .tab-btn:active .pill { transform: scale(.92); }
+html[data-app] #app-tabs .tab-btn.active .pill { transform: translateY(-1px) scale(1.06); }
+html[data-app] #app-tabs .tab-btn:active .pill { transform: scale(.86); }
 html[data-app] #app-tabs .tab-btn::before, html[data-app] #app-tabs .tab-btn::after,
 html[data-app] #app-tabs .tab-ink, html[data-app] #fx-dock, html[data-app] .tabs-tip, html[data-app] #fb-tip { display: none !important; }
 html[data-app] #app-tabs .tab-btn.tip-glow { animation: none !important; box-shadow: none !important; }
-html[data-app].landing #app-tabs, html[data-app].kb #app-tabs,
-html[data-app] body:has(.modal-overlay.active) #app-tabs, html[data-app] body:has(#app-set.on) #app-tabs, html[data-app] body:has(#app-hoja.on) #app-tabs { display: none !important; }
+html[data-app].landing :is(#app-tabs, #app-fade), html[data-app].kb :is(#app-tabs, #app-fade) { display: none !important; }
+html[data-app] body:is(:has(.modal-overlay.active), :has(#app-set.on), :has(#app-hoja.on)) #app-tabs { transform: translateY(calc(100% + 30px)) !important; }
+html[data-app] #app-tabs { transition: transform .4s cubic-bezier(.2,.8,.2,1) !important; }
 /* Lo que el lab fija abajo queda encima de las pestañas */
 html[data-app] :is(.focus-chip, .plan-toast, #fx-pomo) { bottom: calc(var(--app-tabs-h) + 12px) !important; z-index: 995 !important; }
 html[data-app].kb :is(.focus-chip, .plan-toast, #fx-pomo) { bottom: 12px !important; }
@@ -139,11 +158,11 @@ html[data-app] .cat-tag { color: var(--text-dim) !important; border-bottom-style
 
 /* Ventanas del lab como hojas desde abajo */
 html[data-app] .modal-overlay { background: rgba(0,0,0,.45) !important; backdrop-filter: none !important; z-index: 3500 !important; }
-html[data-app] .modal-overlay.active { align-items: flex-end !important; justify-content: center !important; padding: 0 !important; }
+html[data-app] .modal-overlay.active { align-items: flex-end !important; justify-content: center !important; padding: 0 calc(8px + var(--sar)) calc(var(--sab) + 8px) calc(8px + var(--sal)) !important; }
 html[data-app] .modal-overlay .modal-content {
-  position: relative; width: 100% !important; max-width: 640px !important; max-height: calc(92vh - var(--sat)) !important; margin: 0 !important;
-  border-radius: 28px 28px 0 0 !important; border: 0 !important; background: var(--sheet) !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
-  box-shadow: 0 -12px 40px rgba(0,0,0,.35) !important; padding: 26px calc(20px + var(--sar)) calc(22px + var(--sab)) calc(20px + var(--sal)) !important;
+  position: relative; width: 100% !important; max-width: 640px !important; max-height: calc(92vh - var(--sat) - var(--sab)) !important; margin: 0 !important;
+  border-radius: 32px !important; animation: appUp .42s cubic-bezier(.2,.9,.25,1) both !important; border: 0 !important; background: var(--sheet) !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+  box-shadow: 0 20px 60px rgba(0,0,0,.45) !important; padding: 26px 20px 22px !important;
   overflow-y: auto; overscroll-behavior: contain;
 }
 html[data-app] .modal-overlay .modal-content::before { content: ''; position: absolute; top: 8px; left: 50%; width: 38px; height: 5px; margin-left: -19px; border-radius: 3px; background: var(--border); }
@@ -163,14 +182,15 @@ html[data-app] .mm-sep { margin: 4px 8px !important; }
 html[data-app] ::selection { background: var(--primary-soft); }
 
 /* Hojas propias de la app: Ajustes, avisos y actualizador */
-#app-set, #app-hoja { position: fixed; inset: 0; z-index: 4000; display: none; align-items: flex-end; justify-content: center; background: rgba(0,0,0,.45); }
+#app-set, #app-hoja { position: fixed; inset: 0; z-index: 4000; display: none; align-items: flex-end; justify-content: center; background: rgba(0,0,0,.45);
+  padding: 0 calc(8px + var(--sar)) calc(var(--sab) + 8px) calc(8px + var(--sal)); }
 #app-hoja { z-index: 4100; }
 #app-set.on, #app-hoja.on { display: flex; animation: appFade .2s ease both; }
-#app-set .s, #app-hoja .s { position: relative; width: 100%; max-width: 640px; max-height: calc(92vh - var(--sat)); overflow: auto; overscroll-behavior: contain;
-  background: var(--sheet); color: var(--text); border-radius: 28px 28px 0 0;
-  padding: 10px calc(18px + var(--sar)) calc(24px + var(--sab)) calc(18px + var(--sal)); animation: appUp .34s cubic-bezier(.2,0,0,1) both;
+#app-set .s, #app-hoja .s { position: relative; width: 100%; max-width: 640px; max-height: calc(92vh - var(--sat) - var(--sab)); overflow: auto; overscroll-behavior: contain;
+  background: var(--sheet); color: var(--text); border-radius: 32px; box-shadow: 0 20px 60px rgba(0,0,0,.45);
+  padding: 10px 18px 22px; animation: appUp .42s cubic-bezier(.2,.9,.25,1) both;
   font-family: var(--ui); }
-@keyframes appUp { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes appUp { from { transform: translateY(calc(100% + 40px)) scale(.96); } to { transform: none; } }
 @keyframes appFade { from { background: rgba(0,0,0,0); } }
 :is(#app-set, #app-hoja) .grab { width: 38px; height: 5px; border-radius: 3px; background: var(--border); margin: 0 auto 14px; }
 #app-set .top { display: flex; align-items: center; gap: 12px; margin: 4px 2px 6px; }
@@ -217,3 +237,11 @@ html[data-app] ::selection { background: var(--primary-soft); }
 html[data-app].kb #app-toast { bottom: 14px; }
 @media print { #app-tabs, #app-gear, #app-set, #app-hoja, #app-toast { display: none !important; } html[data-app] body { background-image: none !important; } }
 @media (prefers-reduced-motion: reduce) { #app-set .s, #app-hoja .s, #app-set.on, #app-hoja.on { animation: none; } }
+
+/* Movimiento: cambio de pestaña con deslizamiento suave según la dirección, y respuesta al tocar */
+html[data-app] .view-section.active.app-in { animation: appTab .42s cubic-bezier(.2,.85,.25,1) both !important; }
+@keyframes appTab { from { opacity: 0; transform: translateX(calc(var(--dir, 1) * 26px)); } to { opacity: 1; transform: none; } }
+html[data-app] :is(.kpi, .info-card, .agrupacion-card, .hor-btn, .btn-reset, #app-set .row, #app-hoja .b) { transition: transform .3s cubic-bezier(.34,1.4,.64,1), background .2s; }
+html[data-app] :is(.kpi, .hor-btn, .btn-reset):active { transform: scale(.96); }
+html[data-app] .materia { transition: transform .3s cubic-bezier(.34,1.4,.64,1), background .25s, box-shadow .25s !important; }
+@media (prefers-reduced-motion: reduce) { html[data-app] .view-section.active.app-in { animation: none !important; } html[data-app] #app-tabs .lens { transition: none; } }

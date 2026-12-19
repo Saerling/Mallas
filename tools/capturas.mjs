@@ -17,7 +17,9 @@ for (const tema of ['dark', 'light']) {
     await p.evaluate(t => switchTab(t), tabs[i]); await p.waitForTimeout(900);
     await p.screenshot({ path: `capturas/${tema}-${i + 1}-${tabs[i]}.png` });
   }
-  await p.evaluate(() => switchTab('malla')); await p.waitForTimeout(500);
+  await p.evaluate(() => { switchTab('malla'); scrollTo(0, 520); }); await p.waitForTimeout(700);
+  await p.screenshot({ path: `capturas/${tema}-12-malla-abajo.png` });
+  await p.evaluate(() => scrollTo(0, 0)); await p.waitForTimeout(400);
   await p.evaluate(() => { const b = document.querySelector('.materia .dots-btn'); if (b) b.click(); }); await p.waitForTimeout(700);
   await p.screenshot({ path: `capturas/${tema}-7-materia.png` });
   await p.evaluate(() => { mallasBack(); document.getElementById('app-gear').click(); }); await p.waitForTimeout(500);

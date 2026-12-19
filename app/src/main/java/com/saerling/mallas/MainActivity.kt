@@ -67,6 +67,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
+        // Barras del sistema totalmente transparentes: sin franja detrás de la barra de gestos ni de la de estado.
+        @Suppress("DEPRECATION") run { window.statusBarColor = Color.TRANSPARENT; window.navigationBarColor = Color.TRANSPARENT }
+        if (android.os.Build.VERSION.SDK_INT >= 29) { window.isNavigationBarContrastEnforced = false; window.isStatusBarContrastEnforced = false }
         val loader = WebViewAssetLoader.Builder().addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this)).build()
         web = WebView(this).apply {
             setBackgroundColor(Color.TRANSPARENT)
@@ -167,7 +170,7 @@ class MainActivity : ComponentActivity() {
     fun setBars(dark: Boolean) = runOnUiThread {
         this.dark = dark
         val c = if (dark) Color.BLACK else Color.parseColor("#F5F5F7")
-        @Suppress("DEPRECATION") run { window.statusBarColor = c; window.navigationBarColor = c }
+        @Suppress("DEPRECATION") run { window.statusBarColor = Color.TRANSPARENT; window.navigationBarColor = Color.TRANSPARENT }
         window.decorView.setBackgroundColor(c)
         WindowCompat.getInsetsController(window, web).apply { isAppearanceLightStatusBars = !dark; isAppearanceLightNavigationBars = !dark }
     }
