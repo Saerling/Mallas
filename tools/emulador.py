@@ -19,6 +19,11 @@ def asegurar():
     # Si la app quedó atrás (un «atrás» de más), se vuelve a abrir sin perder el recorrido
     if 'com.saerling.mallas' not in sh('shell', 'dumpsys', 'window', 'windows').split('mCurrentFocus', 1)[-1][:200]:
         sh('shell', 'am', 'start', '-n', 'com.saerling.mallas/.MainActivity'); time.sleep(5)
+def esperar(rx, t=15):
+    for _ in range(t):
+        if buscar(rx): return True
+        time.sleep(1)
+    print('no apareció', rx); return False
 def tocar(rx, largo=False):
     asegurar()
     p = buscar(rx)
@@ -50,11 +55,11 @@ tocar(r'Buscar actualizaciones'); time.sleep(0.6); foto('07b-buscando'); time.sl
 tocar(r'Versión'); time.sleep(0.5)
 tocar(r'Respaldo de tu avance'); foto('07d-respaldo')
 sh('shell', 'input', 'keyevent', '4'); time.sleep(1)
-tocar(r'\| Ajustes$'); time.sleep(1); tocar(r'Novedades'); foto('07e-novedades')
-sh('shell', 'input', 'keyevent', '4'); time.sleep(1)
-sh('shell', 'input', 'keyevent', '4'); time.sleep(1)
+tocar(r'\| Ajustes$'); time.sleep(1); tocar(r'Novedades'); time.sleep(2); foto('07e-novedades')
+sh('shell', 'input', 'keyevent', '4'); time.sleep(1.5)
 # Ventana con recompensa: tema Nord a cambio del video de prueba de Google
-tocar(r'\| Ajustes$'); time.sleep(1); tocar(r'Tema Nord'); foto('07f-ventana')
+asegurar(); esperar(r'\| Ajustes$'); tocar(r'\| Ajustes$'); time.sleep(1.5); tocar(r'Tema Nord'); foto('07f-ventana')
+open(f'{OUT}/ventana.txt', 'w').write('\n'.join(t for t, _ in nodos()))
 if tocar(r'Ver video'):
     time.sleep(10); foto('07g-video'); time.sleep(32)
     for _ in range(3):
