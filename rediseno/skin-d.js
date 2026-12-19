@@ -51,7 +51,10 @@ window.SKIN = {
   },
   mini() {
     const hp = C.horPlan(), a = C.semActual();
-    if (hp.length) { const it = hp[0], b = it.g.bloques[0]; return `<button class="mini-p" data-act="tab" data-k="horario"><span class="mp-art"><i class="mk k-F"></i></span><span class="mp-t"><b>${esc(it.n)}</b><small>${C.DIAS[b.d]} ${b.h}–${b.f} · Grupo ${it.g.g}</small></span><span class="mp-go">${ic('chev', 18)}</span></button>`; }
+    if (hp.length) { const d = new Date(), now = ((d.getDay() + 6) % 7) * 24 + d.getHours(); let best = null;
+      hp.forEach(it => it.g.bloques.forEach(x => { const t = x.d * 24 + x.h, dl = (t - now + 168) % 168; if (!best || dl < best.dl) best = { it, x, dl }; }));
+      const { it, x: b } = best, m = C.all().find(z => z.cod && z.cod === it.cod);
+      return `<button class="mini-p" data-act="tab" data-k="horario"><span class="mp-art"><i class="mk k-${m ? C.catK(m) : 'L'}"></i></span><span class="mp-t"><b>${esc(it.n)}</b><small>Próxima clase · ${best.dl < 24 && b.d === (d.getDay() + 6) % 7 ? 'Hoy' : C.DIAS[b.d]} ${b.h}–${b.f}</small></span><span class="mp-go">${ic('chev', 18)}</span></button>`; }
     return `<button class="mini-p" data-act="tab" data-k="info"><span class="mp-art"><i class="sd ${a.despues ? 'off' : 'ok'}"></i></span><span class="mp-t"><b>${a.antes ? 'Clases desde el ' + C.fmt(C.pD(a.s.inicio)) : a.despues ? 'Clases terminadas' : 'Semana ' + a.semana + ' de ' + a.s.semanas}</b><small>Semestre ${esc(a.s.nombre)}</small></span><span class="mp-go">${ic('chev', 18)}</span></button>`;
   },
   after(tab) {
