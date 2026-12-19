@@ -120,7 +120,7 @@ class MainActivity : ComponentActivity() {
             webViewClient = object : WebViewClient() {
                 // Al recargar (cambio de carrera, respaldo), la página nueva vuelve a empezar: el modo nativo se activa de nuevo.
                 override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
-                    modoNativo = null; Est.capa = false; Est.menu = null; Est.foco = null
+                    modoNativo = null; Est.capa = false; Est.menu = null; Est.foco = null; Est.picker = null; Est.horDet = null
                 }
                 override fun onPageFinished(view: WebView, url: String) {
                     pushInsets()
@@ -183,6 +183,7 @@ class MainActivity : ComponentActivity() {
                 if (Est.menu != null) { Est.menu = null; web.evaluateJavascript("window.mallasNativo && mallasNativo.cerrarMenu()", null); return }
                 if (Est.foco != null) { Est.foco = null; return }
                 if (Est.picker != null) { Est.picker = null; return }
+                if (Est.horDet != null) { Est.horDet = null; return }
                 web.evaluateJavascript("window.mallasBack ? mallasBack() : false") { r ->
                     if (r != "true") { isEnabled = false; onBackPressedDispatcher.onBackPressed(); isEnabled = true }
                 }
@@ -341,6 +342,8 @@ class MainActivity : ComponentActivity() {
                 web.animate().alpha(1f).setDuration(180).withEndAction { if (modoNativo == false) pantalla.visibility = View.INVISIBLE }.start()
             } else pantalla.visibility = View.INVISIBLE
         }
+        if (!nativo || Est.tab != "calc") Est.picker = null
+        if (!nativo || Est.tab != "horario") Est.horDet = null
         if (!nativo || Est.tab != "malla") {
             Est.foco = null
             if (Est.menu != null) { Est.menu = null; web.evaluateJavascript("window.mallasNativo && mallasNativo.cerrarMenu()", null) }

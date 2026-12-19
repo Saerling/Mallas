@@ -706,6 +706,42 @@
       });
     } catch (e) { return []; }
   }
+  // Horario: planes, materias puestas, lista de materias con sus grupos del SIA y búsqueda
+  var horQ = '';
+  function horNativo() {
+    try {
+      var nm = function (x) { return typeof horN === 'function' ? horN(x) : String(x || '').toLowerCase(); };
+      var res = HOR_PLANES.map(horResumenPlan), usados = res.filter(function (r) { return r.n; });
+      var todas = {}; usados.forEach(function (r) { r.cods.forEach(function (c) { todas[c] = 1; }); });
+      var enTodos = Object.keys(todas).filter(function (c) { return usados.every(function (r) { return r.cods.has(c); }); });
+      var nom = function (c) { for (var i = 0; i < usados.length; i++) { var h = usados[i].l.find(function (x) { return x.codigo === c; }); if (h) return h.nombre; } return c; };
+      var mejor = usados.length > 1 ? usados.slice().sort(function (a, b) { return a.cruces - b.cruces || a.llenos - b.llenos || b.cred - a.cred; })[0].p : '';
+      var conf = horConflictos();
+      var dia = function (d) { var x = HOR_DIAS.find(function (k) { return k[0] === d; }); return x ? x[1] : d; };
+      var q = nm(horQ.trim());
+      return {
+        plan: horPlan, mejor: mejor, estado: texto($('hor-estado')), soloFav: !!horSoloFav, sinCruce: !!horSinCruce, pares: conf.pares,
+        planes: res.map(function (r) { return { p: r.p, n: r.n, cred: r.cred, cruces: r.cruces, llenos: r.llenos,
+          solo: usados.length > 1 ? Array.from(r.cods).filter(function (c) { return enTodos.indexOf(c) < 0; }).map(nom) : [] }; }),
+        items: horario.map(function (h) { return { key: h.key, codigo: h.codigo, nombre: h.nombre, grupo: h.grupo, profes: h.profes ? nomPropio(String(h.profes)) : '',
+          cupos: h.cupos == null ? -1 : h.cupos, ausente: !!h.ausente, cred: horCreditos(h), conf: conf.conf.has(h.key),
+          slots: (h.slots || []).map(function (x) { return { d: x.d, s: x.s, e: x.e, salon: x.salon || '', t: dia(x.d) + ' ' + horFmt(x.s) + '–' + horFmt(x.e) }; }) }; }),
+        lista: horListaTodas().map(function (e) {
+          var open = horOpen === e.codigo, gs = horGrupos[e.codigo];
+          return { codigo: e.codigo, nombre: e.nombre || e.codigo, open: open, err: horErr[e.codigo] || '', cargando: open && !gs && !horErr[e.codigo],
+            enHor: horario.some(function (h) { return h.codigo === e.codigo; }),
+            grupos: open && gs ? gs.map(function (g, i) {
+              var enHor = horario.some(function (h) { return h.key === g.key; });
+              return { i: i, key: g.key, grupo: g.grupo, profes: g.profes ? String(g.profes).split(/\s*,\s*/).map(nomPropio).join(', ') : 'No informado',
+                cupos: g.cupos == null ? -1 : g.cupos, sinHorario: !!g.sinHorario, enHor: enHor, fav: horFavs.has(g.key),
+                cruces: enHor ? [] : horCruces(g), slots: g.slots.map(function (x) { return dia(x.d) + ' ' + horFmt(x.s) + '–' + horFmt(x.e) + (x.salon ? ' · ' + x.salon : ''); }) };
+            }) : [] };
+        }),
+        busq: q ? horCatalogo().filter(function (c) { return nm(c.id + ' ' + c.nombre).indexOf(q) >= 0; }).slice(0, 25)
+          .map(function (c) { return { id: c.id, nombre: c.nombre, libre: c.libre ? 'Libre elección' : '' }; }) : []
+      };
+    } catch (e) { return null; }
+  }
   function estadoNativo() {
     var g = $('grid'); if (!g) return null;
     var gm = fn('getMatInfo'), lr = fn('linkReqs'), cn = fn('getCalcNota');
@@ -741,7 +777,7 @@
       prog: texto($('prog-nombre')), hint: texto(document.querySelector('#malla-view .hint')),
       plan: !!(window.MallaPlan && MallaPlan.on), links: !g.classList.contains('links-off'),
       landing: H.classList.contains('landing'), tab: (document.querySelector('.tab-btn.active') || { id: 'tab-malla' }).id.replace('tab-', ''),
-      prox: proximaInfo(), dark: H.getAttribute('data-theme') !== 'light', tema: temaNativo(), calc: calcNativo(), agr: agrNativo(), version: A ? String(A.version()) : ''
+      prox: proximaInfo(), dark: H.getAttribute('data-theme') !== 'light', tema: temaNativo(), calc: calcNativo(), agr: agrNativo(), hor: H.classList.contains('t-horario') || ($('horario-view') && $('horario-view').classList.contains('active')) ? horNativo() : null, version: A ? String(A.version()) : ''
     };
   }
   var envT = 0;
@@ -773,6 +809,23 @@
       upd: function (id, i, f, v) { updateMateria(id, i, f, v); enviarEstado(); },
       niv: function (on) { toggleNivelacion({ checked: !!on }); enviarEstado(); },
       nivNota: function (id, v) { updateNivNota(id, v); enviarEstado(); }
+    },
+    hor: {
+      q: function (t) { horQ = String(t || ''); enviarEstado(); },
+      plan: function (p) { horCambiarPlan(p); enviarEstado(); },
+      agregar: function (code) {
+        var c = horCatalogo().find(function (x) { return x.id === code; });
+        horListaAdd({ codigo: code, libre: c ? c.libre : '', nombre: c ? c.nombre : code }); horQ = ''; horToggle(code, true); enviarEstado();
+      },
+      abrir: function (code) { horToggle(code); enviarEstado(); },
+      quitarMateria: function (code) { horQuitarMateria(code); enviarEstado(); },
+      grupo: function (code, i) { horToggleGrupo(code, i); enviarEstado(); },
+      fav: function (code, key) { horFav(code, key); enviarEstado(); },
+      flag: function (f) { horSetFlag(horOpen, f); enviarEstado(); },
+      quitar: function (key) { horQuitar(key); enviarEstado(); },
+      refrescar: function () { horRefrescar(); enviarEstado(); },
+      vaciar: function () { horLimpiar(); enviarEstado(); },
+      reintentar: function (code) { horLoad(code, true); enviarEstado(); }
     },
     tocar: function (id) {
       var hc = fn('handleCardClick'), gc = fn('getCombinedState'), cp = fn('checkProgress');
@@ -813,6 +866,11 @@
   if (NAT) {
     H.classList.add('con-nativo');
     // Cada vez que la página vuelve a pintar la malla (aprobar, cambiar de carrera, plan, notas), la app se pone al día.
+    ['renderHorario', 'horRenderOpciones', 'horRenderGrupos'].forEach(function (n) {
+      var f = window[n]; if (typeof f === 'function') window[n] = function () { var r = f.apply(this, arguments); enviarEstado(); return r; };
+    });
+    var hEst = $('hor-estado');
+    if (hEst) new MutationObserver(function () { enviarEstado(); }).observe(hEst, { childList: true, characterData: true, subtree: true });
     var rmN = window.renderMalla;
     if (typeof rmN === 'function') window.renderMalla = function () { var r = rmN.apply(this, arguments); enviarEstado(); return r; };
     var landingN = null, fxN = '';
@@ -840,7 +898,10 @@
     // Avisos de la página que la app debe mostrar (por ejemplo «Aún no es el momento» al tocar una bloqueada).
     new MutationObserver(function (recs) {
       recs.forEach(function (r) { r.addedNodes.forEach(function (n) {
-        if (n.id === 'no-toast' && H.classList.contains('nativo')) A.aviso(JSON.stringify({ t: texto(n.querySelector('.no-title')), s: texto(n.querySelector('.no-sub')) }));
+        if (n.id === 'no-toast' && H.classList.contains('nativo')) {
+          var extra = Array.prototype.map.call(n.querySelectorAll('.cross-item'), function (x) { return texto(x); }).join(' · ');
+          A.aviso(JSON.stringify({ t: texto(n.querySelector('.no-title')), s: texto(n.querySelector('.no-sub')) + (extra ? ' ' + extra : '') }));
+        }
       }); });
     }).observe(document.body, { childList: true });
   }

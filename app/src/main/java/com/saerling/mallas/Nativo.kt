@@ -132,7 +132,7 @@ data class Prox(val hora: String, val cuando: String, val nombre: String, val cl
 data class Malla(val sems: List<Sem>, val kpis: List<Kpi>, val total: String, val perc: String, val pct: Float,
                  val acc: List<Acc>, val dt: List<Dt>, val prog: String, val hint: String, val plan: Boolean,
                  val links: Boolean, val landing: Boolean, val tab: String, val prox: Prox?, val dark: Boolean, val version: String,
-                 val tema: Tema = Tema(), val calc: Calc? = null, val agr: List<Agr> = emptyList()) {
+                 val tema: Tema = Tema(), val calc: Calc? = null, val agr: List<Agr> = emptyList(), val hor: Hor? = null) {
     val mats: Map<String, Mat> by lazy { sems.flatMap { s -> s.items.mapNotNull { (it as? MatItem)?.m } }.associateBy { it.id } }
 }
 data class MenuItem(val t: String, val l: String, val i: Int, val on: Boolean, val off: Boolean)
@@ -164,7 +164,8 @@ fun parseMalla(json: String): Malla? = runCatching {
         o.optBoolean("dark", true), o.optString("version"),
         o.optJSONObject("tema")?.let { t -> Tema(colorDe(t.optString("ok")), colorDe(t.optString("okOn")), colorDe(t.optString("req")),
             t.optDouble("radio", 0.0).toFloat(), t.optDouble("escala", 1.0).toFloat().coerceIn(0.8f, 1.4f)) } ?: Tema(),
-        o.optJSONObject("calc")?.let { parseCalc(it) }, o.optJSONArray("agr")?.let { parseAgr(it) } ?: emptyList())
+        o.optJSONObject("calc")?.let { parseCalc(it) }, o.optJSONArray("agr")?.let { parseAgr(it) } ?: emptyList(),
+        o.optJSONObject("hor")?.let { parseHor(it) })
 }.getOrNull()
 
 /** Lo que cambiaste en Personalizar y que también se ve en la Malla nativa. */
@@ -199,9 +200,10 @@ object Est {
     var kb by mutableStateOf(false)
     var version by mutableStateOf("")
     var upd by mutableStateOf("")
-    var picker by mutableStateOf<Pair<Long, Int>?>(null)   // elegir materia en Promedio: (semestre, fila)
+    var picker by mutableStateOf<Pair<Long, Int>?>(null)
+    var horDet by mutableStateOf<String?>(null)            // clase abierta en la semana del Horario   // elegir materia en Promedio: (semestre, fila)
     /** Al recrear la pantalla no quedan hojas ni paneles abiertos de antes. */
-    fun reiniciar() { drawer = false; menu = null; foco = null; capa = false; malla = null; upd = ""; picker = null }
+    fun reiniciar() { drawer = false; menu = null; foco = null; capa = false; malla = null; upd = ""; picker = null; horDet = null }
 }
 
 /** Lo que la interfaz le pide a la página (y al teléfono). */
@@ -301,7 +303,7 @@ object P {
 // Pantalla de la Malla (va DEBAJO de la página, que solo deja ver sus ventanas)
 // =================================================================================================
 /** Qué pestaña dibuja la app (las demás siguen siendo de la página, por ahora). */
-val NATIVAS = setOf("malla", "calc", "agrupaciones")
+val NATIVAS = setOf("malla", "calc", "agrupaciones", "horario")
 
 @Composable
 fun Pantalla(a: Acciones) {
@@ -311,6 +313,7 @@ fun Pantalla(a: Acciones) {
         when (t) {
             "calc" -> PantallaPromedio(m, a)
             "agrupaciones" -> PantallaPrograma(m, a)
+            "horario" -> PantallaHorario(m, a)
             else -> PantallaMalla(m, a)
         }
     }
@@ -608,7 +611,7 @@ val TAB_ICON = mapOf("malla" to P.malla, "calc" to P.calc, "agrupaciones" to P.a
 fun Capa(a: Acciones) {
     val pal = paleta()
     val m = Est.malla
-    val oculto = m == null || Est.picker != null || Est.capa || Est.foco != null || Est.kb || m?.landing == true || Est.menu != null
+    val oculto = m == null || Est.picker != null || Est.horDet != null || Est.capa || Est.foco != null || Est.kb || m?.landing == true || Est.menu != null
     Box(Modifier.fillMaxSize()) {
         // Mini barra y barra de pestañas
         AnimatedVisibility(!oculto, Modifier.align(Alignment.BottomCenter),
@@ -629,6 +632,7 @@ fun Capa(a: Acciones) {
         HojaFoco(pal, a)
         HojaMenu(pal, a)
         HojaMateriaCalc(pal, a)
+        HojaClase(m?.hor, pal, a)
         Ajustes(pal, a)
         Aviso(pal)
     }

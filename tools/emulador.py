@@ -40,6 +40,13 @@ tocar(r'^ \| Ajustes$|\| Ajustes'); foto('07-ajustes')
 sh('shell', 'input', 'keyevent', '4'); time.sleep(1)
 for i, tab in enumerate(['Promedio', 'Programa', 'Libre', 'Horario', 'Info']):
     if tocar(r'\| ' + tab + '$'): foto(f'{8 + i:02d}-{tab.lower()}')
+    if tab == 'Promedio':
+        # Un semestre con una materia y su nota
+        tocar(r'Añadir semestre'); time.sleep(1.5); tocar(r'Agregar materia'); time.sleep(1.5)
+        tocar(r'Elegir materia'); foto('08b-elegir')
+        tocar(r'Principios de Qu[ií]mica'); time.sleep(1.5)
+        if tocar(r'^Nota|\| Nota'): sh('shell', 'input', 'text', '4.2'); time.sleep(1.5)
+        sh('shell', 'input', 'keyevent', '4'); foto('08c-promedio-nota')
 tocar(r'\| Malla$'); foto('13-vuelta')
 tocar(r'\| Buscar materia'); time.sleep(1); foto('15-buscar')
 sh('shell', 'input', 'keyevent', '4'); time.sleep(1)
