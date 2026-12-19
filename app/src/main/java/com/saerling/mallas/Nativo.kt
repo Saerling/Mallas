@@ -259,16 +259,16 @@ fun ts(size: Int, w: Int = 400, c: Color, ls: Float = 0f, mono: Boolean = false,
     fontFeatureSettings = if (tnum) "tnum" else null)
 
 /** Título en serif; lo que va entre *asteriscos* sale en cursiva («Semestre *3*»). */
-@Composable fun TS(text: String, size: Int, c: Color, modifier: Modifier = Modifier, max: Int = Int.MAX_VALUE, align: TextAlign? = null, lh: Float = 0f) {
-    val a = androidx.compose.ui.text.buildAnnotatedString {
+@Composable fun TS(text: String, size: Int, c: Color, modifier: Modifier = Modifier, max: Int = Int.MAX_VALUE, align: TextAlign? = null, lh: Float = 0f, md: Boolean = true) {
+    val a = if (!md) androidx.compose.ui.text.AnnotatedString(text) else androidx.compose.ui.text.buildAnnotatedString {
         text.split('*').forEachIndexed { i, p -> if (i % 2 == 1) withStyle(androidx.compose.ui.text.SpanStyle(fontStyle = androidx.compose.ui.text.font.FontStyle.Italic)) { append(p) } else append(p) }
     }
     val st = TextStyle(fontFamily = Serif, fontSize = size.sp, color = c, letterSpacing = (-0.01f * size).sp,
-        lineHeight = if (lh > 0) lh.sp else (size * 1.08f).sp, textAlign = align ?: TextAlign.Unspecified)
+        lineHeight = if (lh > 0) lh.sp else (size * 1.15f).sp, textAlign = align ?: TextAlign.Unspecified)
     BasicText(a, modifier, st, maxLines = max, overflow = TextOverflow.Ellipsis)
 }
 /** «Semestre 3» → «Semestre *3*» para que el número salga en cursiva. */
-fun cursivaFinal(t: String): String { val s = t.trim(); val i = s.lastIndexOf(' '); return if (i < 0) s else s.substring(0, i + 1) + "*" + s.substring(i + 1) + "*" }
+fun cursivaFinal(t: String): String { val s = t.replace("*", "").trim(); val i = s.lastIndexOf(' '); return if (i < 0) s else s.substring(0, i + 1) + "*" + s.substring(i + 1) + "*" }
 
 @Composable fun T(text: String, style: TextStyle, modifier: Modifier = Modifier, max: Int = Int.MAX_VALUE, align: TextAlign? = null) =
     BasicText(text, modifier, style.let { if (align != null) it.copy(textAlign = align) else it }, maxLines = max, overflow = TextOverflow.Ellipsis)
@@ -799,7 +799,7 @@ fun HojaFoco(pal: Pal, a: Acciones) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 44.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Eyebrow("Conexiones", pal.faint)
                     Spacer(Modifier.height(4.dp))
-                    TS(mostrar.n, 27, pal.text, max = 2, align = TextAlign.Center)
+                    TS(mostrar.n, 27, pal.text, max = 2, align = TextAlign.Center, md = false)
                 }
                 Box(Modifier.align(Alignment.TopEnd)) { Redondo(P.cerrar, pal, 36.dp, "Cerrar") { Est.foco = null } }
             }
@@ -891,7 +891,7 @@ fun HojaMenu(pal: Pal, a: Acciones) {
         if (mostrar != null) {
             Eyebrow("Materia", pal.faint)
             Spacer(Modifier.height(6.dp))
-            TS(mostrar.n, 28, pal.text, max = 3)
+            TS(mostrar.n, 28, pal.text, max = 3, md = false)
             Spacer(Modifier.height(12.dp))
             Column(Modifier.clip(RoundedCornerShape(20.dp)).background(pal.surface2)) {
                 mostrar.items.forEach { it ->
