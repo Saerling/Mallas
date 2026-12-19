@@ -115,10 +115,10 @@
     };
     // La pestaña activa queda marcada en <html> (t-malla, t-info…) para mostrar u ocultar cosas por pestaña.
     var marcar = function () { var k = activa(); orden.forEach(function (t) { H.classList.toggle('t-' + t, t === k); var b = $('tab-' + t); if (b) b.setAttribute('aria-selected', t === k ? 'true' : 'false'); }); if (tabs.offsetWidth) moverLente(); };
-    var sw = window.switchTab;
+    var sw = window.switchTab, enVT = false;
     if (typeof sw === 'function') window.switchTab = function (t) {
       var antes = activa(), r = sw.apply(this, arguments), v = $(t + '-view');
-      if (v && t !== antes) {
+      if (v && t !== antes && !enVT) {
         v.style.setProperty('--dir', orden.indexOf(t) > orden.indexOf(antes) ? 1 : -1);
         v.classList.remove('app-in'); void v.offsetWidth; v.classList.add('app-in');
         setTimeout(function () { v.classList.remove('app-in'); }, 500);
@@ -127,6 +127,17 @@
     };
     // Toque en una pestaña: vibración corta (solo cuando la tocas tú).
     tabs.addEventListener('click', function (e) { if (A && e.target.closest('.tab-btn')) try { A.vibrate(8); } catch (x) {} });
+    // Al tocar una pestaña, el cambio usa la transición nativa del navegador (deslizamiento con resorte), si la tiene.
+    var quieto = matchMedia('(prefers-reduced-motion: reduce)');
+    tabs.addEventListener('click', function (e) {
+      var b = e.target.closest('.tab-btn'); if (!b || !document.startViewTransition || quieto.matches) return;
+      var t = b.id.replace('tab-', ''), antes = activa(); if (t === antes || orden.indexOf(t) < 0) return;
+      e.stopPropagation();
+      H.style.setProperty('--vt-dir', orden.indexOf(t) > orden.indexOf(antes) ? 1 : -1);
+      if (A) try { A.vibrate(8); } catch (x) {}
+      try { document.startViewTransition(function () { enVT = true; try { window.switchTab(t); } finally { enVT = false; } }); }
+      catch (x) { window.switchTab(t); }
+    }, true);
     // Recoloca el lente cuando la barra cambia de tamaño o vuelve a verse (portada, teclado, giro); la primera vez sin deslizar.
     var primera = true;
     var colocar = function () {
@@ -343,6 +354,7 @@
         if (t.id === 'app-set' || t.id === 'app-hoja' || t.id === 'fx-cmd' || (t.classList && t.classList.contains('modal-overlay'))) { sync(); return; }
       }
     }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'] });
+    new MutationObserver(vestirFoco).observe(document.body, { childList: true });
     sync();
   }
 
@@ -375,89 +387,63 @@
   document.addEventListener('contextmenu', function (e) { if (e.target.closest && e.target.closest('#grid .materia')) e.preventDefault(); }, true);
 
   function fn(n) { return typeof window[n] === 'function' ? window[n] : null; }
-  function estadoDe(id) {
-    var gc = fn('getCombinedState'), cp = fn('checkProgress');
-    var st = gc ? gc(id) : '';
-    if (st === 'approved') return 'ok';
-    if (st === 'failed') return 'failed';
-    var p = cp ? cp(id) : null;
-    return p && p.status === 'ready' ? 'ready' : p && p.status === 'partial' ? 'partial' : 'locked';
-  }
-  function todas() {
-    var out = [];
-    try { if (typeof nivelacionMaterias !== 'undefined' && Array.isArray(nivelacionMaterias)) nivelacionMaterias.forEach(function (m) { out.push({ m: m, sem: 0 }); }); } catch (e) {}
-    try { if (typeof data !== 'undefined' && Array.isArray(data)) data.forEach(function (s) { (s.mat || []).forEach(function (m) { out.push({ m: m, sem: s.sem }); }); }); } catch (e) {}
-    return out;
-  }
-  var hojaRO = null;
+  // Dejar presionada una materia = lo mismo que la malla web al enfocar una materia: se oscurece el resto
+  // y se ven las líneas de lo que necesita y lo que abre (aunque las líneas estén apagadas). Abajo, una hoja con el resumen.
   function hojaMateria(id) {
-    var gm = fn('getMatInfo'), ar = fn('allReqs'), rn = fn('reqNombre'), ro = fn('reqOk'), vs = fn('getVisualStats');
-    var m = gm ? gm(id) : null; if (!m) return;
-    var lista = todas(), aqui = null;
-    lista.forEach(function (x) { if (x.m.id === id) aqui = x; });
-    var stats = vs ? vs() : null;
-    var val = function (mm, r) { return (mm.rv || []).indexOf(r) >= 0 && (mm.r || []).indexOf(r) < 0; };
-    var nombre = function (x) { var g = gm ? gm(x) : null; return g ? g.n : (rn ? rn(x, m) : x); };
-    // Requisitos: materias (con "A o B"), y créditos aprobados o disciplinares
-    var conNiv = function (mm) { var rs = (ar ? ar(mm) : []).filter(function (r, i, a) { return a.indexOf(r) === i; });
-      var niv = false; try { niv = typeof hasNivelacion !== 'undefined' && hasNivelacion; } catch (e) {}
-      if ((mm.id === 'CD' || mm.siaId === '1000004') && niv && rs.indexOf('niv_mat') < 0) rs.push('niv_mat');
-      return rs; };
-    var reqs = conNiv(m).map(function (r) {
-      var v = val(m, r), k = /^(CRED|DISC)_(\d+)$/.exec(r);
-      if (k) return { t: rn ? rn(r, m) : r, cls: (stats && ro && ro(r, stats)) ? 'ok' : 'locked', v: v, nv: true };
-      var alt = r.split('|');
-      if (alt.length > 1) return { t: alt.map(nombre).join(' o '), cls: (ro && stats && ro(r, stats)) ? 'ok' : 'locked', v: v };
-      return { id: r, t: nombre(r), cls: estadoDe(r), v: v };
+    var pf = fn('pinFocus'); if (!pf) return;
+    if (!H.classList.contains('t-malla') && window.switchTab) switchTab('malla');
+    pf(id);
+    var c = document.querySelector('#grid .materia[data-id="' + (window.CSS && CSS.escape ? CSS.escape(id) : id) + '"]');
+    if (c) {
+      var r = c.getBoundingClientRect(), meta = innerHeight * 0.36;
+      scrollTo({ top: Math.max(0, scrollY + r.top + r.height / 2 - meta), behavior: 'smooth' });
+    }
+  }
+  // La hoja del foco (la crea la página): cuenta lo que necesita y lo que abre, y se puede bajar con el dedo.
+  function vestirFoco() {
+    var f = $('focus-chip'); H.classList.toggle('app-focus', !!f); pausarLineas();
+    if (!f || f.dataset.app) return; f.dataset.app = '1';
+    f.setAttribute('role', 'dialog'); f.setAttribute('aria-label', 'Conexiones de la materia');
+    var q = document.querySelectorAll('#grid .materia.rel-req').length, o = document.querySelectorAll('#grid .materia.rel-open').length;
+    var is = f.querySelectorAll('i');
+    if (is.length === 2) { is[0].textContent = 'Necesitas ' + q; is[1].textContent = 'Abre ' + o; }
+    arrastrable(f, function () { var u = fn('unpinFocus'); if (u) u(); });
+  }
+
+  /* ---------- Hojas que siguen el dedo: se bajan con impulso y vuelven con resorte ---------- */
+  function arrastrable(panel, cerrar) {
+    var d = null;
+    panel.addEventListener('pointerdown', function (e) {
+      if (e.pointerType === 'mouse' || e.target.closest('input, textarea, select, .prog')) return;
+      var sc = e.target.closest('.s, .modal-content');
+      d = { y: e.clientY, x: e.clientX, t: Date.now(), dy: 0, on: false, top: sc ? sc.scrollTop : 0, pts: [] };
     });
-    // Lo que abre: materias que la piden
-    var abre = [];
-    lista.forEach(function (x) {
-      var rs = conNiv(x.m);
-      for (var i = 0; i < rs.length; i++) if (rs[i].split('|').indexOf(id) >= 0) { abre.push({ id: x.m.id, t: x.m.n, cls: estadoDe(x.m.id), v: val(x.m, rs[i]) }); break; }
+    panel.addEventListener('pointermove', function (e) {
+      if (!d) return;
+      var dy = e.clientY - d.y, dx = e.clientX - d.x;
+      if (!d.on) {
+        if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy)) { d = null; return; }
+        if (Math.abs(dy) < 8) return;
+        if (dy < 0 || d.top > 0) { d = null; return; }     // hacia arriba, o con el contenido desplazado: es desplazarse
+        d.on = true; panel.style.transition = 'none';
+      }
+      d.dy = dy > 0 ? dy : dy * 0.18;                      // hacia arriba cuesta (como en iOS)
+      d.pts.push([Date.now(), e.clientY]); if (d.pts.length > 5) d.pts.shift();
+      panel.style.transform = 'translateY(' + d.dy + 'px)';
     });
-    var chip = function (c, lado, i) {
-      var tag = c.id ? 'button type="button" data-mx="' + esc(c.id) + '"' : 'span';
-      return '<' + tag + ' class="mx-c ' + c.cls + (c.v ? ' val' : '') + '" data-l="' + lado + i + '"><i aria-hidden="true"></i>' + esc(c.t) + (c.v && !c.nv && c.id ? ' · por validar' : '') + '</' + (c.id ? 'button' : 'span') + '>';
+    var soltar = function () {
+      if (!d) return; var x = d; d = null; if (!x.on) return;
+      var v = 0; if (x.pts.length > 1) { var a = x.pts[0], b = x.pts[x.pts.length - 1]; v = (b[1] - a[1]) / Math.max(1, b[0] - a[0]); }
+      if (x.dy > panel.offsetHeight * 0.32 || v > 0.55) {
+        panel.style.transition = 'transform .24s cubic-bezier(.23,1,.32,1)'; panel.style.transform = 'translateY(110%)';
+        setTimeout(function () { cerrar(true); panel.style.transition = ''; panel.style.transform = ''; }, 230);
+      } else {
+        panel.style.transition = 'transform var(--spring-t) var(--spring)'; panel.style.transform = '';
+      }
     };
-    var est = estadoDe(id), ESTT = { ok: 'Aprobada', failed: 'Reprobada', ready: 'Disponible', partial: 'Parcial', locked: 'Bloqueada' };
-    var eb = (aqui ? (aqui.sem === 0 ? 'Nivelación' : 'Semestre ' + aqui.sem) + ' · ' : '') + m.c + ' créditos' + (m.cat && !(aqui && aqui.sem === 0 && m.cat === 'Nivelación') ? ' · ' + m.cat : '');
-    var html = '<p class="mx-eb">' + esc(eb) + '</p>' +
-      '<div class="mx-g">' +
-        '<svg aria-hidden="true"></svg>' +
-        '<p class="mx-l">Necesitas</p>' +
-        (reqs.length ? '<div class="mx-row">' + reqs.map(function (c, i) { return chip(c, 'q', i); }).join('') + '</div>' : '<p class="mx-none">Sin requisitos registrados</p>') +
-        '<div class="mx-gap"></div>' +
-        '<div class="mx-me" data-l="me"><small>' + ESTT[est] + '</small><b>' + esc(m.n) + '</b></div>' +
-        '<div class="mx-gap"></div>' +
-        '<p class="mx-l">Abre</p>' +
-        (abre.length ? '<div class="mx-row">' + abre.map(function (c, i) { return chip(c, 'a', i); }).join('') + '</div>' : '<p class="mx-none">No abre otras materias</p>') +
-      '</div>' +
-      '<div class="mx-foot"><button type="button" class="b sec" data-mx-ver>Ver en la malla</button></div>';
-    var h = hoja(html);
-    h.setAttribute('aria-label', 'Requisitos y lo que abre ' + m.n);
-    h.querySelectorAll('[data-mx]').forEach(function (b) { b.onclick = function () { hojaMateria(b.getAttribute('data-mx')); }; });
-    h.querySelector('[data-mx-ver]').onclick = function () { cerrarHoja(false); var pf = fn('pinFocus'); if (pf) { if (window.switchTab) switchTab('malla'); setTimeout(function () { pf(id); }, 60); } };
-    var dibujar = function () { lineasMateria(h, reqs.length, abre.length, reqs, abre); };
-    requestAnimationFrame(function () { requestAnimationFrame(dibujar); });
-    if (window.ResizeObserver) { if (hojaRO) hojaRO.disconnect(); hojaRO = new ResizeObserver(dibujar); hojaRO.observe(h.querySelector('.mx-g')); }
+    panel.addEventListener('pointerup', soltar); panel.addEventListener('pointercancel', soltar);
   }
-  // Líneas como un recorrido de paradero: un tronco a la izquierda que baja de los requisitos a la materia
-  // y de la materia a lo que abre, con una parada por cada una.
-  function lineasMateria(h, nq, na, reqs, abre) {
-    var g = h.querySelector('.mx-g'), svg = g && g.querySelector('svg'), me = g && g.querySelector('[data-l="me"]'); if (!svg || !me) return;
-    var R = g.getBoundingClientRect(), M = me.getBoundingClientRect(), X = 12, out = '';
-    var mid = function (el) { var b = el.getBoundingClientRect(); return { y: b.top + b.height / 2 - R.top, x: b.left - R.left }; };
-    var nodo = mid(me), qs = [], as = [], i;
-    for (i = 0; i < nq; i++) { var q = g.querySelector('[data-l="q' + i + '"]'); if (q) qs.push({ p: mid(q), v: reqs[i].v }); }
-    for (i = 0; i < na; i++) { var a = g.querySelector('[data-l="a' + i + '"]'); if (a) as.push({ p: mid(a), v: abre[i].v }); }
-    if (qs.length) out += '<path class="in" d="M' + X + ' ' + qs[0].p.y + ' V' + nodo.y + '"/>';
-    if (as.length) out += '<path class="out" d="M' + X + ' ' + nodo.y + ' V' + as[as.length - 1].p.y + '"/>';
-    qs.forEach(function (c) { out += '<path class="in' + (c.v ? ' val' : '') + '" d="M' + X + ' ' + c.p.y + ' H' + (c.p.x - 2) + '"/><circle class="in" cx="' + X + '" cy="' + c.p.y + '" r="4"/>'; });
-    as.forEach(function (c) { out += '<path class="out' + (c.v ? ' val' : '') + '" d="M' + X + ' ' + c.p.y + ' H' + (c.p.x - 2) + '"/><circle class="out" cx="' + X + '" cy="' + c.p.y + '" r="4"/>'; });
-    out += '<path class="me" d="M' + X + ' ' + nodo.y + ' H' + (nodo.x - 2) + '"/><circle class="me" cx="' + X + '" cy="' + nodo.y + '" r="7"/>';
-    svg.innerHTML = out;
-  }
+
 
 
   /* ---------- Barras del teléfono (de borde a borde) ---------- */
@@ -481,13 +467,21 @@
     var prev = hojaCierre; hojaCierre = null; if (prev && h.classList.contains('on')) prev(true);
     hojaCierre = alCerrar || null;
     h.removeAttribute('data-kind');
+    clearTimeout(hojaT); h.classList.remove('cerrando');
     h.innerHTML = '<div class="s"><div class="grab"></div>' + html + '</div>';
     h.classList.add('on');
+    var sh = h.querySelector('.s');
+    if (sh.scrollHeight <= sh.clientHeight + 2) sh.style.touchAction = 'none';
+    arrastrable(sh, function (yaSalio) { cerrarHoja(true, yaSalio); });
     return h;
   }
-  function cerrarHoja(porFuera) {
+  var hojaT;
+  function cerrarHoja(porFuera, yaSalio) {
     var h = $('app-hoja'); if (!h || !h.classList.contains('on')) return false;
-    h.classList.remove('on');
+    if (h.classList.contains('cerrando')) return true;
+    // Sale hacia abajo; el aviso queda respondido de una vez.
+    if (yaSalio) h.classList.remove('on');
+    else { h.classList.add('cerrando'); clearTimeout(hojaT); hojaT = setTimeout(function () { h.classList.remove('on', 'cerrando'); }, 200); }
     var f = hojaCierre; hojaCierre = null; if (f) f(porFuera);
     return true;
   }
@@ -565,6 +559,7 @@
     if (cerrarHoja(true)) return true;
     var s = $('app-set'); if (s && s.classList.contains('on')) { cerrarAjustes(); return true; }
     if ($('materia-menu') && window.closeMateriaMenu) { closeMateriaMenu(); return true; }
+    if ($('focus-chip') && window.unpinFocus) { unpinFocus(); return true; }
     var cmd = $('fx-cmd'); if (cmd && cmd.classList.contains('on')) { cmd.classList.remove('on'); return true; }
     var abiertos = document.querySelectorAll('.modal-overlay.active');
     if (abiertos.length) {
@@ -599,7 +594,7 @@
   // Con las líneas apagadas, sus animaciones (que siguen corriendo aunque no se vean) se pausan.
   function pausarLineas() {
     var g = $('grid'); if (!g) return;
-    var off = g.classList.contains('links-off');
+    var off = g.classList.contains('links-off') && !g.classList.contains('has-focus');
     g.querySelectorAll('svg').forEach(function (v) { try { if (off) v.pauseAnimations(); else v.unpauseAnimations(); } catch (e) {} });
   }
   function envolverLineas() {

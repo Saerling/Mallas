@@ -63,6 +63,19 @@ class MainActivity : ComponentActivity() {
         toastJs(if (ok) "Archivo guardado" else "No pude guardar el archivo")
     }
 
+    /** Pide la frecuencia de pantalla más alta que tenga el celular (90 o 120 Hz) para que todo se mueva más suave. */
+    private fun pedirMaximaFrecuencia() {
+        runCatching {
+            @Suppress("DEPRECATION")
+            val d = (if (android.os.Build.VERSION.SDK_INT >= 30) display else windowManager.defaultDisplay) ?: return
+            val actual = d.mode
+            val mejor = d.supportedModes
+                .filter { it.physicalWidth == actual.physicalWidth && it.physicalHeight == actual.physicalHeight }
+                .maxByOrNull { it.refreshRate } ?: return
+            window.attributes = window.attributes.apply { preferredDisplayModeId = mejor.modeId }
+        }
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -80,6 +93,9 @@ class MainActivity : ComponentActivity() {
             settings.setSupportZoom(false)
             settings.textZoom = 100
             overScrollMode = WebView.OVER_SCROLL_NEVER
+            // Fluidez: el navegador interno pinta por adelantado lo que está fuera de la pantalla y tiene prioridad alta.
+            settings.offscreenPreRaster = true
+            setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, true)
             addJavascriptInterface(Bridge(this@MainActivity), "MallasApp")
             webChromeClient = object : WebChromeClient() {
                 // Avisos de la página (alert, confirm, prompt) como hojas de la app, no como el diálogo del sistema.
@@ -124,6 +140,7 @@ class MainActivity : ComponentActivity() {
         // (--sat, --sab…) para dejarles espacio con su propio fondo. El teclado sí encoge la vista.
         root = FrameLayout(this).apply { addView(web, FrameLayout.LayoutParams(-1, -1)) }
         setContentView(root)
+        pedirMaximaFrecuencia()
         ViewCompat.setOnApplyWindowInsetsListener(root) { v, i ->
             val bars = i.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
             val ime = i.getInsets(WindowInsetsCompat.Type.ime())
