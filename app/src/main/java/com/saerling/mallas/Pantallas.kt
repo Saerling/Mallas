@@ -121,14 +121,14 @@ import androidx.compose.ui.text.input.KeyboardType
 // Promedio (calculadora histórica) y Programa (agrupaciones), nativos. La página sigue haciendo las cuentas.
 // =================================================================================================
 
-data class NivItem(val id: String, val n: String, val c: String, val nota: String, val ing: Boolean)
-data class CalcMat(val mid: String, val nombre: String, val nota: String, val creds: String, val custom: Boolean, val fijo: Boolean)
-data class CalcSem(val id: Long, val papi: String, val mats: List<CalcMat>)
-data class OpMat(val id: String, val n: String, val c: String)
-data class OpSem(val sem: String, val mats: List<OpMat>)
-data class Calc(val papa: String, val creds: String, val nivHay: Boolean, val nivOn: Boolean, val niv: List<NivItem>, val sems: List<CalcSem>, val ops: List<OpSem>)
-data class AgrMat(val id: String, val n: String, val c: String, val ob: Boolean, val nosia: Boolean, val ok: Boolean)
-data class Agr(val t: String, val tipo: String, val texto: String, val nota: String, val req: String, val obl: String, val opt: String, val mats: List<AgrMat>)
+@androidx.compose.runtime.Immutable data class NivItem(val id: String, val n: String, val c: String, val nota: String, val ing: Boolean)
+@androidx.compose.runtime.Immutable data class CalcMat(val mid: String, val nombre: String, val nota: String, val creds: String, val custom: Boolean, val fijo: Boolean)
+@androidx.compose.runtime.Immutable data class CalcSem(val id: Long, val papi: String, val mats: List<CalcMat>)
+@androidx.compose.runtime.Immutable data class OpMat(val id: String, val n: String, val c: String)
+@androidx.compose.runtime.Immutable data class OpSem(val sem: String, val mats: List<OpMat>)
+@androidx.compose.runtime.Immutable data class Calc(val papa: String, val creds: String, val nivHay: Boolean, val nivOn: Boolean, val niv: List<NivItem>, val sems: List<CalcSem>, val ops: List<OpSem>)
+@androidx.compose.runtime.Immutable data class AgrMat(val id: String, val n: String, val c: String, val ob: Boolean, val nosia: Boolean, val ok: Boolean)
+@androidx.compose.runtime.Immutable data class Agr(val t: String, val tipo: String, val texto: String, val nota: String, val req: String, val obl: String, val opt: String, val mats: List<AgrMat>)
 
 private fun <T> JSONArray?.lista(f: (JSONObject) -> T): List<T> = if (this == null) emptyList() else (0 until length()).mapNotNull { optJSONObject(it)?.let(f) }
 
@@ -155,16 +155,21 @@ private const val BORRAR = "M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2
 @Composable fun Campo(valor: String, pal: Pal, ph: String, modifier: Modifier = Modifier, num: Boolean = false, soloLectura: Boolean = false, max: Int = 60, onCambio: (String) -> Unit) {
     var txt by remember { mutableStateOf(valor) }
     var foco by remember { mutableStateOf(false) }
-    LaunchedEffect(valor, foco) { if (!foco) txt = valor }
+    var enviado by remember { mutableStateOf(valor) }
+    val cambio by androidx.compose.runtime.rememberUpdatedState(onCambio)
+    fun enviar() { if (txt != enviado) { enviado = txt; cambio(txt) } }
+    LaunchedEffect(valor, foco) { if (!foco) { txt = valor; enviado = valor } }
+    // Se manda a la página cuando dejas de escribir un momento (no en cada letra): menos trabajo, sin trabas
+    LaunchedEffect(txt) { if (txt != enviado) { kotlinx.coroutines.delay(280); enviar() } }
     BasicTextField(txt, { v ->
-            val limpio = if (num) v.replace(',', '.').filter { it.isDigit() || it == '.' }.take(5) else v.take(max)
-            txt = limpio; onCambio(limpio)
+            txt = if (num) v.replace(',', '.').filter { it.isDigit() || it == '.' }.take(5) else v.take(max)
         },
         modifier.clip(RoundedCornerShape(12.dp)).background(if (soloLectura) Color.Transparent else pal.chip)
             .border(1.dp, if (soloLectura) pal.border else Color.Transparent, RoundedCornerShape(12.dp))
-            .onFocusChanged { foco = it.isFocused }.padding(horizontal = 12.dp, vertical = 13.dp),
+            .onFocusChanged { if (!it.isFocused && foco) enviar(); foco = it.isFocused }.padding(horizontal = 12.dp, vertical = 13.dp),
         readOnly = soloLectura, singleLine = true, textStyle = ts(15, 500, if (soloLectura) pal.dim else pal.text, mono = num),
         keyboardOptions = KeyboardOptions(keyboardType = if (num) KeyboardType.Decimal else KeyboardType.Text, imeAction = ImeAction.Done),
+        keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { enviar(); defaultKeyboardAction(ImeAction.Done) }),
         cursorBrush = SolidColor(pal.text),
         decorationBox = { inner -> Box { if (txt.isEmpty()) T(ph, ts(15, 400, pal.faint), max = 1); inner() } })
 }

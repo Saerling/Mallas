@@ -53,15 +53,16 @@ object Updater {
     fun due(ctx: Context): Boolean {
         val p = ctx.getSharedPreferences("mallas", Context.MODE_PRIVATE)
         val last = p.getLong("updCheck", 0)
-        if (System.currentTimeMillis() - last < EVERY) return false
-        p.edit().putLong("updCheck", System.currentTimeMillis()).apply()
-        return true
+        return System.currentTimeMillis() - last >= EVERY
     }
+    /** Se anota solo cuando la consulta salió bien (sin internet, vuelve a intentar la próxima vez). */
+    fun revisado(ctx: Context) = ctx.getSharedPreferences("mallas", Context.MODE_PRIVATE).edit().putLong("updCheck", System.currentTimeMillis()).apply()
 
     fun canInstall(ctx: Context) = ctx.packageManager.canRequestPackageInstalls()
 
     fun askInstallPermission(ctx: Context) {
-        ctx.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${ctx.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        runCatching { ctx.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${ctx.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            .onFailure { runCatching { ctx.startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
     }
 
     /** Descarga el APK y, al terminar, avisa con la dirección del archivo para instalarlo. */
@@ -76,7 +77,7 @@ object Updater {
             .setMimeType("application/vnd.android.package-archive")
             .setDestinationInExternalFilesDir(app, Environment.DIRECTORY_DOWNLOADS, "Mallas-${r.name}.apk")
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE)
-        val id = dm.enqueue(req)
+        val id = runCatching { dm.enqueue(req) }.getOrElse { return false }
         activeId = id
         val rx = object : BroadcastReceiver() {
             override fun onReceive(c: Context, i: Intent) {
@@ -108,6 +109,6 @@ object Updater {
     }
 
     fun install(ctx: Context, uri: Uri) {
-        ctx.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+        runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)) }
     }
 }

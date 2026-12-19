@@ -1,3 +1,4 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 package com.saerling.mallas
 
 import androidx.compose.animation.core.animateFloatAsState
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -44,16 +46,16 @@ import org.json.JSONObject
 // Cada toque se le pasa al elemento real de la página, así ninguna función se pierde.
 // =================================================================================================
 
-data class IAcc(val t: String, val id: String, val on: Boolean, val dis: Boolean, val tel: Boolean, val url: Boolean, val cp: String)
-data class IBloque(val k: String, val t: String = "", val id: String = "", val c: String = "", val on: Boolean = false, val past: Boolean = false, val ok: Boolean = false,
+@androidx.compose.runtime.Immutable data class IAcc(val t: String, val id: String, val on: Boolean, val dis: Boolean, val tel: Boolean, val url: Boolean, val cp: String)
+@androidx.compose.runtime.Immutable data class IBloque(val k: String, val t: String = "", val id: String = "", val c: String = "", val on: Boolean = false, val past: Boolean = false, val ok: Boolean = false,
                    val ph: String = "", val v: String = "", val pct: Float = 0f, val l: String = "", val a: List<IAcc> = emptyList(), val filas: List<Triple<Boolean, String, List<String>>> = emptyList())
-data class ITarjeta(val id: String, val emerg: Boolean, val b: List<IBloque>)
-data class ICelda(val wk: String?, val cur: Boolean, val n: String, val out: Boolean, val insem: Boolean, val hoy: Boolean, val sel: Boolean, val ev: String, val dots: List<String>, val id: String)
-data class IEv(val t: String, val c: String, val f: String = "", val rel: String = "", val id: String = "")
-data class ICal(val titulo: String, val mes: String, val prev: Pair<String, Boolean>?, val next: Pair<String, Boolean>?, val hoy: String, val com: IAcc?, val celdas: List<ICelda>,
+@androidx.compose.runtime.Immutable data class ITarjeta(val id: String, val emerg: Boolean, val b: List<IBloque>)
+@androidx.compose.runtime.Immutable data class ICelda(val wk: String?, val cur: Boolean, val n: String, val out: Boolean, val insem: Boolean, val hoy: Boolean, val sel: Boolean, val ev: String, val dots: List<String>, val id: String)
+@androidx.compose.runtime.Immutable data class IEv(val t: String, val c: String, val f: String = "", val rel: String = "", val id: String = "")
+@androidx.compose.runtime.Immutable data class ICal(val titulo: String, val mes: String, val prev: Pair<String, Boolean>?, val next: Pair<String, Boolean>?, val hoy: String, val com: IAcc?, val celdas: List<ICelda>,
                 val ley: List<IEv>, val fecha: String, val sub: String, val evs: List<IEv>, val nada: String, val prox: List<IEv>, val proxNada: String = "")
-data class IHero(val nombre: String, val fase: String, val wk: List<Int>, val pct: Float, val lbl: String, val nota: String, val target: Long)
-data class Info(val hero: IHero?, val cal: ICal?, val tarjetas: List<ITarjeta>)
+@androidx.compose.runtime.Immutable data class IHero(val nombre: String, val fase: String, val wk: List<Int>, val pct: Float, val lbl: String, val nota: String, val target: Long)
+@androidx.compose.runtime.Immutable data class Info(val hero: IHero?, val cal: ICal?, val tarjetas: List<ITarjeta>)
 
 private fun <T> JSONArray?.os(f: (JSONObject) -> T): List<T> = if (this == null) emptyList() else (0 until length()).mapNotNull { optJSONObject(it)?.let(f) }
 private fun acc(o: JSONObject) = IAcc(o.optString("t"), o.optString("id"), o.optBoolean("on"), o.optBoolean("dis"), o.optBoolean("tel"), o.optBoolean("url"), o.optString("cp"))
@@ -90,7 +92,12 @@ fun PantallaInfo(m: Malla, a: Acciones) {
         Column(Modifier.padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             inf.hero?.let { Semestre(it, pal) }
             inf.cal?.let { Calendario(it, pal, a) }
-            inf.tarjetas.forEach { tj -> key(tj.id) { TarjetaInfo(tj, pal, a) } }
+            inf.tarjetas.forEach { tj -> key(tj.id) {
+                // Si la página pide llevar la vista a esta tarjeta (p. ej. «Ver grado»), se desplaza hasta ella
+                val req = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+                LaunchedEffect(Est.anclaN) { if (Est.ancla == tj.id) { kotlinx.coroutines.delay(320); req.bringIntoView(); Est.ancla = null } }
+                Box(Modifier.bringIntoViewRequester(req)) { TarjetaInfo(tj, pal, a) }
+            } }
         }
     }
 }

@@ -1,8 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- El fondo de arranque es el del último tema usado (la app elige uno de estos dos al abrir): sin destello blanco. -->
     <style name="Theme.Mallas" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/bg</item>
-        <item name="android:statusBarColor">@color/bg</item>
-        <item name="android:navigationBarColor">@color/bg</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+    <style name="Theme.Mallas.Oscuro" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/bg_oscuro</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+    <style name="Theme.Mallas.Claro" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/bg_claro</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
 </resources>

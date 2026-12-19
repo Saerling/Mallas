@@ -119,24 +119,24 @@ import kotlin.math.roundToInt
    ============================================================================ */
 
 // ---------- Datos que manda la página ----------
-data class Mat(val id: String, val n: String, val c: Int, val k: String, val st: String, val lib: String,
+@androidx.compose.runtime.Immutable data class Mat(val id: String, val n: String, val c: Int, val k: String, val st: String, val lib: String,
                val rq: List<String>, val rv: List<String>, val calc: Boolean)
 sealed interface Item
-data class Cat(val n: String) : Item
-data class MatItem(val m: Mat) : Item
-data class Sem(val s: String, val t: String, val cr: String, val items: List<Item>)
-data class Kpi(val l: String, val v: String, val s: String)
-data class Acc(val id: String, val t: String, val on: Boolean)
-data class Dt(val i: Int, val t: String, val on: Boolean)
-data class Prox(val hora: String, val cuando: String, val nombre: String, val cls: String)
-data class Malla(val sems: List<Sem>, val kpis: List<Kpi>, val total: String, val perc: String, val pct: Float,
+@androidx.compose.runtime.Immutable data class Cat(val n: String) : Item
+@androidx.compose.runtime.Immutable data class MatItem(val m: Mat) : Item
+@androidx.compose.runtime.Immutable data class Sem(val s: String, val t: String, val cr: String, val items: List<Item>)
+@androidx.compose.runtime.Immutable data class Kpi(val l: String, val v: String, val s: String)
+@androidx.compose.runtime.Immutable data class Acc(val id: String, val t: String, val on: Boolean)
+@androidx.compose.runtime.Immutable data class Dt(val i: Int, val t: String, val on: Boolean)
+@androidx.compose.runtime.Immutable data class Prox(val hora: String, val cuando: String, val nombre: String, val cls: String)
+@androidx.compose.runtime.Immutable data class Malla(val sems: List<Sem>, val kpis: List<Kpi>, val total: String, val perc: String, val pct: Float,
                  val acc: List<Acc>, val dt: List<Dt>, val prog: String, val hint: String, val plan: Boolean,
                  val links: Boolean, val landing: Boolean, val tab: String, val prox: Prox?, val dark: Boolean, val version: String,
                  val tema: Tema = Tema(), val calc: Calc? = null, val agr: List<Agr> = emptyList(), val hor: Hor? = null, val lib: Lib? = null, val info: Info? = null) {
     val mats: Map<String, Mat> by lazy { sems.flatMap { s -> s.items.mapNotNull { (it as? MatItem)?.m } }.associateBy { it.id } }
 }
-data class MenuItem(val t: String, val l: String, val i: Int, val on: Boolean, val off: Boolean)
-data class Menu(val id: String, val n: String, val items: List<MenuItem>)
+@androidx.compose.runtime.Immutable data class MenuItem(val t: String, val l: String, val i: Int, val on: Boolean, val off: Boolean)
+@androidx.compose.runtime.Immutable data class Menu(val id: String, val n: String, val items: List<MenuItem>)
 
 private fun JSONArray?.strings(): List<String> = if (this == null) emptyList() else (0 until length()).map { optString(it) }
 
@@ -169,7 +169,7 @@ fun parseMalla(json: String): Malla? = runCatching {
 }.getOrNull()
 
 /** Lo que cambiaste en Personalizar y que también se ve en la Malla nativa. */
-data class Tema(val ok: Color? = null, val okOn: Color? = null, val req: Color? = null, val radio: Float = 0f, val escala: Float = 1f)
+@androidx.compose.runtime.Immutable data class Tema(val ok: Color? = null, val okOn: Color? = null, val req: Color? = null, val radio: Float = 0f, val escala: Float = 1f)
 fun colorDe(hex: String): Color? = if (hex.isBlank()) null else runCatching { Color(android.graphics.Color.parseColor(hex)) }.getOrNull()
 fun paleta(): Pal {
     val b = if (Est.dark) Oscuro else Claro
@@ -201,9 +201,14 @@ object Est {
     var version by mutableStateOf("")
     var upd by mutableStateOf("")
     var picker by mutableStateOf<Pair<Long, Int>?>(null)
-    var horDet by mutableStateOf<String?>(null)            // clase abierta en la semana del Horario   // elegir materia en Promedio: (semestre, fila)
+    var horDet by mutableStateOf<String?>(null)            // clase abierta en la semana del Horario
+    var listo by mutableStateOf(false)                     // la página ya respondió: se retira la entrada
+    var respaldo by mutableStateOf(false)                  // hoja de respaldo abierta
+    var ancla by mutableStateOf<String?>(null)             // tarjeta de Info a la que hay que llevar la vista
+    var anclaN by mutableIntStateOf(0)
+    val opt = androidx.compose.runtime.mutableStateMapOf<String, String>()   // estado que se muestra antes de que la página confirme   // elegir materia en Promedio: (semestre, fila)
     /** Al recrear la pantalla no quedan hojas ni paneles abiertos de antes. */
-    fun reiniciar() { drawer = false; menu = null; foco = null; capa = false; malla = null; upd = ""; picker = null; horDet = null }
+    fun reiniciar() { drawer = false; menu = null; foco = null; capa = false; malla = null; upd = ""; picker = null; horDet = null; listo = false; respaldo = false; ancla = null; opt.clear() }
 }
 
 /** Lo que la interfaz le pide a la página (y al teléfono). */
@@ -212,10 +217,11 @@ interface Acciones {
     fun ir(tab: String)
     fun vibrar(ms: Long)
     fun buscarActualizacion()
+    fun importarRespaldo()
 }
 
 // ---------- Diseño «Andén» ----------
-data class Pal(val bg: Color, val surface: Color, val surface2: Color, val chip: Color, val border: Color, val text: Color, val dim: Color,
+@androidx.compose.runtime.Immutable data class Pal(val bg: Color, val surface: Color, val surface2: Color, val chip: Color, val border: Color, val text: Color, val dim: Color,
                val faint: Color, val ink: Color, val inkOn: Color, val live: Color, val late: Color, val alert: Color, val off: Color,
                val F: Color, val D: Color, val L: Color, val N: Color, val dock: Color, val dockEdge: Color, val scrim: Color, val sheet: Color)
 
@@ -399,7 +405,7 @@ fun PantallaMalla(m: Malla, a: Acciones) {
             Avance(m, pal, a)
         }
         Spacer(Modifier.height(14.dp))
-        if (m.hint.isNotBlank()) T(m.hint.uppercase(), ts(10, 500, pal.faint, 0.8f, true, 15f), Modifier.fillMaxWidth().padding(horizontal = 24.dp), align = TextAlign.Center)
+        if (m.hint.isNotBlank()) T("Toca = aprobada · mantén presionado = conexiones · ⋮ = más opciones".uppercase(), ts(10, 500, pal.faint, 0.8f, true, 15f), Modifier.fillMaxWidth().padding(horizontal = 24.dp), align = TextAlign.Center)
         Spacer(Modifier.height(10.dp))
         Cuadricula(m, pal, rel, a, scroll)
     }
@@ -415,7 +421,7 @@ fun PantallaMalla(m: Malla, a: Acciones) {
         .padding(horizontal = 15.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Eyebrow(k.l, pal.faint)
         T(k.v, ts(30, 600, pal.text, -1.2f), max = 1)
-        if (k.s.isNotBlank()) T(k.s, ts(12, 400, pal.dim, lh = 16f), max = 2)
+        if (k.s.isNotBlank()) T(k.s.replace("Calculadora", "Promedio"), ts(12, 400, pal.dim, lh = 16f), max = 2)
     }
 }
 
@@ -429,7 +435,7 @@ fun PantallaMalla(m: Malla, a: Acciones) {
             Box(Modifier.fillMaxWidth(p.coerceAtLeast(0.015f)).fillMaxHeight().clip(CircleShape).background(pal.ink))
         }
         // Leyenda con puntos de estado
-        val ley = listOf("Bloqueado" to pal.off, "Parcial" to pal.late, "Disponible" to pal.live, "Reprobada" to pal.alert, "Aprobada" to pal.ink)
+        val ley = listOf("Bloqueada" to pal.off, "Parcial" to pal.late, "Disponible" to pal.live, "Reprobada" to pal.alert, "Aprobada" to pal.ink)
         val leyenda: List<@Composable () -> Unit> = ley.map { (t, c) -> @Composable { Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(8.dp).clip(CircleShape).background(c)); Spacer(Modifier.width(7.dp)); T(t.uppercase(), ts(10, 500, pal.dim, 0.8f, true)) } } }
         FlujoFilas(leyenda)
@@ -450,7 +456,7 @@ fun PantallaMalla(m: Malla, a: Acciones) {
 }
 
 // ---------- Relaciones para el foco ----------
-data class Rel(val foco: String?, val req: Set<String>, val reqVal: Set<String>, val abre: Set<String>)
+@androidx.compose.runtime.Immutable data class Rel(val foco: String?, val req: Set<String>, val reqVal: Set<String>, val abre: Set<String>)
 fun relaciones(m: Malla, id: String?): Rel {
     if (id == null) return Rel(null, emptySet(), emptySet(), emptySet())
     val me = m.mats[id] ?: return Rel(id, emptySet(), emptySet(), emptySet())
@@ -535,7 +541,14 @@ fun Cuadricula(m: Malla, pal: Pal, rel: Rel, a: Acciones, vs: ScrollState) {
                             androidx.compose.runtime.DisposableEffect(mt.id) { onDispose { coords.remove(mt.id); if (cajas.remove(mt.id) != null) tick++ } }
                             val estado = when { !enFoco -> 0; mt.id == rel.foco -> 1; mt.id in rel.req -> 2; mt.id in rel.abre -> 3; else -> -1 }
                             Tarjeta(mt, pal, estado, Modifier.onPlaced { c -> coords[mt.id] = c; if (medir(mt.id, c)) tick++ },
-                                onTap = { if (enFoco) Est.foco = mt.id else a.js("mallasNativo.tocar(${JSONObject.quote(mt.id)})") },
+                                onTap = {
+                                    if (enFoco) Est.foco = mt.id
+                                    else {
+                                        // Una disponible se ve aprobada al instante; la página confirma enseguida
+                                        if (mt.st == "ready" && !mt.calc) Est.opt[mt.id] = "ok"
+                                        a.js("mallasNativo.tocar(${JSONObject.quote(mt.id)})")
+                                    }
+                                },
                                 onLong = { Est.foco = mt.id },
                                 onMenu = { a.js("mallasNativo.menu(${JSONObject.quote(mt.id)})") })
                         }
@@ -547,7 +560,8 @@ fun Cuadricula(m: Malla, pal: Pal, rel: Rel, a: Acciones, vs: ScrollState) {
 }
 
 @Composable
-fun Tarjeta(m: Mat, pal: Pal, foco: Int, modifier: Modifier, onTap: () -> Unit, onLong: () -> Unit, onMenu: () -> Unit) {
+fun Tarjeta(m0: Mat, pal: Pal, foco: Int, modifier: Modifier, onTap: () -> Unit, onLong: () -> Unit, onMenu: () -> Unit) {
+    val m = Est.opt[m0.id]?.let { m0.copy(st = it) } ?: m0
     val k = when (m.k) { "Fundamentación" -> pal.F; "Disciplinar" -> pal.D; "Libre" -> pal.L; "Nivelación" -> pal.N; else -> pal.faint }
     val ok = m.st == "ok"
     val fondo by animateColorAsState(when { ok -> pal.ink; m.st == "failed" -> pal.alert.copy(alpha = 0.12f); else -> pal.surface }, tween(220), label = "fondo")
@@ -616,7 +630,7 @@ val TAB_ICON = mapOf("malla" to P.malla, "calc" to P.calc, "agrupaciones" to P.a
 fun Capa(a: Acciones) {
     val pal = paleta()
     val m = Est.malla
-    val oculto = m == null || Est.picker != null || Est.horDet != null || Est.capa || Est.foco != null || Est.kb || m?.landing == true || Est.menu != null
+    val oculto = m == null || !Est.listo || Est.respaldo || Est.picker != null || Est.horDet != null || Est.capa || Est.foco != null || Est.kb || m?.landing == true || Est.menu != null
     Box(Modifier.fillMaxSize()) {
         // Mini barra y barra de pestañas
         AnimatedVisibility(!oculto, Modifier.align(Alignment.BottomCenter),
@@ -638,8 +652,10 @@ fun Capa(a: Acciones) {
         HojaMenu(pal, a)
         HojaMateriaCalc(pal, a)
         HojaClase(m?.hor, pal, a)
+        HojaRespaldo(pal, a)
         Ajustes(pal, a)
-        Aviso(pal)
+        Aviso(pal, oculto)
+        Entrada(pal)
     }
 }
 
@@ -720,7 +736,9 @@ fun HojaBase(visible: Boolean, pal: Pal, onCerrar: () -> Unit, conFondo: Boolean
 fun HojaFoco(pal: Pal, a: Acciones) {
     val m = Est.malla; val id = Est.foco
     val mt = if (m != null && id != null) m.mats[id] else null
-    val rel = if (m != null) relaciones(m, id) else null
+    var relGuardada by remember { mutableStateOf<Rel?>(null) }
+    if (m != null && mt != null) relGuardada = relaciones(m, id)
+    val rel = relGuardada   // al cerrarse, la hoja sigue mostrando lo de la materia que tenía
     var ultimo by remember { mutableStateOf<Mat?>(null) }
     if (mt != null) ultimo = mt
     val mostrar = ultimo
@@ -816,7 +834,7 @@ fun Ajustes(pal: Pal, a: Acciones) {
                     }
                     Grupo("Tu carrera", pal) {
                         Fila(P.carrera, "Cambiar de carrera", null, pal) { Est.drawer = false; a.js("mallasNativo.ajuste('carrera')") }
-                        Fila(P.respaldo, "Respaldo de tu avance", null, pal) { Est.drawer = false; Est.tab = "info"; a.js("mallasNativo.modo(false); mallasNativo.ajuste('respaldo')") }
+                        Fila(P.respaldo, "Respaldo de tu avance", null, pal) { Est.drawer = false; Est.respaldo = true }
                     }
                     Grupo("Mallas", pal) {
                         Fila(P.novedades, "Novedades", null, pal) { Est.drawer = false; a.js("mallasNativo.ajuste('novedades')") }
@@ -824,9 +842,8 @@ fun Ajustes(pal: Pal, a: Acciones) {
                         Fila(P.cafe, "Invítame un café", null, pal) { Est.drawer = false; a.js("mallasNativo.ajuste('cafe')") }
                     }
                     Grupo("App", pal) {
-                        Fila(P.upd, "Buscar actualizaciones", Est.upd, pal, false) {
-                            Est.drawer = false; Est.aviso = "Buscando actualizaciones…" to ""; Est.avisoN++; a.buscarActualizacion() }
-                        Fila(P.ver, "Versión", Est.version, pal, false) {}
+                        Fila(P.upd, "Buscar actualizaciones", Est.upd.ifBlank { null }, pal, false) { a.buscarActualizacion() }
+                        Fila(P.ver, "Versión", Est.version, pal, false, activa = false) {}
                     }
                     Spacer(Modifier.height(18.dp))
                     T("Mallas no es oficial: la hacen estudiantes para estudiantes, sin ánimo de lucro. No es un sitio de la Universidad Nacional de Colombia. Tu avance se guarda en este teléfono.",
@@ -844,8 +861,8 @@ fun Ajustes(pal: Pal, a: Acciones) {
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(pal.surface2)) { content() }
 }
 
-@Composable fun Fila(ic: String, t: String, valor: String?, pal: Pal, flecha: Boolean = true, onTap: () -> Unit) {
-    Row(Modifier.fillMaxWidth().height(52.dp).semantics { role = Role.Button }.toque(t, onTap = onTap).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+@Composable fun Fila(ic: String, t: String, valor: String?, pal: Pal, flecha: Boolean = true, activa: Boolean = true, onTap: () -> Unit) {
+    Row(Modifier.fillMaxWidth().height(52.dp).then(if (activa) Modifier.semantics { role = Role.Button }.toque(t, onTap = onTap) else Modifier).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(30.dp).clip(RoundedCornerShape(10.dp)).background(pal.chip), contentAlignment = Alignment.Center) { Ico(ic, pal.text, 17.dp, 1.9f) }
         Spacer(Modifier.width(12.dp))
         T(t, ts(15, 500, pal.text, -0.15f), Modifier.weight(1f), max = 1)
@@ -856,21 +873,86 @@ fun Ajustes(pal: Pal, a: Acciones) {
 
 // ---------- Avisos cortos ----------
 @Composable
-fun Aviso(pal: Pal) {
+fun Aviso(pal: Pal, sinBarra: Boolean = false) {
     val av = Est.aviso
     val n = Est.avisoN
     LaunchedEffect(n) { if (av != null) { kotlinx.coroutines.delay(2600); if (Est.avisoN == n) Est.aviso = null } }
     var ultimo by remember { mutableStateOf<Pair<String, String>?>(null) }
     if (av != null) ultimo = av
     Box(Modifier.fillMaxSize()) {
-        AnimatedVisibility(av != null, Modifier.align(Alignment.BottomCenter).padding(bottom = Est.bottom + 150.dp),
+        AnimatedVisibility(av != null, Modifier.align(Alignment.BottomCenter).padding(bottom = Est.bottom + if (sinBarra) 28.dp else 150.dp),
             enter = slideInVertically(spring(dampingRatio = 0.7f, stiffness = 500f)) { it / 2 } + fadeIn(),
             exit = fadeOut(tween(180))) {
             val u = ultimo
             if (u != null) Column(Modifier.widthIn(max = 340.dp).clip(RoundedCornerShape(22.dp)).background(pal.ink).padding(horizontal = 18.dp, vertical = 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally) {
                 T(u.first, ts(14, 600, pal.inkOn, -0.1f), align = TextAlign.Center)
-                if (u.second.isNotBlank()) { Spacer(Modifier.height(3.dp)); T(u.second, ts(12, 400, pal.inkOn.copy(alpha = 0.75f)), align = TextAlign.Center) }
+                if (u.second.isNotBlank()) { Spacer(Modifier.height(3.dp)); T(u.second, ts(12, 400, pal.inkOn.copy(alpha = 0.75f)), max = 3, align = TextAlign.Center) }
+            }
+        }
+    }
+}
+
+/** Hoja de respaldo: exportar o importar tu avance (archivo .json). */
+@Composable
+fun HojaRespaldo(pal: Pal, a: Acciones) {
+    HojaBase(Est.respaldo, pal, { Est.respaldo = false }) {
+        Eyebrow("Tu avance", pal.faint)
+        T("Respaldo", ts(22, 600, pal.text, -0.6f))
+        Spacer(Modifier.height(6.dp))
+        T("Guarda un archivo con tu avance, notas y horarios para pasarlo a otro teléfono, o recupéralo desde uno que ya tengas.", ts(13, 400, pal.dim, lh = 19f))
+        Spacer(Modifier.height(14.dp))
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(pal.surface2)) {
+            Fila(P.upd, "Exportar respaldo", null, pal) { Est.respaldo = false; a.js("respaldoExportar()") }
+            Box(Modifier.fillMaxWidth().padding(start = 56.dp).height(1.dp).background(pal.border))
+            Fila(P.respaldo, "Importar un respaldo", null, pal) { Est.respaldo = false; a.importarRespaldo() }
+        }
+        Spacer(Modifier.height(8.dp))
+        T("Importar reemplaza el avance que tienes ahora en este teléfono.", ts(11, 400, pal.faint))
+    }
+}
+
+/** Entrada al abrir la app: el logo de Mallas se arma (nodos que aparecen y líneas que se dibujan) mientras la página despierta. */
+@Composable
+fun Entrada(pal: Pal) {
+    var visible by remember { mutableStateOf(true) }
+    val inicio = remember { System.currentTimeMillis() }
+    val listo = Est.listo
+    LaunchedEffect(listo) {
+        if (listo) { kotlinx.coroutines.delay((950 - (System.currentTimeMillis() - inicio)).coerceAtLeast(0)); visible = false }
+        else visible = true
+    }
+    val progreso = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { progreso.animateTo(1f, tween(900, easing = androidx.compose.animation.core.FastOutSlowInEasing)) }
+    AnimatedVisibility(visible, enter = fadeIn(tween(160)), exit = fadeOut(tween(260)) + androidx.compose.animation.scaleOut(targetScale = 1.04f, animationSpec = tween(260))) {
+        Box(Modifier.fillMaxSize().background(pal.bg).pointerInput(Unit) { detectTapGestures { } }, contentAlignment = Alignment.Center) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.size(84.dp).clip(RoundedCornerShape(26.dp)).background(pal.ink), contentAlignment = Alignment.Center) {
+                    Canvas(Modifier.size(46.dp)) {
+                        val u = size.minDimension / 24f
+                        val p = progreso.value
+                        fun nodo(i: Int): Float = ((p * 1.6f) - i * 0.18f).coerceIn(0f, 1f).let { t -> if (t <= 0f) 0f else 1f + 0.18f * kotlin.math.sin(t * Math.PI.toFloat()) * (1f - t) }
+                        val c = pal.inkOn
+                        val st = Stroke(width = 2f * u, cap = StrokeCap.Round)
+                        val nodos = listOf(Offset(5f * u, 6f * u), Offset(12f * u, 18f * u), Offset(19f * u, 6f * u))
+                        // líneas que se dibujan después de los nodos
+                        val l = ((p - 0.45f) / 0.55f).coerceIn(0f, 1f)
+                        if (l > 0f) {
+                            val a1 = Offset(6.4f * u, 7.8f * u); val b1 = Offset(10.6f * u, 16f * u)
+                            val a2 = Offset(13.4f * u, 16f * u); val b2 = Offset(17.6f * u, 7.8f * u)
+                            drawLine(c, a1, a1 + (b1 - a1) * l, st.width, StrokeCap.Round)
+                            drawLine(c, a2, a2 + (b2 - a2) * l, st.width, StrokeCap.Round)
+                        }
+                        nodos.forEachIndexed { i, o -> val k = nodo(i); if (k > 0f) drawCircle(c, 2.2f * u * k, o, style = st) }
+                    }
+                }
+                Spacer(Modifier.height(18.dp))
+                val t = ((progreso.value - 0.35f) / 0.65f).coerceIn(0f, 1f)
+                Column(Modifier.graphicsLayer { alpha = t; translationY = (1f - t) * 14f }, horizontalAlignment = Alignment.CenterHorizontally) {
+                    T("Mallas", ts(30, 600, pal.text, -1.1f))
+                    Spacer(Modifier.height(6.dp))
+                    T("NO OFICIAL · DE ESTUDIANTES PARA ESTUDIANTES", ts(9, 500, pal.faint, 1.4f, true))
+                }
             }
         }
     }

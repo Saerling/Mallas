@@ -20,7 +20,7 @@ if (h.includes('fonts.googleapis.com/css')) { console.error('No pude quitar Goog
 // 3. Cada materia lleva su componente para pintarla con su color.
 rep('card.className = `materia ${sClass}`;', 'card.className = `materia ${sClass}`; card.dataset.k = m.cat || \'\';', 'categoría de la materia');
 // 4. Marca de app (antes del primer pintado) y la capa de la app.
-rep('<meta charset="UTF-8">', '<meta charset="UTF-8">\n    <script>document.documentElement.setAttribute("data-app", "1")</script>\n    <script src="migrar.js"></script>', 'meta charset');
+rep('<meta charset="UTF-8">', '<meta charset="UTF-8">\n    <script>document.documentElement.setAttribute("data-app", "1"); if (window.MallasApp) document.documentElement.classList.add("con-nativo", "nativo")</script>\n    <script src="migrar.js"></script>', 'meta charset');
 // Al final del body para que gane a los estilos del lab que también viven en el body.
 const bodyEnd = h.lastIndexOf('</body>');
 h = h.slice(0, bodyEnd) + '<link rel="stylesheet" href="anden.css">\n<script src="app.js"></script>\n' + h.slice(bodyEnd);

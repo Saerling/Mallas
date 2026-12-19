@@ -522,6 +522,8 @@
       case 'error': setRow(''); mallasToast('No pude buscar actualizaciones. ' + (u.msg || '')); break;
       case 'disponible':
         setRow('Nueva');
+        // Búsqueda automática al abrir: solo un aviso corto, sin abrir la hoja encima de lo que estés haciendo
+        if (u.quiet) { mallasToast('Mallas ' + esc(u.name) + ' está lista · Ajustes → Buscar actualizaciones'); break; }
         var h = hoja(cab('Mallas ' + esc(u.name) + ' está lista', 'Tienes la ' + esc(u.current) + '. Tu avance se queda en el teléfono.') +
           (u.notes ? '<div class="notes">' + esc(u.notes) + '</div>' : '') +
           '<div class="meta">' + (u.mb ? (Math.round(u.mb * 10) / 10).toString().replace('.', ',') + ' MB · ' : '') + 'desde GitHub</div>' +
@@ -694,7 +696,9 @@
   }
   // Programa: agrupaciones con lo que ya aprobaste (por código del SIA)
   var planoDiv = null;
-  function plano(html) { if (!html) return ''; planoDiv = planoDiv || document.createElement('div'); planoDiv.innerHTML = String(html).replace(/<br\s*\/?>/gi, '\n').replace(/<\/(p|div|li)>/gi, '\n'); return planoDiv.textContent.replace(/[ \t]+/g, ' ').replace(/ *\n */g, '\n').replace(/\n{3,}/g, '\n\n').trim(); }
+  var planoMemo = new Map();
+  function plano(html) { if (!html) return ''; var mk = String(html); if (planoMemo.has(mk)) return planoMemo.get(mk); if (planoMemo.size > 400) planoMemo.clear(); var r = plano0(mk); planoMemo.set(mk, r); return r; }
+  function plano0(html) { planoDiv = planoDiv || document.createElement('div'); planoDiv.innerHTML = String(html).replace(/<br\s*\/?>/gi, '\n').replace(/<\/(p|div|li)>/gi, '\n'); return planoDiv.textContent.replace(/[ \t]+/g, ' ').replace(/ *\n */g, '\n').replace(/\n{3,}/g, '\n\n').trim(); }
   function agrNativo() {
     try {
       var gc = fn('getCombinedState'), ok = {};
@@ -857,7 +861,9 @@
       return { hero: hero, cal: cal, tarjetas: tarjetas };
     } catch (e) { return null; }
   }
+  var calcYa = false, agrYa = false, tabAct = 'malla';
   function estadoNativo() {
+    tabAct = (document.querySelector('.tab-btn.active') || { id: 'tab-malla' }).id.replace('tab-', '');
     var g = $('grid'); if (!g) return null;
     var gm = fn('getMatInfo'), lr = fn('linkReqs'), cn = fn('getCalcNota');
     var sems = [];
@@ -892,7 +898,7 @@
       prog: texto($('prog-nombre')), hint: texto(document.querySelector('#malla-view .hint')),
       plan: !!(window.MallaPlan && MallaPlan.on), links: !g.classList.contains('links-off'),
       landing: H.classList.contains('landing'), tab: (document.querySelector('.tab-btn.active') || { id: 'tab-malla' }).id.replace('tab-', ''),
-      prox: proximaInfo(), dark: H.getAttribute('data-theme') !== 'light', tema: temaNativo(), calc: calcNativo(), agr: agrNativo(), info: ($('info-view') && $('info-view').classList.contains('active')) ? infoNativo() : null, lib: ($('libre-view') && $('libre-view').classList.contains('active')) ? libNativo() : null, hor: H.classList.contains('t-horario') || ($('horario-view') && $('horario-view').classList.contains('active')) ? horNativo() : null, version: A ? String(A.version()) : ''
+      prox: proximaInfo(), dark: H.getAttribute('data-theme') !== 'light', tema: temaNativo(), calc: (tabAct === 'calc' || !calcYa) ? (calcYa = true, calcNativo()) : null, agr: (tabAct === 'agrupaciones' || !agrYa) ? (agrYa = true, agrNativo()) : null, info: ($('info-view') && $('info-view').classList.contains('active')) ? infoNativo() : null, lib: ($('libre-view') && $('libre-view').classList.contains('active')) ? libNativo() : null, hor: H.classList.contains('t-horario') || ($('horario-view') && $('horario-view').classList.contains('active')) ? horNativo() : null, version: A ? String(A.version()) : ''
     };
   }
   var envT = 0;
@@ -927,7 +933,7 @@
     },
     info: {
       tocar: function (id) { var el = document.querySelector('[data-nid="' + String(id).replace(/[^0-9]/g, '') + '"]'); if (el && !el.disabled) el.click(); enviarEstado(); },
-      valor: function (id, v) { var el = $(id); if (el) el.value = v; }
+      valor: function (id, v) { var el = $(id); if (el) { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); } }
     },
     lib: {
       fuente: function (v) { var sel = $('libre-fuente'); if (sel) { sel.value = v; libLim = 60; libreLoad(); } enviarEstado(); },
@@ -935,8 +941,11 @@
       ocultar: function (on) { var oc = $('libre-solo-prog'); if (oc) { oc.checked = !!on; libLim = 60; libreRender(true); } enviarEstado(); },
       mas: function () { libLim += 60; enviarEstado(); },
       actualizar: function () { libreLoad(true); enviarEstado(); },
-      abrir: function (i) {
-        var a = libreView[i]; if (!a) return;
+      abrir: function (i, codigo) {
+        var a = libreView[i];
+        // Si la lista cambió entre el toque y este llamado, se busca por código
+        if (codigo && (!a || a.codigo !== codigo)) a = libreView.find(function (x) { return x.codigo === codigo; });
+        if (!a) return;
         libreRegistrarVista({ codigo: a.codigo, nombre: a.nombre, creditos: a.creditos, libre: libreFuente() });
         openCuposModal(a.codigo, { libre: libreFuente(), nombre: a.nombre });
       }
@@ -950,7 +959,11 @@
       },
       abrir: function (code) { horToggle(code); enviarEstado(); },
       quitarMateria: function (code) { horQuitarMateria(code); enviarEstado(); },
-      grupo: function (code, i) { horToggleGrupo(code, i); enviarEstado(); },
+      grupo: function (code, i, key) {
+        var gs = horGrupos[code];
+        if (key != null && gs) { var j = gs.findIndex(function (g) { return g.key === key; }); if (j < 0) return; i = j; }
+        horToggleGrupo(code, i); enviarEstado();
+      },
       fav: function (code, key) { horFav(code, key); enviarEstado(); },
       flag: function (f) { horSetFlag(horOpen, f); enviarEstado(); },
       quitar: function (key) { horQuitar(key); enviarEstado(); },
@@ -989,13 +1002,34 @@
     },
     ajuste: function (a) {
       if (a === 'tema') { if (window.toggleTheme) toggleTheme(); return; }
+      if (a === 'novedades') nvManual = true;
       if (a === 'respaldo') { if (window.switchTab) switchTab('info'); setTimeout(function () { var r = document.querySelector('.respaldo'); if (r) r.scrollIntoView({ block: 'center' }); }, 160); return; }
       var f = { estilo: 'fxOpen', carrera: 'openProgramas', novedades: 'openNovedades', comentarios: 'openFeedback', cafe: 'openCoffeeModal' }[a];
       if (f && typeof window[f] === 'function') window[f]();
     }
   };
+  var nvManual = false, primeraVez = H.classList.contains('landing');
   if (NAT) {
     H.classList.add('con-nativo');
+    // Novedades: en la primera vez no se muestran (todo es nuevo); si no, esperan a que termine la entrada de la app
+    var nvN = window.openNovedades;
+    if (typeof nvN === 'function') window.openNovedades = function () {
+      var manual = nvManual || !!(window.event && /click|pointer|touch|key/.test(window.event.type)); nvManual = false;
+      if (!manual && primeraVez) { try { localStorage.setItem('malla_iq_novedades_visto', '5.0'); } catch (e) {} var ch = $('nv-chip'); if (ch) ch.classList.remove('nuevo'); return; }
+      if (!manual && performance.now() < 1800) { var self = this, args = arguments; setTimeout(function () { nvN.apply(self, args); }, 1800 - performance.now()); return; }
+      return nvN.apply(this, arguments);
+    };
+    // «Modalidades de grado»: en la app se va a Info nativa y se lleva la vista a esa tarjeta
+    var grN = window.openGrado;
+    if (typeof grN === 'function') window.openGrado = function () {
+      var c = fn('closeMateriaMenu'); if (c) c();
+      window.mallasNativo.ir('info');
+      if (A.ancla) setTimeout(function () { A.ancla('grado-card'); }, 60);
+    };
+    // Con la Malla nativa encima, las líneas y la entrada animada de la página no se ven: no se dibujan
+    ['drawLinks', 'mallaEnter'].forEach(function (n) {
+      var f = window[n]; if (typeof f === 'function') window[n] = function () { if (H.classList.contains('nativo')) return; return f.apply(this, arguments); };
+    });
     // Cada vez que la página vuelve a pintar la malla (aprobar, cambiar de carrera, plan, notas), la app se pone al día.
     ['renderHorario', 'horRenderOpciones', 'horRenderGrupos'].forEach(function (n) {
       var f = window[n]; if (typeof f === 'function') window[n] = function () { var r = f.apply(this, arguments); enviarEstado(); return r; };

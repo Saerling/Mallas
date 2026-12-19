@@ -26,7 +26,8 @@ def tocar(rx, largo=False):
     if largo: sh('shell', 'input', 'swipe', str(p[0]), str(p[1]), str(p[0]), str(p[1]), '900')
     else: sh('shell', 'input', 'tap', str(p[0]), str(p[1]))
     return True
-sh('shell', 'am', 'start', '-n', 'com.saerling.mallas/.MainActivity'); time.sleep(14)
+sh('shell', 'am', 'start', '-n', 'com.saerling.mallas/.MainActivity'); time.sleep(0.4)
+subprocess.run(f'adb exec-out screencap -p > {OUT}/00-entrada.png', shell=True); time.sleep(13)
 foto('01-arranque')
 # Portada del lab: elegir Ingeniería Química si aparece
 for _ in range(3):
@@ -40,8 +41,17 @@ tocar(r'créditos,', largo=True); foto('05-foco')
 sh('shell', 'input', 'keyevent', '4'); time.sleep(1)
 tocar(r'Más opciones de'); foto('06-menu')
 sh('shell', 'input', 'keyevent', '4'); time.sleep(1)
+# Toques sueltos: leyenda, KPI, botones de la cabecera (incluso los que «no hacen nada»)
+for rx in [r'Promedio,|\| Promedio [0-9]', r'Bloqueada', r'Plan', r'Lista']:
+    if tocar(rx): time.sleep(1); foto('06x-' + re.sub(r'[^a-z]', '', rx.lower())[:10]); sh('shell', 'input', 'keyevent', '4'); time.sleep(1)
 sh('shell', 'input', 'swipe', '540', '700', '540', '1900', '300'); time.sleep(1)
 time.sleep(1.5); tocar(r'\| Ajustes$'); foto('07-ajustes')
+tocar(r'Buscar actualizaciones'); time.sleep(0.6); foto('07b-buscando'); time.sleep(4); foto('07c-buscado')
+tocar(r'Versión'); time.sleep(0.5)
+tocar(r'Respaldo de tu avance'); foto('07d-respaldo')
+sh('shell', 'input', 'keyevent', '4'); time.sleep(1)
+tocar(r'\| Ajustes$'); time.sleep(1); tocar(r'Novedades'); foto('07e-novedades')
+sh('shell', 'input', 'keyevent', '4'); time.sleep(1)
 sh('shell', 'input', 'keyevent', '4'); time.sleep(1)
 for i, tab in enumerate(['Promedio', 'Programa', 'Libre', 'Horario', 'Info']):
     if tocar(r'\| ' + tab + '$'): foto(f'{8 + i:02d}-{tab.lower()}')
@@ -52,9 +62,20 @@ for i, tab in enumerate(['Promedio', 'Programa', 'Libre', 'Horario', 'Info']):
         tocar(r'Principios de Qu[ií]mica'); time.sleep(1.5)
         if tocar(r'^Nota|\| Nota'): sh('shell', 'input', 'text', '4.2'); time.sleep(1.5)
         sh('shell', 'input', 'keyevent', '4'); foto('08c-promedio-nota')
+    if tab == 'Libre':
+        time.sleep(4)
+        if tocar(r'cr[ée]ditos|C[óo]digo'): time.sleep(2); foto('10b-libre-cupos'); sh('shell', 'input', 'keyevent', '4'); time.sleep(1)
+    if tab == 'Horario':
+        if tocar(r'Buscar|A[ñn]adir materia'): sh('shell', 'input', 'text', 'calculo'); time.sleep(2); foto('11b-horario-buscar'); sh('shell', 'input', 'keyevent', '4'); time.sleep(1)
 sh('shell', 'input', 'swipe', '540', '1700', '540', '500', '400'); foto('12b-info-abajo')
 sh('shell', 'input', 'swipe', '540', '1700', '540', '300', '400'); foto('12c-info-mas')
+tocar(r'Ver modalidades|Copiar|Abrir'); time.sleep(1.5); foto('12d-info-boton'); asegurar()
 tocar(r'\| Malla$'); foto('13-vuelta')
+# Reapertura en frío: la entrada debe verse sin pantallazo blanco
+sh('shell', 'am', 'force-stop', 'com.saerling.mallas'); time.sleep(1)
+sh('shell', 'am', 'start', '-n', 'com.saerling.mallas/.MainActivity'); time.sleep(0.5)
+subprocess.run(f'adb exec-out screencap -p > {OUT}/13b-reentrada.png', shell=True); time.sleep(1)
+subprocess.run(f'adb exec-out screencap -p > {OUT}/13c-reentrada.png', shell=True); time.sleep(8)
 tocar(r'\| Buscar materia'); time.sleep(1); foto('15-buscar')
 sh('shell', 'input', 'keyevent', '4'); time.sleep(1)
 sh('shell', 'cmd', 'uimode', 'night', 'yes'); time.sleep(3); foto('14-claro-oscuro')

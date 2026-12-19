@@ -124,15 +124,15 @@ import androidx.compose.animation.core.animateFloat
 // Horario nativo: planes A/B/C, semana dibujada, materias con sus grupos del SIA y búsqueda.
 // =================================================================================================
 
-data class HorSlot(val d: String, val s: Int, val e: Int, val salon: String, val t: String)
-data class HorItem(val key: String, val codigo: String, val nombre: String, val grupo: String, val profes: String, val cupos: Int, val ausente: Boolean,
+@androidx.compose.runtime.Immutable data class HorSlot(val d: String, val s: Int, val e: Int, val salon: String, val t: String)
+@androidx.compose.runtime.Immutable data class HorItem(val key: String, val codigo: String, val nombre: String, val grupo: String, val profes: String, val cupos: Int, val ausente: Boolean,
                    val cred: Int, val conf: Boolean, val slots: List<HorSlot>)
-data class HorPlan(val p: String, val n: Int, val cred: Int, val cruces: Int, val llenos: Int, val solo: List<String>)
-data class HorGrupo(val i: Int, val key: String, val grupo: String, val profes: String, val cupos: Int, val sinHorario: Boolean, val enHor: Boolean,
+@androidx.compose.runtime.Immutable data class HorPlan(val p: String, val n: Int, val cred: Int, val cruces: Int, val llenos: Int, val solo: List<String>)
+@androidx.compose.runtime.Immutable data class HorGrupo(val i: Int, val key: String, val grupo: String, val profes: String, val cupos: Int, val sinHorario: Boolean, val enHor: Boolean,
                     val fav: Boolean, val cruces: List<String>, val slots: List<String>)
-data class HorMat(val codigo: String, val nombre: String, val open: Boolean, val err: String, val cargando: Boolean, val enHor: Boolean, val grupos: List<HorGrupo>)
-data class HorBusq(val id: String, val nombre: String, val libre: String)
-data class Hor(val plan: String, val mejor: String, val estado: String, val soloFav: Boolean, val sinCruce: Boolean, val pares: List<String>,
+@androidx.compose.runtime.Immutable data class HorMat(val codigo: String, val nombre: String, val open: Boolean, val err: String, val cargando: Boolean, val enHor: Boolean, val grupos: List<HorGrupo>)
+@androidx.compose.runtime.Immutable data class HorBusq(val id: String, val nombre: String, val libre: String)
+@androidx.compose.runtime.Immutable data class Hor(val plan: String, val mejor: String, val estado: String, val soloFav: Boolean, val sinCruce: Boolean, val pares: List<String>,
                val planes: List<HorPlan>, val items: List<HorItem>, val lista: List<HorMat>, val busq: List<HorBusq>)
 
 private fun org.json.JSONArray?.textos(): List<String> = if (this == null) emptyList() else (0 until length()).map { optString(it) }
@@ -355,7 +355,7 @@ fun MateriaHorario(mt: HorMat, h: Hor, pal: Pal, a: Acciones) {
 fun GrupoFila(code: String, g: HorGrupo, pal: Pal, a: Acciones) {
     val lleno = g.cupos == 0
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (g.enHor) pal.ink else pal.surface2)
-        .toque(g.key + g.enHor, enabled = !g.sinHorario) { a.vibrar(8); a.js("mallasNativo.hor.grupo(${q(code)}, ${g.i})") }.padding(12.dp), verticalAlignment = Alignment.Top) {
+        .toque(g.key + g.enHor, enabled = !g.sinHorario) { a.vibrar(8); a.js("mallasNativo.hor.grupo(${q(code)}, ${g.i}, ${q(g.key)})") }.padding(12.dp), verticalAlignment = Alignment.Top) {
         val tc = if (g.enHor) pal.inkOn else pal.text
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -406,9 +406,9 @@ fun HojaClase(h: Hor?, pal: Pal, a: Acciones) {
 // =================================================================================================
 // Libre elección nativa: el catálogo del SIA lo trae y filtra la página; aquí se busca y se toca.
 // =================================================================================================
-data class LibFuente(val v: String, val t: String)
-data class LibItem(val i: Int, val codigo: String, val nombre: String, val cred: String, val sin: Boolean)
-data class Lib(val fuente: String, val fuentes: List<LibFuente>, val q: String, val ocultar: Boolean, val estado: String, val cargando: Boolean, val total: Int, val items: List<LibItem>)
+@androidx.compose.runtime.Immutable data class LibFuente(val v: String, val t: String)
+@androidx.compose.runtime.Immutable data class LibItem(val i: Int, val codigo: String, val nombre: String, val cred: String, val sin: Boolean)
+@androidx.compose.runtime.Immutable data class Lib(val fuente: String, val fuentes: List<LibFuente>, val q: String, val ocultar: Boolean, val estado: String, val cargando: Boolean, val total: Int, val items: List<LibItem>)
 
 fun parseLib(o: JSONObject) = Lib(o.optString("fuente"), o.optJSONArray("fuentes").objs { LibFuente(it.optString("v"), it.optString("t")) }, o.optString("q"),
     o.optBoolean("ocultar"), o.optString("estado"), o.optBoolean("cargando"), o.optInt("total"),
@@ -468,7 +468,7 @@ fun PantallaLibre(m: Malla, a: Acciones) {
             if (l.items.isNotEmpty()) Tarjeta2(pal) {
                 l.items.forEachIndexed { k, it ->
                     if (k > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(pal.border))
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).toque(it.codigo) { a.js("mallasNativo.lib.abrir(${it.i})") }.padding(vertical = 11.dp, horizontal = 2.dp),
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).toque(it.codigo) { a.js("mallasNativo.lib.abrir(${it.i}, ${JSONObject.quote(it.codigo)})") }.padding(vertical = 11.dp, horizontal = 2.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             T(it.nombre, ts(14, 500, pal.text, lh = 18f), max = 2)

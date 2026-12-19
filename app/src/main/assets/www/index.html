@@ -3,7 +3,7 @@
 <head>
 
     <meta charset="UTF-8">
-    <script>document.documentElement.setAttribute("data-app", "1")</script>
+    <script>document.documentElement.setAttribute("data-app", "1"); if (window.MallasApp) document.documentElement.classList.add("con-nativo", "nativo")</script>
     <script src="migrar.js"></script>
     <script>/* transición portada → malla: el velo se pinta antes del primer frame */
     try { var mt = JSON.parse(sessionStorage.getItem('mallas_trans') || 'null'); sessionStorage.removeItem('mallas_trans');
