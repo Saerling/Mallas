@@ -788,6 +788,10 @@
     }).observe(document.body, { childList: true });
   }
 
-  function iniciar() { armarPestanas(); armarAjustes(); arrastreAjustes(); vigilarVentanas(); envolverLineas(); pintarFecha(); vigilarPersonalizar(); medirCabecera(); if (NAT) enviarEstado(); }
+  function iniciar() {
+    armarPestanas(); armarAjustes(); arrastreAjustes(); vigilarVentanas(); envolverLineas(); pintarFecha(); vigilarPersonalizar(); medirCabecera();
+    // Un repintado al empezar para que las cifras animadas ya traigan su valor escrito (y la app lo reciba).
+    if (NAT) { try { if (typeof window.renderMalla === 'function' && $('grid')) window.renderMalla(); else enviarEstado(); } catch (e) { enviarEstado(); } }
+  }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar); else iniciar();
 })();
