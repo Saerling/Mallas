@@ -47,8 +47,9 @@ class MainActivity : ComponentActivity() {
     private var insets = intArrayOf(0, 0, 0, 0)
     private var pendingQuietCheck = false
     private var available: Release? = null
-    private val dialogs = HashMap<String, JsResult>()
-    private var dialogSeq = 0
+    private var dark = true
+    private var downloading = false
+    private var tick: Runnable? = null
 
     // Importar respaldo o estilo: el selector de archivos del sistema.
     private val pickFile = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -65,6 +66,7 @@ class MainActivity : ComponentActivity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         val loader = WebViewAssetLoader.Builder().addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this)).build()
         web = WebView(this).apply {
             setBackgroundColor(Color.TRANSPARENT)
@@ -78,10 +80,16 @@ class MainActivity : ComponentActivity() {
             addJavascriptInterface(Bridge(this@MainActivity), "MallasApp")
             webChromeClient = object : WebChromeClient() {
                 // Avisos de la página (alert, confirm, prompt) como hojas de la app, no como el diálogo del sistema.
-                override fun onJsAlert(view: WebView, url: String, message: String, result: JsResult) = jsDialog("alert", message, null, result)
-                override fun onJsConfirm(view: WebView, url: String, message: String, result: JsResult) = jsDialog("confirm", message, null, result)
-                override fun onJsPrompt(view: WebView, url: String, message: String, defaultValue: String?, result: JsPromptResult) =
-                    jsDialog("prompt", message, defaultValue ?: "", result)
+                // alert lo cambia app.js por una hoja web (no bloquea); confirm y prompt usan una hoja nativa con el mismo estilo.
+                override fun onJsAlert(view: WebView, url: String, message: String, result: JsResult): Boolean {
+                    Hoja.mostrar(this@MainActivity, dark, message, false, "") { _, _ -> result.confirm() }; return true
+                }
+                override fun onJsConfirm(view: WebView, url: String, message: String, result: JsResult): Boolean {
+                    Hoja.mostrar(this@MainActivity, dark, message, false, "") { ok, _ -> if (ok) result.confirm() else result.cancel() }; return true
+                }
+                override fun onJsPrompt(view: WebView, url: String, message: String, defaultValue: String?, result: JsPromptResult): Boolean {
+                    Hoja.mostrar(this@MainActivity, dark, message, true, defaultValue ?: "") { ok, v -> if (ok) result.confirm(v ?: "") else result.cancel() }; return true
+                }
                 override fun onShowFileChooser(view: WebView, cb: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
                     fileCallback?.onReceiveValue(null); fileCallback = cb
                     return runCatching { pickFile.launch(arrayOf("application/json", "text/plain", "*/*")) }.map { true }
@@ -136,22 +144,11 @@ class MainActivity : ComponentActivity() {
         if (Updater.due(this)) pendingQuietCheck = true
     }
 
+    fun insetsCsv(): String = insets.joinToString(",")
+
     private fun pushInsets() {
         val (t, b, l, r) = insets.toList()
         web.evaluateJavascript("window.mallasInsets && mallasInsets($t,$b,$l,$r)", null)
-    }
-
-    private fun jsDialog(kind: String, message: String, def: String?, result: JsResult): Boolean {
-        val id = "d" + (++dialogSeq)
-        dialogs[id] = result
-        val js = "window.mallasDialog ? (mallasDialog(${JSONObject.quote(id)},${JSONObject.quote(kind)},${JSONObject.quote(message.take(4000))},${JSONObject.quote(def ?: "")}),true) : false"
-        web.evaluateJavascript(js) { r -> if (r != "true") { dialogs.remove(id); result.cancel() } }
-        return true
-    }
-
-    fun dialogResult(id: String, ok: Boolean, value: String?) = runOnUiThread {
-        val r = dialogs.remove(id) ?: return@runOnUiThread
-        if (!ok) r.cancel() else if (r is JsPromptResult) r.confirm(value ?: "") else r.confirm()
     }
 
     /** Estado del actualizador para la hoja de la app. */
@@ -168,6 +165,7 @@ class MainActivity : ComponentActivity() {
     }
 
     fun setBars(dark: Boolean) = runOnUiThread {
+        this.dark = dark
         val c = if (dark) Color.BLACK else Color.parseColor("#F5F5F7")
         @Suppress("DEPRECATION") run { window.statusBarColor = c; window.navigationBarColor = c }
         window.decorView.setBackgroundColor(c)
@@ -251,25 +249,28 @@ class MainActivity : ComponentActivity() {
 
     fun downloadUpdate() = runOnUiThread {
         val rel = available ?: return@runOnUiThread
-        val ok = Updater.download(this, rel) { uri ->
-            runOnUiThread {
-                if (uri == null) { upd("fallo"); return@runOnUiThread }
-                if (Updater.canInstall(this)) { upd("instalando"); Updater.install(this, uri) }
-                else { pendingInstall = uri; upd("permiso"); Updater.askInstallPermission(this) }
+        if (!downloading) {
+            val ok = Updater.download(this, rel) { uri ->
+                runOnUiThread {
+                    downloading = false
+                    if (uri == null) { upd("fallo"); return@runOnUiThread }
+                    if (Updater.canInstall(this)) { upd("instalando"); Updater.install(this, uri) }
+                    else { pendingInstall = uri; upd("permiso"); Updater.askInstallPermission(this) }
+                }
             }
+            if (!ok) return@runOnUiThread
+            downloading = true
         }
-        if (!ok) { upd("descargando", JSONObject().put("pct", Updater.progress(this))); return@runOnUiThread }
-        upd("descargando", JSONObject().put("name", rel.name).put("pct", 0))
-        // Avance de la descarga para la barra de la hoja.
-        val tick = object : Runnable {
+        upd("descargando", JSONObject().put("name", rel.name).put("pct", Updater.progress(this)))
+        // Un solo reloj de avance: sigue mientras la descarga esté activa, aunque el tamaño aún no se sepa.
+        tick?.let { web.removeCallbacks(it) }
+        tick = object : Runnable {
             override fun run() {
-                val p = Updater.progress(this@MainActivity)
-                if (p < 0 && pendingInstall == null) return
-                upd("descargando", JSONObject().put("name", rel.name).put("pct", p))
-                if (p in 0..99) web.postDelayed(this, 500)
+                if (!downloading) return
+                upd("descargando", JSONObject().put("name", rel.name).put("pct", Updater.progress(this@MainActivity)))
+                web.postDelayed(this, 500)
             }
-        }
-        web.postDelayed(tick, 500)
+        }.also { web.postDelayed(it, 500) }
     }
 
     private fun toastJs(msg: String) {
@@ -291,7 +292,7 @@ class Bridge(private val a: MainActivity) {
     @JavascriptInterface fun version(): String = BuildConfig.VERSION_NAME
     @JavascriptInterface fun checkUpdate() = a.runOnUiThread { a.checkUpdate(quiet = false) }
     @JavascriptInterface fun downloadUpdate() = a.downloadUpdate()
-    @JavascriptInterface fun dialogResult(id: String, ok: Boolean, value: String?) = a.dialogResult(id, ok, value)
+    @JavascriptInterface fun insets(): String = a.insetsCsv()
     @JavascriptInterface fun vibrate(ms: Int) = a.vibrate(ms.toLong())
     @JavascriptInterface fun setDark(dark: Boolean) = a.setBars(dark)
     @JavascriptInterface fun copy(text: String) = a.copy(text.take(200_000))

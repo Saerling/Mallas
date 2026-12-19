@@ -18,4 +18,9 @@
     }
     if (!ls.getItem('mallasapp_lineas')) { if (ls.getItem('links_iq') === null) ls.setItem('links_iq', '0'); ls.setItem('mallasapp_lineas', '1'); }
   } catch (e) { /* sin almacenamiento: la página sigue igual */ }
+  // 3) Medidas de las barras del teléfono antes del primer pintado (sin salto al abrir).
+  try {
+    var v = window.MallasApp && MallasApp.insets ? String(MallasApp.insets()).split(',') : null;
+    if (v && v.length === 4) ['--sat', '--sab', '--sal', '--sar'].forEach(function (k, i) { document.documentElement.style.setProperty(k, (parseInt(v[i], 10) || 0) + 'px'); });
+  } catch (e) {}
 })();

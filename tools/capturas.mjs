@@ -26,7 +26,7 @@ for (const tema of ['dark', 'light']) {
   await p.waitForTimeout(500); await p.screenshot({ path: `capturas/${tema}-9-actualizacion.png` });
   await p.evaluate(() => mallasUpdate({ state: 'descargando', name: '0.1.9', pct: 42 }));
   await p.waitForTimeout(500); await p.screenshot({ path: `capturas/${tema}-10-descargando.png` });
-  await p.evaluate(() => { mallasBack(); mallasBack(); mallasDialog('d1', 'confirm', '¿Borrar el Plan B del horario?', ''); });
+  await p.evaluate(() => { mallasBack(); mallasBack(); mallasAviso('Tu respaldo se importó: 12 materias aprobadas.'); });
   await p.waitForTimeout(500); await p.screenshot({ path: `capturas/${tema}-11-aviso.png` });
   await p.close();
 }

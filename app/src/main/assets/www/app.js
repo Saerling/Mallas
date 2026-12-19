@@ -195,7 +195,10 @@
       h.addEventListener('click', function (e) { if (e.target === h) cerrarHoja(true); });
       document.body.appendChild(h);
     }
+    // Si había otra hoja abierta, se cierra como si la hubieras descartado (su aviso queda respondido).
+    var prev = hojaCierre; hojaCierre = null; if (prev && h.classList.contains('on')) prev(true);
     hojaCierre = alCerrar || null;
+    h.removeAttribute('data-kind');
     h.innerHTML = '<div class="s"><div class="grab"></div>' + html + '</div>';
     h.classList.add('on');
     return h;
@@ -207,30 +210,21 @@
     return true;
   }
 
-  // alert / confirm / prompt de la página
-  window.mallasDialog = function (id, kind, msg, def) {
-    var listo = false;
-    var fin = function (ok, val) { if (listo) return; listo = true; try { A && A.dialogResult(id, ok, val == null ? null : String(val)); } catch (e) {} };
-    var cuerpo = '<p class="msg">' + esc(msg).replace(/\n/g, '<br>') + '</p>' +
-      (kind === 'prompt' ? '<input class="in" id="app-hoja-in" value="' + esc(def) + '">' : '') +
-      '<div class="acts">' + (kind === 'alert' ? '' : '<button type="button" class="b sec" data-r="no">Cancelar</button>') +
-      '<button type="button" class="b pri" data-r="si">' + (kind === 'alert' ? 'Entendido' : 'Aceptar') + '</button></div>';
-    var h = hoja('<h3>Mallas</h3>' + cuerpo, function () { fin(kind === 'alert', null); });
-    h.querySelectorAll('[data-r]').forEach(function (b) {
-      b.onclick = function () {
-        var ok = b.getAttribute('data-r') === 'si', inp = $('app-hoja-in');
-        fin(ok, ok && inp ? inp.value : null); cerrarHoja(false);
-      };
-    });
-    var inp = $('app-hoja-in'); if (inp) setTimeout(function () { inp.focus(); inp.select(); }, 250);
+  // alert de la página como hoja de la app (no bloquea). confirm y prompt los muestra el teléfono con el mismo estilo.
+  window.mallasAviso = function (msg) {
+    var h = hoja('<h3>Mallas</h3><p class="msg">' + esc(msg).replace(/\n/g, '<br>') + '</p><div class="acts"><button type="button" class="b pri">Entendido</button></div>');
+    h.querySelector('.b').onclick = function () { cerrarHoja(false); };
   };
+  if (A) window.alert = function (m) { window.mallasAviso(m == null ? '' : String(m)); };
 
   // Actualizador
+  var descargaVista = false;
   var ICON_UPD = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>';
   window.mallasUpdate = function (u) {
     u = u || {};
     var cab = function (t, sub) { return '<div class="upd-ic">' + ICON_UPD + '</div><h3>' + t + '</h3>' + (sub ? '<p class="msg">' + sub + '</p>' : ''); };
     var setRow = function (txt) { var r = document.querySelector('#app-set [data-a="upd"] .v'); if (r) r.textContent = txt; };
+    var marcarUpd = function () { var h = $('app-hoja'); if (h) h.setAttribute('data-kind', 'upd'); };
     switch (u.state) {
       case 'buscando': setRow('Buscando…'); break;
       case 'al-dia': setRow(''); mallasToast('Ya tienes la última versión (' + esc(u.current) + ')'); break;
@@ -241,15 +235,20 @@
           (u.notes ? '<div class="notes">' + esc(u.notes) + '</div>' : '') +
           '<div class="meta">' + (u.mb ? (Math.round(u.mb * 10) / 10).toString().replace('.', ',') + ' MB · ' : '') + 'desde GitHub</div>' +
           '<div class="acts"><button type="button" class="b sec" data-u="no">Ahora no</button><button type="button" class="b pri" data-u="si">Descargar</button></div>');
+        marcarUpd();
         h.querySelector('[data-u="no"]').onclick = function () { cerrarHoja(false); };
         h.querySelector('[data-u="si"]').onclick = function () { if (A) A.downloadUpdate(); };
         break;
       case 'descargando':
         var pct = u.pct >= 0 ? u.pct : null, bar = $('app-upd-bar');
+        // Si cerraste la hoja de descarga, el avance sigue solo en Ajustes, sin volver a abrirla.
+        if (!bar && descargaVista) { setRow(pct == null ? 'Descargando' : pct + ' %'); break; }
+        descargaVista = true;
         if (!bar) {
           hoja(cab('Descargando' + (u.name ? ' Mallas ' + esc(u.name) : '') + '…', 'Puedes seguir usando la app. Al terminar te pide instalarla.') +
             '<div class="prog"><i id="app-upd-bar"></i></div><div class="meta" id="app-upd-pct"></div>' +
             '<div class="acts"><button type="button" class="b sec" data-u="ok">Seguir usando</button></div>');
+          marcarUpd();
           $('app-hoja').querySelector('[data-u="ok"]').onclick = function () { cerrarHoja(false); };
           bar = $('app-upd-bar');
         }
@@ -258,15 +257,17 @@
         setRow(pct == null ? 'Descargando' : pct + ' %');
         break;
       case 'permiso':
+        descargaVista = false;
         hoja(cab('Falta un permiso', 'Android pide que permitas instalar apps desde Mallas. Actívalo y vuelve: la instalación sigue sola.') +
           '<div class="acts"><button type="button" class="b pri" data-u="ok">Entendido</button></div>');
-        $('app-hoja').querySelector('[data-u="ok"]').onclick = function () { cerrarHoja(false); };
+        marcarUpd(); $('app-hoja').querySelector('[data-u="ok"]').onclick = function () { cerrarHoja(false); };
         break;
-      case 'instalando': setRow(''); cerrarHoja(false); mallasToast('Abriendo el instalador…'); break;
+      case 'instalando': descargaVista = false; setRow(''); if ($('app-hoja') && $('app-hoja').getAttribute('data-kind') === 'upd') cerrarHoja(false); mallasToast('Abriendo el instalador…'); break;
       case 'fallo':
-        setRow('');
+        descargaVista = false; setRow('');
         hoja(cab('La descarga falló', 'Revisa tu conexión e inténtalo otra vez.') +
           '<div class="acts"><button type="button" class="b sec" data-u="no">Cerrar</button><button type="button" class="b pri" data-u="si">Reintentar</button></div>');
+        marcarUpd();
         $('app-hoja').querySelector('[data-u="no"]').onclick = function () { cerrarHoja(false); };
         $('app-hoja').querySelector('[data-u="si"]').onclick = function () { cerrarHoja(false); if (A) A.checkUpdate(); };
         break;
