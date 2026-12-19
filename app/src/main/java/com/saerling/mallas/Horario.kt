@@ -164,6 +164,9 @@ fun PantallaHorario(m: Malla, a: Acciones) {
     val pal = paleta(); val h = m.hor
     val clip = LocalClipboardManager.current
     var comparar by remember { mutableStateOf(false) }
+    val foco = androidx.compose.ui.platform.LocalFocusManager.current
+    // Al salir del Horario se olvida la búsqueda (así la página no la recalcula en otras pestañas)
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { a.js("mallasNativo.hor.q('')") } }
     Marco(m, a, "Horario") {
         if (h == null) { T("Cargando tu horario…", ts(14, 400, pal.dim), Modifier.padding(24.dp)); return@Marco }
         Column(Modifier.padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -182,6 +185,10 @@ fun PantallaHorario(m: Malla, a: Acciones) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 T("${h.items.size} materias · $tot créditos", ts(13, 500, pal.dim), Modifier.weight(1f))
                 if (h.estado.isNotBlank()) T(h.estado, ts(11, 500, pal.faint), max = 2)
+            }
+            val ausentes = h.items.filter { it.ausente }
+            if (ausentes.isNotEmpty()) Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(pal.late.copy(alpha = 0.14f)).padding(12.dp)) {
+                T("Ya no aparece en el SIA: " + ausentes.joinToString(" · ") { "${it.nombre} (${it.grupo})" }, ts(13, 500, pal.late, lh = 18f))
             }
             if (h.pares.isNotEmpty()) Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(pal.alert.copy(alpha = 0.12f)).padding(12.dp)) {
                 T("Se cruzan: " + h.pares.joinToString(" · "), ts(13, 500, pal.alert, lh = 18f))
@@ -208,9 +215,15 @@ fun PantallaHorario(m: Malla, a: Acciones) {
             var busca by remember { mutableStateOf("") }
             Campo(busca, pal, "Agregar materia: nombre o código", Modifier.fillMaxWidth()) { busca = it; a.js("mallasNativo.hor.q(${q(it)})") }
             if (busca.isNotBlank()) Tarjeta2(pal) {
-                if (h.busq.isEmpty()) T("Nada con ese nombre en la malla, las agrupaciones o la libre elección que ya cargaste.", ts(13, 400, pal.dim, lh = 18f))
+                val cod = busca.trim()
+                if (cod.length >= 4 && cod.all { it.isDigit() } && h.busq.none { it.id == cod }) {
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).toque(cod) { busca = ""; foco.clearFocus(); a.js("mallasNativo.hor.agregar(${q(cod)})") }
+                        .padding(vertical = 11.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        T("Buscar el código $cod en el SIA", ts(14, 500, pal.text), Modifier.weight(1f)); Ico("M12 5v14M5 12h14", pal.text, 18.dp)
+                    }
+                } else if (h.busq.isEmpty()) T("Nada con ese nombre en la malla, las agrupaciones o la libre elección que ya cargaste.", ts(13, 400, pal.dim, lh = 18f))
                 h.busq.forEach { b ->
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).toque(b.id) { busca = ""; a.vibrar(8); a.js("mallasNativo.hor.agregar(${q(b.id)})") }
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).toque(b.id) { busca = ""; foco.clearFocus(); a.vibrar(8); a.js("mallasNativo.hor.agregar(${q(b.id)})") }
                         .padding(vertical = 11.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             T(b.nombre, ts(14, 500, pal.text), max = 2)
@@ -324,7 +337,11 @@ fun MateriaHorario(mt: HorMat, h: Hor, pal: Pal, a: Acciones) {
                     }
                     mt.grupos.isEmpty() -> T("No hay grupos ofertados para esta materia.", ts(13, 400, pal.dim))
                     else -> {
-                        val vis = mt.grupos.filter { (!h.soloFav || it.fav) && (!h.sinCruce || it.cruces.isEmpty()) }
+                        var fg by remember { mutableStateOf("") }
+                        if (mt.grupos.size > 3) Campo(fg, pal, "Filtrar por grupo, profesor o día", Modifier.fillMaxWidth()) { fg = it }
+                        val fq = sinTildes(fg.trim())
+                        val vis = mt.grupos.filter { (!h.soloFav || it.fav) && (!h.sinCruce || it.cruces.isEmpty()) &&
+                            (fq.isEmpty() || sinTildes(it.grupo + " " + it.profes + " " + it.slots.joinToString(" ")).contains(fq)) }
                         if (vis.isEmpty()) T("Ningún grupo coincide con el filtro.", ts(13, 400, pal.dim))
                         vis.forEach { g -> GrupoFila(mt.codigo, g, pal, a) }
                     }
@@ -446,6 +463,8 @@ fun PantallaLibre(m: Malla, a: Acciones) {
                 Spacer(Modifier.width(10.dp))
                 T("Consultando el catálogo del SIA… la primera vez puede tardar.", ts(13, 400, pal.dim))
             }
+            if (!l.cargando && l.items.isEmpty() && l.estado.isNotBlank() && !l.estado.contains("⚠"))
+                T(if (l.q.isNotBlank() || l.ocultar) "Sin resultados para ese filtro." else "El SIA no tiene asignaturas en este filtro.", ts(13, 400, pal.dim), Modifier.padding(horizontal = 4.dp))
             if (l.items.isNotEmpty()) Tarjeta2(pal) {
                 l.items.forEachIndexed { k, it ->
                     if (k > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(pal.border))

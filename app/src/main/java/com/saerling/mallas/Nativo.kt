@@ -302,6 +302,9 @@ object P {
 // =================================================================================================
 // Pantalla de la Malla (va DEBAJO de la página, que solo deja ver sus ventanas)
 // =================================================================================================
+/** Cada pestaña nativa recuerda hasta dónde bajaste. */
+val DESPLAZAMIENTOS = HashMap<String, ScrollState>()
+
 /** Qué pestaña dibuja la app (las demás siguen siendo de la página, por ahora). */
 val NATIVAS = setOf("malla", "calc", "agrupaciones", "horario", "libre")
 
@@ -322,7 +325,7 @@ fun Pantalla(a: Acciones) {
 
 /** Marco común: cabecera grande (fecha, título, carrera) que se encoge al bajar y barra compacta arriba. */
 @Composable
-fun Marco(m: Malla, a: Acciones, titulo: String, scroll: ScrollState = rememberScrollState(), content: @Composable (ScrollState) -> Unit) {
+fun Marco(m: Malla, a: Acciones, titulo: String, scroll: ScrollState = remember(titulo) { DESPLAZAMIENTOS.getOrPut(titulo) { ScrollState(0) } }, content: @Composable (ScrollState) -> Unit) {
     val pal = paleta()
     val base = LocalDensity.current
     val density = remember(base, m.tema.escala) { androidx.compose.ui.unit.Density(base.density, base.fontScale * m.tema.escala) }

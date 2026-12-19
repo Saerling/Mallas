@@ -142,6 +142,8 @@ fun parseAgr(a: JSONArray) = a.lista { g -> Agr(g.optString("t"), g.optString("t
     g.optJSONArray("mats").lista { AgrMat(it.optString("id"), it.optString("n"), it.optString("c"), it.optBoolean("ob"), it.optBoolean("nosia"), it.optBoolean("ok")) }) }
 
 private fun coma(s: String) = s.replace('.', ',')
+/** Para buscar sin importar tildes ni mayúsculas. */
+fun sinTildes(s: String) = java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "").lowercase()
 private const val BORRAR = "M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"
 
 @Composable fun Tarjeta2(pal: Pal, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
@@ -291,10 +293,10 @@ fun HojaMateriaCalc(pal: Pal, a: Acciones) {
         Campo(filtro, pal, "Buscar por nombre", Modifier.fillMaxWidth()) { filtro = it }
         Spacer(Modifier.height(6.dp))
         fun elegir(id: String) { val p = Est.picker ?: return; Est.picker = null; a.js("mallasNativo.calc.setMat(${p.first}, ${p.second}, ${JSONObject.quote(id)})") }
-        val q = filtro.trim().lowercase()
+        val q = sinTildes(filtro.trim())
         Column(Modifier.fillMaxWidth().heightIn(max = 460.dp).verticalScroll(rememberScrollState())) {
             c?.ops?.forEach { g ->
-                val ms = if (q.isEmpty()) g.mats else g.mats.filter { it.n.lowercase().contains(q) }
+                val ms = if (q.isEmpty()) g.mats else g.mats.filter { sinTildes(it.n).contains(q) }
                 if (ms.isNotEmpty()) {
                     Eyebrow("Semestre ${g.sem}", pal.faint, Modifier.padding(start = 4.dp, top = 12.dp, bottom = 4.dp))
                     ms.forEach { o ->

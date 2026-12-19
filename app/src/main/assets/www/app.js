@@ -694,7 +694,7 @@
   }
   // Programa: agrupaciones con lo que ya aprobaste (por código del SIA)
   var planoDiv = null;
-  function plano(html) { if (!html) return ''; planoDiv = planoDiv || document.createElement('div'); planoDiv.innerHTML = html; return planoDiv.textContent.replace(/\s+/g, ' ').trim(); }
+  function plano(html) { if (!html) return ''; planoDiv = planoDiv || document.createElement('div'); planoDiv.innerHTML = String(html).replace(/<br\s*\/?>/gi, '\n').replace(/<\/(p|div|li)>/gi, '\n'); return planoDiv.textContent.replace(/[ \t]+/g, ' ').replace(/ *\n */g, '\n').replace(/\n{3,}/g, '\n\n').trim(); }
   function agrNativo() {
     try {
       var gc = fn('getCombinedState'), ok = {};
@@ -707,7 +707,9 @@
     } catch (e) { return []; }
   }
   // Horario: planes, materias puestas, lista de materias con sus grupos del SIA y búsqueda
-  var horQ = '';
+  var horQ = '', horCatT = 0, horCatV = null;
+  // El catálogo del buscador cuesta (lee toda la libre guardada): se reutiliza unos segundos
+  function horCat() { var t = Date.now(); if (!horCatV || t - horCatT > 4000) { horCatV = horCatalogo(); horCatT = t; } return horCatV; }
   function horNativo() {
     try {
       var nm = function (x) { return typeof horN === 'function' ? horN(x) : String(x || '').toLowerCase(); };
@@ -737,7 +739,7 @@
                 cruces: enHor ? [] : horCruces(g), slots: g.slots.map(function (x) { return dia(x.d) + ' ' + horFmt(x.s) + '–' + horFmt(x.e) + (x.salon ? ' · ' + x.salon : ''); }) };
             }) : [] };
         }),
-        busq: q ? horCatalogo().filter(function (c) { return nm(c.id + ' ' + c.nombre).indexOf(q) >= 0; }).slice(0, 25)
+        busq: q ? horCat().filter(function (c) { return nm(c.id + ' ' + c.nombre).indexOf(q) >= 0; }).slice(0, 25)
           .map(function (c) { return { id: c.id, nombre: c.nombre, libre: c.libre ? 'Libre elección' : '' }; }) : []
       };
     } catch (e) { return null; }
@@ -748,7 +750,7 @@
     try {
       var sel = $('libre-fuente'), qi = $('libre-q'), oc = $('libre-solo-prog');
       return { fuente: sel ? sel.value : '', fuentes: sel ? Array.prototype.map.call(sel.options, function (o) { return { v: o.value, t: o.textContent.trim() }; }) : [],
-        q: qi ? qi.value : '', ocultar: !!(oc && oc.checked), estado: texto($('libre-status')), cargando: !libreData, total: libreView.length,
+        q: qi ? qi.value : '', ocultar: !!(oc && oc.checked), estado: texto($('libre-status')), cargando: !libreData && texto($('libre-status')).indexOf('⚠') < 0, total: libreView.length,
         items: libreView.slice(0, libLim).map(function (a, i) { return { i: i, codigo: String(a.codigo), nombre: a.nombre, cred: a.creditos == null ? '' : String(a.creditos), sin: !!a.sinProgramar }; }) };
     } catch (e) { return null; }
   }
@@ -836,7 +838,7 @@
       q: function (t) { horQ = String(t || ''); enviarEstado(); },
       plan: function (p) { horCambiarPlan(p); enviarEstado(); },
       agregar: function (code) {
-        var c = horCatalogo().find(function (x) { return x.id === code; });
+        var c = horCat().find(function (x) { return x.id === code; });
         horListaAdd({ codigo: code, libre: c ? c.libre : '', nombre: c ? c.nombre : code }); horQ = ''; horToggle(code, true); enviarEstado();
       },
       abrir: function (code) { horToggle(code); enviarEstado(); },
