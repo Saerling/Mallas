@@ -108,6 +108,7 @@ import androidx.compose.foundation.text.BasicText
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
+import androidx.compose.foundation.layout.heightIn
 import java.util.Calendar
 import kotlin.math.abs
 import kotlin.math.max
@@ -402,8 +403,8 @@ fun Marco(m: Malla, a: Acciones, titulo: String, scroll: ScrollState = remember(
 @Composable
 fun PantallaMalla(m: Malla, a: Acciones) {
     val pal = paleta()
-    val foco = Est.foco
-    val rel = remember(foco, m) { relaciones(m, foco) }
+    // La malla de fondo no se oscurece: la vista de conexiones va en la tarjeta que sube desde abajo
+    val sinFoco = remember(m) { relaciones(m, null) }
     Marco(m, a, "Mallas") { scroll ->
         Column(Modifier.padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             m.kpis.chunked(2).forEach { fila ->
@@ -417,7 +418,7 @@ fun PantallaMalla(m: Malla, a: Acciones) {
         Spacer(Modifier.height(14.dp))
         if (m.hint.isNotBlank()) T("Toca = aprobada · mantén presionado = conexiones · ⋮ = más opciones".uppercase(), ts(10, 500, pal.faint, 0.8f, true, 15f), Modifier.fillMaxWidth().padding(horizontal = 24.dp), align = TextAlign.Center)
         Spacer(Modifier.height(10.dp))
-        Cuadricula(m, pal, rel, a, scroll)
+        Cuadricula(m, pal, sinFoco, a, scroll, irA = Est.foco)
     }
 }
 
@@ -476,7 +477,7 @@ fun relaciones(m: Malla, id: String?): Rel {
 }
 
 @Composable
-fun Cuadricula(m: Malla, pal: Pal, rel: Rel, a: Acciones, vs: ScrollState) {
+fun Cuadricula(m: Malla, pal: Pal, rel: Rel, a: Acciones, vs: ScrollState, irA: String? = null) {
     val hs = rememberScrollState()
     val coords = remember { HashMap<String, LayoutCoordinates>() }
     val cajas = remember { HashMap<String, Rect>() }
@@ -495,15 +496,15 @@ fun Cuadricula(m: Malla, pal: Pal, rel: Rel, a: Acciones, vs: ScrollState) {
     val lineasAlpha by animateFloatAsState(if (enFoco || m.links) 1f else 0f, tween(260), label = "lineas")
     val scope = rememberCoroutineScope()
     // Al enfocar, la columna de la materia se trae al centro
-    LaunchedEffect(rel.foco) {
-        val f = rel.foco ?: return@LaunchedEffect
+    LaunchedEffect(irA) {
+        val f = irA ?: return@LaunchedEffect
         val b = cajas[f] ?: return@LaunchedEffect
         launch { hs.animateScrollTo((b.center.x - hs.viewportSize / 2f).roundToInt().coerceIn(0, hs.maxValue), spring(dampingRatio = 0.9f, stiffness = 200f)) }
         // En vertical, la tarjeta queda arriba de la hoja de foco (que tapa la mitad de abajo)
         val c = coords[f]
         if (c != null && c.isAttached) {
             val w = c.boundsInWindow(); val alto = vista.height.toFloat()
-            val arriba = alto * 0.16f; val abajo = alto * 0.5f
+            val arriba = alto * 0.14f; val abajo = alto * 0.36f
             val d = when { w.top < arriba -> w.top - arriba; w.bottom > abajo -> min(w.bottom - abajo, w.top - arriba); else -> 0f }
             if (d != 0f) vs.animateScrollBy(d, spring(dampingRatio = 0.9f, stiffness = 200f))
         }
@@ -753,19 +754,78 @@ fun HojaFoco(pal: Pal, a: Acciones) {
     var ultimo by remember { mutableStateOf<Mat?>(null) }
     if (mt != null) ultimo = mt
     val mostrar = ultimo
-    HojaBase(mt != null, pal, { Est.foco = null }, conFondo = false) {
-        if (mostrar != null) {
-            Row(verticalAlignment = Alignment.Top) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    // Como la tarjeta de vista previa del iPhone al abrir los AirPods: flota abajo, con la vista de conexiones dentro
+    HojaBase(mt != null, pal, { Est.foco = null }) {
+        if (mostrar != null && m != null && rel != null) {
+            Box(Modifier.fillMaxWidth()) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 44.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Eyebrow("Conexiones", pal.faint)
-                    T(mostrar.n, ts(20, 600, pal.text, -0.6f, lh = 24f), max = 3)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        val nq = rel?.req?.size ?: 0; val na = rel?.abre?.size ?: 0
-                        Pastilla(if (nq > 0) "Necesitas $nq" else "Sin requisitos", pal.late, pal)
-                        Pastilla(if (na > 0) "Abre $na" else "No abre otras", pal.text, pal)
+                    Spacer(Modifier.height(4.dp))
+                    T(mostrar.n, ts(21, 600, pal.text, -0.6f, lh = 25f), max = 2, align = TextAlign.Center)
+                }
+                Box(Modifier.align(Alignment.TopEnd)) { Redondo(P.cerrar, pal, 36.dp, "Cerrar") { Est.foco = null } }
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
+                val nq = rel.req.size; val na = rel.abre.size
+                Pastilla(if (nq > 0) "Necesitas $nq" else "Sin requisitos", pal.late, pal)
+                Pastilla(if (na > 0) "Abre $na" else "No abre otras", pal.text, pal)
+            }
+            Spacer(Modifier.height(14.dp))
+            VistaConexiones(m, rel, pal, a)
+            Spacer(Modifier.height(14.dp))
+            Box(Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(18.dp)).background(pal.ink).toque("listo") { Est.foco = null },
+                contentAlignment = Alignment.Center) { T("Listo", ts(16, 600, pal.inkOn)) }
+        }
+    }
+}
+
+/** La vista de la presión larga en pequeño: solo los requisitos, la materia y lo que abre, por semestre y con sus líneas. */
+@Composable
+fun VistaConexiones(m: Malla, rel: Rel, pal: Pal, a: Acciones) {
+    val ids = remember(rel) { rel.req + rel.abre + listOfNotNull(rel.foco) }
+    val cols = remember(m, ids) { m.sems.mapNotNull { s -> val ms = s.items.mapNotNull { (it as? MatItem)?.m }.filter { it.id in ids }; if (ms.isEmpty()) null else s.t to ms } }
+    val cajas = remember(rel) { HashMap<String, Rect>() }
+    var raiz by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    var tick by remember { mutableIntStateOf(0) }
+    val hs = rememberScrollState()
+    val alto = (LocalView.current.height / LocalDensity.current.density * 0.42f).dp
+    // Al abrir, la columna de la materia queda a la vista
+    LaunchedEffect(rel.foco, tick > 0) { val b = rel.foco?.let { cajas[it] } ?: return@LaunchedEffect; hs.animateScrollTo((b.center.x - hs.viewportSize / 2f).roundToInt().coerceIn(0, hs.maxValue), spring(dampingRatio = 0.9f, stiffness = 220f)) }
+    Box(Modifier.fillMaxWidth().heightIn(max = alto).clip(RoundedCornerShape(22.dp)).background(pal.bg)) {
+        Row(Modifier.verticalScroll(rememberScrollState()).horizontalScroll(hs).onPlaced { raiz = it }
+            .drawBehind {
+                tick
+                m.mats.values.forEach { t ->
+                    t.rq.forEach { rid ->
+                        val esIn = t.id == rel.foco && rid in rel.req
+                        val esOut = rid == rel.foco && t.id in rel.abre
+                        if (!esIn && !esOut) return@forEach
+                        val s = cajas[rid] ?: return@forEach; val d = cajas[t.id] ?: return@forEach
+                        val x1 = s.right; val y1 = s.center.y; val x2 = d.left; val y2 = d.center.y
+                        val dx = max(36f, abs(x2 - x1) * 0.45f)
+                        val path = Path().apply { moveTo(x1, y1); cubicTo(x1 + dx, y1, x2 - dx, y2, x2, y2) }
+                        val col = if (esIn) pal.late else pal.text
+                        drawPath(path, col, style = Stroke(width = 2.2.dp.toPx(), cap = StrokeCap.Round,
+                            pathEffect = if (rid in t.rv) PathEffect.dashPathEffect(floatArrayOf(10f, 12f)) else null))
+                        drawCircle(col, 3.5.dp.toPx(), Offset(x1, y1)); drawCircle(col, 4.dp.toPx(), Offset(x2, y2))
                     }
                 }
-                Redondo(P.cerrar, pal, 44.dp, "Quitar el foco") { Est.foco = null }
+            }.padding(14.dp), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+            cols.forEach { (titulo, ms) ->
+                Column(Modifier.width(150.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Eyebrow(titulo, pal.faint, Modifier.padding(start = 4.dp, bottom = 2.dp))
+                    ms.forEach { mt ->
+                        key(mt.id) {
+                            val estado = when (mt.id) { rel.foco -> 1; in rel.req -> 2; else -> 3 }
+                            Tarjeta(mt, pal, estado, Modifier.onPlaced { c ->
+                                    val r = raiz ?: return@onPlaced
+                                    if (c.isAttached && r.isAttached) { val b = r.localBoundingBoxOf(c); if (cajas[mt.id] != b) { cajas[mt.id] = b; tick++ } } },
+                                onTap = { if (mt.id != rel.foco) Est.foco = mt.id },   // tocar otra muestra sus conexiones
+                                onLong = {}, onMenu = { Est.foco = null; a.js("mallasNativo.menu(${JSONObject.quote(mt.id)})") })
+                        }
+                    }
+                }
             }
         }
     }
