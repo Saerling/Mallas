@@ -35,7 +35,7 @@ html[data-app][data-theme="light"] {
 html[data-app] body {
   background-color: var(--bg) !important;
   background-image: radial-gradient(circle, var(--dot) 1px, transparent 1.3px) !important;
-  background-size: 18px 18px !important; background-attachment: fixed !important;
+  background-size: 18px 18px !important; background-attachment: scroll !important;
   padding: 0 calc(12px + var(--sar)) calc(var(--app-tabs-h) + 20px) calc(12px + var(--sal)) !important;
   margin: 0 !important; overscroll-behavior-y: none; -webkit-tap-highlight-color: transparent;
 }
@@ -55,22 +55,22 @@ html[data-app] header {
   border-radius: 0 !important; border: 0 !important; box-shadow: none !important; backdrop-filter: none !important;
   background: none !important; isolation: isolate;
   display: flex !important; flex-wrap: wrap !important; align-items: center !important; justify-content: flex-start !important;
-  gap: 8px 10px !important; text-align: left !important; animation: none !important; pointer-events: none;
+  gap: 8px 10px !important; text-align: left !important; animation: none !important;
 }
-html[data-app] header > * { pointer-events: auto; }
 /* Desenfoque progresivo detrás de la parte de arriba: lo que pasa por debajo se ve borroso y se desvanece */
 html[data-app] header::before { content: ''; position: absolute; inset: 0 0 -14px 0; z-index: -1; pointer-events: none;
   background: linear-gradient(to bottom, var(--bg) 0%, var(--bg) calc(var(--sat) + 4px), color-mix(in srgb, var(--bg) 72%, transparent) 70%, transparent 100%);
-  backdrop-filter: blur(14px) saturate(1.4); -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
   -webkit-mask-image: linear-gradient(to bottom, #000 72%, transparent 100%); mask-image: linear-gradient(to bottom, #000 72%, transparent 100%); }
 html[data-app] header h1 { font-size: 34px !important; line-height: 1.05 !important; margin: 0 !important; flex: 1 1 auto; display: flex; align-items: center; gap: 8px;
-  transition: font-size .32s cubic-bezier(.2,.8,.2,1); transform-origin: left center; }
-html[data-app].scrolled header h1 { font-size: 22px !important; }
+  transition: transform .36s cubic-bezier(.2,.8,.2,1); transform-origin: left center; }
+html[data-app].scrolled header h1 { transform: scale(.68); }
+html[data-app] .header-stats { top: calc(var(--sat) + 96px) !important; z-index: 50 !important; }
 html[data-app] header :is(.fx-hside, .fx-tag, #nv-chip, .fx-cd, .theme-toggle, .fb-btn, .coffee-btn, .fx-open-btn),
 html[data-app] header .dt-switch:empty { display: none !important; }
 html[data-app] header .prog-chip, #app-gear {
   background: var(--glass2) !important; border: 1px solid var(--glass-edge) !important;
-  backdrop-filter: blur(20px) saturate(1.8); -webkit-backdrop-filter: blur(20px) saturate(1.8);
+  backdrop-filter: blur(16px) !important; -webkit-backdrop-filter: blur(16px) !important;
   box-shadow: inset 0 1px 0 var(--glass-hi), 0 6px 18px rgba(0,0,0,.18) !important; color: var(--text) !important;
 }
 html[data-app] header .prog-chip { order: 5; font-size: 13px !important; padding: 7px 14px !important; min-height: 0 !important; margin: 0 !important; border-radius: 999px !important;
@@ -90,7 +90,7 @@ html[data-app] .tabs#app-tabs {
   position: fixed !important; left: calc(14px + var(--sal)) !important; right: calc(14px + var(--sar)) !important; bottom: calc(var(--sab) + 10px) !important; top: auto !important;
   z-index: 990 !important; margin: 0 auto !important; transform: none !important; width: auto !important; max-width: 560px !important;
   display: grid !important; grid-template-columns: repeat(6, 1fr); gap: 0 !important; padding: 6px !important; height: var(--tab-h) !important;
-  background: var(--glass2) !important; backdrop-filter: blur(26px) saturate(1.9); -webkit-backdrop-filter: blur(26px) saturate(1.9);
+  background: var(--glass2) !important; backdrop-filter: blur(18px) saturate(1.5); -webkit-backdrop-filter: blur(18px) saturate(1.5);
   border: 1px solid var(--glass-edge) !important; border-radius: 999px !important;
   box-shadow: inset 0 1px 0 var(--glass-hi), 0 12px 34px rgba(0,0,0,.30) !important;
   overflow: visible !important; mask-image: none !important; -webkit-mask-image: none !important; isolation: isolate;
@@ -117,6 +117,8 @@ html[data-app] #app-tabs .tab-btn.tip-glow { animation: none !important; box-sha
 html[data-app].landing :is(#app-tabs, #app-fade), html[data-app].kb :is(#app-tabs, #app-fade) { display: none !important; }
 html[data-app] body:is(:has(.modal-overlay.active), :has(#app-set.on), :has(#app-hoja.on)) #app-tabs { transform: translateY(calc(100% + 30px)) !important; }
 html[data-app] #app-tabs { transition: transform .4s cubic-bezier(.2,.8,.2,1) !important; }
+html[data-app] #app-fade { transition: opacity .3s; }
+html[data-app] body:is(:has(.modal-overlay.active), :has(#app-set.on), :has(#app-hoja.on)) #app-fade { opacity: 0; }
 /* Lo que el lab fija abajo queda encima de las pestañas */
 html[data-app] :is(.focus-chip, .plan-toast, #fx-pomo) { bottom: calc(var(--app-tabs-h) + 12px) !important; z-index: 995 !important; }
 html[data-app].kb :is(.focus-chip, .plan-toast, #fx-pomo) { bottom: 12px !important; }
@@ -244,6 +246,7 @@ html[data-app].kb #app-toast { bottom: 14px; }
 @media (prefers-reduced-motion: reduce) { #app-set .s, #app-hoja .s, #app-set.on, #app-hoja.on { animation: none; } }
 
 /* Movimiento: cambio de pestaña con deslizamiento suave según la dirección, y respuesta al tocar */
+html[data-app] .view-section.active:not(.app-in) { animation: none !important; }
 html[data-app] .view-section.active.app-in { animation: appTab .42s cubic-bezier(.2,.85,.25,1) both !important; }
 @keyframes appTab { from { opacity: 0; transform: translateX(calc(var(--dir, 1) * 26px)); } to { opacity: 1; transform: none; } }
 html[data-app] :is(.kpi, .info-card, .agrupacion-card, .hor-btn, .btn-reset, #app-set .row, #app-hoja .b) { transition: transform .3s cubic-bezier(.34,1.4,.64,1), background .2s; }

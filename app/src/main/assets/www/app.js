@@ -113,7 +113,7 @@
       lens.style.width = b.offsetWidth + 'px'; lens.style.transform = 'translateX(' + b.offsetLeft + 'px)';
     };
     // La pestaña activa queda marcada en <html> (t-malla, t-info…) para mostrar u ocultar cosas por pestaña.
-    var marcar = function () { var k = activa(); orden.forEach(function (t) { H.classList.toggle('t-' + t, t === k); }); moverLente(); };
+    var marcar = function () { var k = activa(); orden.forEach(function (t) { H.classList.toggle('t-' + t, t === k); }); if (tabs.offsetWidth) moverLente(); };
     var sw = window.switchTab;
     if (typeof sw === 'function') window.switchTab = function (t) {
       var antes = activa(), r = sw.apply(this, arguments), v = $(t + '-view');
@@ -121,13 +121,21 @@
         v.style.setProperty('--dir', orden.indexOf(t) > orden.indexOf(antes) ? 1 : -1);
         v.classList.remove('app-in'); void v.offsetWidth; v.classList.add('app-in');
         setTimeout(function () { v.classList.remove('app-in'); }, 500);
-        if (A) try { A.vibrate(8); } catch (e) {}
       }
       marcar(); return r;
     };
-    addEventListener('resize', moverLente);
-    requestAnimationFrame(marcar);
-    marcar();
+    // Toque en una pestaña: vibración corta (solo cuando la tocas tú).
+    tabs.addEventListener('click', function (e) { if (A && e.target.closest('.tab-btn')) try { A.vibrate(8); } catch (x) {} });
+    // Recoloca el lente cuando la barra cambia de tamaño o vuelve a verse (portada, teclado, giro); la primera vez sin deslizar.
+    var primera = true;
+    var colocar = function () {
+      if (!tabs.offsetWidth) return;
+      if (primera) { primera = false; lens.style.transition = 'none'; moverLente(); requestAnimationFrame(function () { requestAnimationFrame(function () { lens.style.transition = ''; }); }); }
+      else moverLente();
+    };
+    if (window.ResizeObserver) new ResizeObserver(colocar).observe(tabs);
+    addEventListener('resize', colocar);
+    marcar(); colocar();
   }
 
   /* ---------- Ajustes (con el actualizador) ---------- */
@@ -325,7 +333,8 @@
   var scT = false;
   addEventListener('scroll', function () {
     if (scT) return; scT = true;
-    requestAnimationFrame(function () { scT = false; H.classList.toggle('scrolled', scrollY > 24); });
+    requestAnimationFrame(function () { scT = false; var y = scrollY;
+      if (y > 40) H.classList.add('scrolled'); else if (y < 8) H.classList.remove('scrolled'); });
   }, { passive: true });
 
   function iniciar() { armarPestanas(); armarAjustes(); }
