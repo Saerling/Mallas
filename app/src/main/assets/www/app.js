@@ -115,29 +115,34 @@
     };
     // La pestaña activa queda marcada en <html> (t-malla, t-info…) para mostrar u ocultar cosas por pestaña.
     var marcar = function () { var k = activa(); orden.forEach(function (t) { H.classList.toggle('t-' + t, t === k); var b = $('tab-' + t); if (b) b.setAttribute('aria-selected', t === k ? 'true' : 'false'); }); if (tabs.offsetWidth) moverLente(); };
-    var sw = window.switchTab, enVT = false;
+    var sw = window.switchTab, vtTab = false, quieto = matchMedia('(prefers-reduced-motion: reduce)');
     if (typeof sw === 'function') window.switchTab = function (t) {
-      var antes = activa(), r = sw.apply(this, arguments), v = $(t + '-view');
-      if (v && t !== antes && !enVT) {
-        v.style.setProperty('--dir', orden.indexOf(t) > orden.indexOf(antes) ? 1 : -1);
-        v.classList.remove('app-in'); void v.offsetWidth; v.classList.add('app-in');
-        setTimeout(function () { v.classList.remove('app-in'); }, 500);
+      var self = this, args = arguments, antes = activa();
+      var usarVT = vtTab && t !== antes && !!document.startViewTransition && !quieto.matches;
+      vtTab = false;
+      var hacer = function () {
+        var r = sw.apply(self, args), v = $(t + '-view');
+        if (v && t !== antes && !usarVT) {
+          v.style.setProperty('--dir', orden.indexOf(t) > orden.indexOf(antes) ? 1 : -1);
+          v.classList.remove('app-in'); void v.offsetWidth; v.classList.add('app-in');
+          setTimeout(function () { v.classList.remove('app-in'); }, 500);
+        }
+        marcar(); actualizarMini(); return r;
+      };
+      if (usarVT) {
+        // Tocaste una pestaña: el cambio usa la transición nativa del navegador (deslizamiento con resorte).
+        H.style.setProperty('--vt-dir', orden.indexOf(t) > orden.indexOf(antes) ? 1 : -1);
+        H.classList.add('vt-tab');
+        try { document.startViewTransition(hacer).finished.finally(function () { H.classList.remove('vt-tab'); }); return; }
+        catch (e) { H.classList.remove('vt-tab'); }
       }
-      marcar(); actualizarMini(); return r;
+      return hacer();
     };
     // Toque en una pestaña: vibración corta (solo cuando la tocas tú).
     tabs.addEventListener('click', function (e) { if (A && e.target.closest('.tab-btn')) try { A.vibrate(8); } catch (x) {} });
-    // Al tocar una pestaña, el cambio usa la transición nativa del navegador (deslizamiento con resorte), si la tiene.
-    var quieto = matchMedia('(prefers-reduced-motion: reduce)');
-    tabs.addEventListener('click', function (e) {
-      var b = e.target.closest('.tab-btn'); if (!b || !document.startViewTransition || quieto.matches) return;
-      var t = b.id.replace('tab-', ''), antes = activa(); if (t === antes || orden.indexOf(t) < 0) return;
-      e.stopPropagation();
-      H.style.setProperty('--vt-dir', orden.indexOf(t) > orden.indexOf(antes) ? 1 : -1);
-      if (A) try { A.vibrate(8); } catch (x) {}
-      try { document.startViewTransition(function () { enVT = true; try { window.switchTab(t); } finally { enVT = false; } }); }
-      catch (x) { window.switchTab(t); }
-    }, true);
+    // Solo los toques en la barra usan la transición nativa; el clic sigue su camino normal (el lab también lo escucha).
+    tabs.addEventListener('click', function (e) { if (e.target.closest('.tab-btn')) vtTab = true; }, true);
+    document.addEventListener('click', function () { vtTab = false; });
     // Recoloca el lente cuando la barra cambia de tamaño o vuelve a verse (portada, teclado, giro); la primera vez sin deslizar.
     var primera = true;
     var colocar = function () {
@@ -400,13 +405,17 @@
     }
   }
   // La hoja del foco (la crea la página): cuenta lo que necesita y lo que abre, y se puede bajar con el dedo.
+  function contarFoco() {
+    var f = $('focus-chip'); if (!f) return;
+    var q = document.querySelectorAll('#grid .materia.rel-req').length, o = document.querySelectorAll('#grid .materia.rel-open').length;
+    var is = f.querySelectorAll('i');
+    if (is.length === 2) { is[0].textContent = q ? 'Necesitas ' + q : 'Sin requisitos'; is[1].textContent = o ? 'Abre ' + o : 'No abre otras'; }
+  }
   function vestirFoco() {
     var f = $('focus-chip'); H.classList.toggle('app-focus', !!f); pausarLineas();
     if (!f || f.dataset.app) return; f.dataset.app = '1';
     f.setAttribute('role', 'dialog'); f.setAttribute('aria-label', 'Conexiones de la materia');
-    var q = document.querySelectorAll('#grid .materia.rel-req').length, o = document.querySelectorAll('#grid .materia.rel-open').length;
-    var is = f.querySelectorAll('i');
-    if (is.length === 2) { is[0].textContent = 'Necesitas ' + q; is[1].textContent = 'Abre ' + o; }
+    contarFoco();
     arrastrable(f, function () { var u = fn('unpinFocus'); if (u) u(); });
   }
 
@@ -433,10 +442,10 @@
     });
     var soltar = function () {
       if (!d) return; var x = d; d = null; if (!x.on) return;
-      var v = 0; if (x.pts.length > 1) { var a = x.pts[0], b = x.pts[x.pts.length - 1]; v = (b[1] - a[1]) / Math.max(1, b[0] - a[0]); }
+      var v = 0; if (x.pts.length > 1) { var a = x.pts[0], b = x.pts[x.pts.length - 1]; if (Date.now() - b[0] < 80) v = (b[1] - a[1]) / Math.max(1, b[0] - a[0]); }
       if (x.dy > panel.offsetHeight * 0.32 || v > 0.55) {
         panel.style.transition = 'transform .24s cubic-bezier(.23,1,.32,1)'; panel.style.transform = 'translateY(110%)';
-        setTimeout(function () { cerrar(true); panel.style.transition = ''; panel.style.transform = ''; }, 230);
+        setTimeout(function () { if (panel.isConnected) cerrar(true); panel.style.transition = ''; panel.style.transform = ''; }, 230);
       } else {
         panel.style.transition = 'transform var(--spring-t) var(--spring)'; panel.style.transform = '';
       }
@@ -480,8 +489,7 @@
     var h = $('app-hoja'); if (!h || !h.classList.contains('on')) return false;
     if (h.classList.contains('cerrando')) return true;
     // Sale hacia abajo; el aviso queda respondido de una vez.
-    if (yaSalio) h.classList.remove('on');
-    else { h.classList.add('cerrando'); clearTimeout(hojaT); hojaT = setTimeout(function () { h.classList.remove('on', 'cerrando'); }, 200); }
+    h.classList.add('cerrando'); clearTimeout(hojaT); hojaT = setTimeout(function () { h.classList.remove('on', 'cerrando'); }, yaSalio ? 160 : 200);
     var f = hojaCierre; hojaCierre = null; if (f) f(porFuera);
     return true;
   }
@@ -559,7 +567,6 @@
     if (cerrarHoja(true)) return true;
     var s = $('app-set'); if (s && s.classList.contains('on')) { cerrarAjustes(); return true; }
     if ($('materia-menu') && window.closeMateriaMenu) { closeMateriaMenu(); return true; }
-    if ($('focus-chip') && window.unpinFocus) { unpinFocus(); return true; }
     var cmd = $('fx-cmd'); if (cmd && cmd.classList.contains('on')) { cmd.classList.remove('on'); return true; }
     var abiertos = document.querySelectorAll('.modal-overlay.active');
     if (abiertos.length) {
@@ -567,6 +574,7 @@
       if (fn && typeof window[fn] === 'function') window[fn](); else m.classList.remove('active');
       return true;
     }
+    if ($('focus-chip') && window.unpinFocus) { unpinFocus(); return true; }
     var sheet = document.querySelector('#ld-sheet.open');
     if (sheet) { sheet.classList.remove('open'); return true; }
     if (H.classList.contains('landing')) {
@@ -596,6 +604,7 @@
     var g = $('grid'); if (!g) return;
     var off = g.classList.contains('links-off') && !g.classList.contains('has-focus');
     g.querySelectorAll('svg').forEach(function (v) { try { if (off) v.pauseAnimations(); else v.unpauseAnimations(); } catch (e) {} });
+    contarFoco();
   }
   function envolverLineas() {
     ['drawLinks', 'applyLinksToggle'].forEach(function (n) {

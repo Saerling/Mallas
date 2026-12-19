@@ -314,7 +314,7 @@ html[data-app] ::selection { background: color-mix(in srgb, var(--text) 14%, tra
   background: var(--sheet); color: var(--text); border-radius: 32px; box-shadow: var(--shadow-lg);
   padding: 10px 18px 22px; animation: appUp var(--spring-t) var(--spring) backwards; font-family: var(--ui); }
 @keyframes appUp { from { transform: translateY(calc(100% + 40px)); } to { transform: none; } }
-#app-hoja.cerrando { animation: appFadeOut .2s ease both; }
+#app-hoja.cerrando { animation: appFadeOut .2s ease both; pointer-events: none; }
 #app-hoja.cerrando .s { transition: transform .2s cubic-bezier(.23,1,.32,1); transform: translateY(110%); }
 @keyframes appFade { from { opacity: 0; } }
 :is(#app-set, #app-hoja) .grab { width: 38px; height: 5px; border-radius: 3px; background: var(--line); margin: 0 auto 14px; }
@@ -385,7 +385,7 @@ html[data-app] :is(.kpi, .hor-btn, .btn-reset):active { transform: scale(.97); }
 /* ---------- Movimiento orgánico ---------- */
 /* Respuesta al tocar: baja rápido al presionar y vuelve con un pequeño rebote al soltar */
 html[data-app] :where(.materia, .kpi, .prog-chip, #app-gear, #app-find, #app-mini, #app-set .row, #app-hoja .b, .malla-toolbar button, .hor-btn, .btn-reset, .close-btn, .mm-item, .fx-cmd-i, #app-tabs .tab-btn .pill) {
-  transition: transform var(--pop-t) var(--spring-pop), background-color .2s ease, border-color .2s ease, opacity .2s ease; }
+  transition: transform var(--pop-t) var(--spring-pop), background-color .2s ease, border-color .2s ease, opacity .2s ease, box-shadow .25s ease, filter .25s ease; }
 html[data-app] :where(.materia, .kpi, .prog-chip, #app-gear, #app-find, #app-mini, #app-set .row, #app-hoja .b, .malla-toolbar button, .hor-btn, .btn-reset, .close-btn, .mm-item, .fx-cmd-i):active { transform: scale(.965) !important; transition-duration: .12s !important; transition-timing-function: ease-out !important; }
 html[data-app] #app-tabs .tab-btn:active .pill { transform: scale(.85) !important; transition-duration: .12s !important; }
 html[data-app] body.dragging .materia, html[data-app] .materia.ghost { transition: none !important; }
@@ -394,27 +394,33 @@ html[data-app] #app-tabs .tab-btn.active > span:last-child { animation: appLbl .
 @keyframes appLbl { from { opacity: 0; transform: translateX(-4px); filter: blur(2px); } }
 
 /* Título grande que se encoge al bajar, atado al desplazamiento (sin saltos) */
-@supports (animation-timeline: scroll()) {
+@media (prefers-reduced-motion: no-preference) { @supports (animation-timeline: scroll()) {
   html[data-app] header h1, html[data-app].scrolled header h1 { transform: none; transition: none; animation: appTitulo linear both; animation-timeline: scroll(root); animation-range: 0 64px; }
+  html[data-app].fxo-gradTitle header h1 { animation: appTitulo linear both, fxGrad calc(8s * var(--fx-speed)) linear infinite; animation-timeline: scroll(root), auto; animation-range: 0 64px, normal; }
   html[data-app] #app-eb, html[data-app].scrolled #app-eb { opacity: 1; transition: none; animation: appEb linear both; animation-timeline: scroll(root); animation-range: 0 40px; }
   html[data-app] header::before, html[data-app].scrolled header::before { opacity: 0; transition: none; animation: appVelo linear both; animation-timeline: scroll(root); animation-range: 10px 70px; }
   @keyframes appTitulo { to { transform: translateY(-2px) scale(.62); } }
   @keyframes appEb { to { opacity: 0; transform: translateY(-6px); } }
   @keyframes appVelo { to { opacity: 1; } }
-}
+} }
+/* Título con degradado de Personalizar: se respeta */
+html[data-app].fxo-gradTitle header h1 { background: var(--fx-grad) !important; background-size: 300% 100% !important; -webkit-background-clip: text !important; background-clip: text !important;
+  color: transparent !important; -webkit-text-fill-color: transparent !important; }
 
-/* Cambio de pestaña con transición nativa del navegador (como una vista que se desliza) */
-::view-transition-old(root), ::view-transition-new(root) { animation-duration: .38s; animation-timing-function: var(--spring-smooth); }
-::view-transition-old(root) { animation-name: appVtOut; }
-::view-transition-new(root) { animation-name: appVtIn; }
+/* Cambio de pestaña con transición nativa del navegador (solo al tocar la barra; el cambio de tema del lab usa la suya) */
+html.vt-tab::view-transition-old(root), html.vt-tab::view-transition-new(root) { animation-duration: .38s; animation-timing-function: var(--spring-smooth); }
+html.vt-tab::view-transition-old(root) { animation-name: appVtOut; }
+html.vt-tab::view-transition-new(root) { animation-name: appVtIn; }
 @keyframes appVtOut { to { opacity: 0; transform: translateX(calc(var(--vt-dir, 1) * -24px)); } }
 @keyframes appVtIn { from { opacity: 0; transform: translateX(calc(var(--vt-dir, 1) * 24px)); } }
-html[data-app] #app-tabs, html[data-app] #app-find, html[data-app] #app-mini, html[data-app] header { view-transition-name: none; }
-html[data-app] #app-tabs { view-transition-name: app-tabs; }
-html[data-app] #app-find { view-transition-name: app-find; }
-::view-transition-group(app-tabs), ::view-transition-group(app-find) { animation: none; }
-::view-transition-old(app-tabs), ::view-transition-old(app-find) { display: none; }
-::view-transition-new(app-tabs), ::view-transition-new(app-find) { animation: none; }
+html.vt-tab::view-transition { pointer-events: none; }
+html.vt-tab #app-tabs { view-transition-name: app-tabs; }
+html.vt-tab #app-find { view-transition-name: app-find; }
+html.vt-tab #app-mini { view-transition-name: app-mini; }
+html.vt-tab header { view-transition-name: app-head; }
+html.vt-tab::view-transition-group(app-tabs), html.vt-tab::view-transition-group(app-find), html.vt-tab::view-transition-group(app-mini), html.vt-tab::view-transition-group(app-head),
+html.vt-tab::view-transition-new(app-tabs), html.vt-tab::view-transition-new(app-find), html.vt-tab::view-transition-new(app-mini), html.vt-tab::view-transition-new(app-head) { animation: none; }
+html.vt-tab::view-transition-old(app-tabs), html.vt-tab::view-transition-old(app-find), html.vt-tab::view-transition-old(app-mini), html.vt-tab::view-transition-old(app-head) { display: none; }
 
 /* ---------- Foco en una materia (dejarla presionada o «Ver requisitos»): la malla se oscurece y se ven sus líneas ---------- */
 html[data-app] .malla-wrapper.links-off.has-focus .links-svg { display: block !important; }
@@ -442,7 +448,5 @@ html[data-app] .focus-chip button { grid-area: x; align-self: start; width: 36px
 html[data-app].kb .focus-chip { display: none !important; }
 
 @media (prefers-reduced-motion: reduce) {
-  html[data-app] header h1, html[data-app] #app-eb, html[data-app] header::before { animation: none !important; }
-  ::view-transition-old(root), ::view-transition-new(root) { animation: none !important; }
   html[data-app] .focus-chip, #app-hoja.cerrando .s { animation: none !important; transition: none !important; }
 }

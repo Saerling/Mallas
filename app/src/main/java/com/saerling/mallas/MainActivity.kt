@@ -93,9 +93,8 @@ class MainActivity : ComponentActivity() {
             settings.setSupportZoom(false)
             settings.textZoom = 100
             overScrollMode = WebView.OVER_SCROLL_NEVER
-            // Fluidez: el navegador interno pinta por adelantado lo que está fuera de la pantalla y tiene prioridad alta.
+            // Fluidez: el navegador interno pinta por adelantado lo que está fuera de la pantalla.
             settings.offscreenPreRaster = true
-            setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, true)
             addJavascriptInterface(Bridge(this@MainActivity), "MallasApp")
             webChromeClient = object : WebChromeClient() {
                 // Avisos de la página (alert, confirm, prompt) como hojas de la app, no como el diálogo del sistema.
