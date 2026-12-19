@@ -1,7 +1,7 @@
 // Capturas de los prototipos de rediseño (rediseno/) a tamaño de teléfono, en claro y oscuro.
 import { chromium } from 'playwright';
 const b = await chromium.launch(), errores = [], W = ms => new Promise(r => setTimeout(r, ms));
-for (const o of ['a', 'b', 'c']) {
+for (const o of ['d', 'a', 'b', 'c']) {
   for (const tema of ['light', 'dark']) {
     const p = await b.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, colorScheme: tema });
     p.on('pageerror', e => errores.push(`${o}/${tema}: ${e.message}`));

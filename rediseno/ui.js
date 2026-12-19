@@ -190,7 +190,7 @@ const A = {
   tab: b => go(b.dataset.k), close: () => close(), ajustes: () => sheet(R.ajustes(), { title: 'Ajustes', cls: 'aj' }),
   prog: b => { S.prog = b.dataset.id; S.mov = {}; save(); SK.onProg && SK.onProg(); tab = 'malla'; render(1); if (sheets.length) sheets.slice().forEach(w => close(w)); toast(C.prog().nombre); },
   mat: (b, e) => { if (e.target.closest('.mat-dots')) return A.det(b); if (S.conex) return conex(b.dataset.id); C.toggleAp(b.dataset.id); vib(); patchMalla(); },
-  det: b => { const s = sheets.find(w => w.classList.contains('dt')); if (s) close(s); sheet(R.detalle(b.dataset.id), { cls: 'dt', title: ' ' }); },
+  det: b => { const s = sheets.find(w => w.classList.contains('dt')); if (s) close(s); sheet((SK.detalle || R.detalle)(b.dataset.id), { cls: 'dt', title: ' ' }); },
   ap: b => { C.toggleAp(b.dataset.id); vib(); refreshDet(b.dataset.id); patchMalla(); },
   rep: b => { C.setRep(b.dataset.id); vib(); refreshDet(b.dataset.id); patchMalla(); },
   mover: b => { const m = C.byId(b.dataset.id), s = +b.dataset.s; if (s === m.sem) delete S.mov[m.id]; else S.mov[m.id] = s; save(); refreshDet(m.id); rerender(); toast('Movida al semestre ' + s); },
@@ -234,7 +234,7 @@ const SET = {
 A.conex2 = b => { S.conex = b.checked; save(); rerender(); }; A.plan2 = b => { S.plan = b.checked; save(); rerender(); };
 const lista = i => i === 'niv' ? S.nivMats : S.hist[+i].mats;
 function copiar(t, msg) { const ok = () => toast(msg), no = () => { sheet(`<p class="mut">Mantén presionado para copiar.</p><textarea class="cp" rows="6" readonly>${esc(t)}</textarea>`, { title: 'Copiar' }); }; try { navigator.clipboard.writeText(t).then(ok, no); } catch (e) { no(); } }
-function refreshDet(id) { const w = sheets.find(s => s.classList.contains('dt')); if (w) $('.sh-body', w).innerHTML = R.detalle(id); }
+function refreshDet(id) { const w = sheets.find(s => s.classList.contains('dt')); if (w) $('.sh-body', w).innerHTML = (SK.detalle || R.detalle)(id); }
 /* al marcar: solo cambian las tarjetas afectadas y los números, así se ven sus transiciones */
 function patchMalla() {
   if (tab !== 'malla') return; const card = SK.card || R.cardMat, t = document.createElement('div');
