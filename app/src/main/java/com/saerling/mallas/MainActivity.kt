@@ -70,7 +70,9 @@ class MainActivity : ComponentActivity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         // Arranca ya con el fondo del último tema usado: sin destello blanco al abrir.
-        val oscuroGuardado = getSharedPreferences("mallas", MODE_PRIVATE).getBoolean("oscuro", true)
+        val prefs = getSharedPreferences("mallas", MODE_PRIVATE)
+        val sistemaOscuro = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
+        val oscuroGuardado = if (prefs.contains("oscuro")) prefs.getBoolean("oscuro", true) else sistemaOscuro
         setTheme(if (oscuroGuardado) R.style.Theme_Mallas_Oscuro else R.style.Theme_Mallas_Claro)
         dark = oscuroGuardado; Est.dark = oscuroGuardado
         super.onCreate(savedInstanceState)
@@ -114,10 +116,12 @@ class MainActivity : ComponentActivity() {
                 override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
                     modoNativo = null; Est.capa = false; Est.menu = null; Est.foco = null; Est.picker = null; Est.horDet = null
                     Est.listo = false; sinCache = true
+                    view.postDelayed({ if (!Est.listo) { Est.listo = true; syncCapas() } }, 6000)
                 }
                 override fun onPageFinished(view: WebView, url: String) {
                     pushInsets()
-                    if (pendingQuietCheck) { pendingQuietCheck = false; checkUpdate(quiet = true) }
+                    // Después de la entrada, para que el aviso no quede tapado
+                    if (pendingQuietCheck) { pendingQuietCheck = false; view.postDelayed({ checkUpdate(quiet = true) }, 2500) }
                 }
 
                 override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
@@ -178,6 +182,7 @@ class MainActivity : ComponentActivity() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 if (Est.drawer) { Est.drawer = false; return }
+                if (Est.respaldo) { Est.respaldo = false; return }
                 if (Est.menu != null) { Est.menu = null; web.evaluateJavascript("window.mallasNativo && mallasNativo.cerrarMenu()", null); return }
                 if (Est.foco != null) { Est.foco = null; return }
                 if (Est.picker != null) { Est.picker = null; return }
@@ -336,8 +341,10 @@ class MainActivity : ComponentActivity() {
     // Importar un respaldo: el selector lo abre la app (la página no puede abrirlo sola) y le pasa el archivo.
     private val elegirRespaldo = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@registerForActivityResult
-        val txt = runCatching { contentResolver.openInputStream(uri)?.use { it.readBytes().take(MAX_SAVE).toByteArray().toString(Charsets.UTF_8) } }.getOrNull()
-        if (txt == null) { toastJs("No pude leer ese archivo"); return@registerForActivityResult }
+        val bytes = runCatching { contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()
+        if (bytes == null) { toastJs("No pude leer ese archivo"); return@registerForActivityResult }
+        if (bytes.size > MAX_SAVE) { toastJs("El archivo es demasiado grande"); return@registerForActivityResult }
+        val txt = bytes.toString(Charsets.UTF_8)
         web.evaluateJavascript("(function(){try{var f=new File([${JSONObject.quote(txt)}],'respaldo.json',{type:'application/json'});var d=new DataTransfer();d.items.add(f);" +
             "var i=document.getElementById('respaldo-file');i.files=d.files;respaldoImportar(i);}catch(e){mallasToast('No pude importar ese archivo')}})()", null)
     }
@@ -373,11 +380,14 @@ class MainActivity : ComponentActivity() {
 
     /** El estado llega ya leído (fuera del hilo de la pantalla). Las pestañas que no se están viendo conservan lo último que se supo. */
     fun recibirEstado(nuevo: Malla) {
-        val prev = if (sinCache) null else Est.malla
+        // Otra carrera: no se mezcla nada de la anterior
+        val prev = if (sinCache || Est.malla?.prog != nuevo.prog) null else Est.malla
         sinCache = false
         val m = if (prev == null) nuevo else nuevo.copy(calc = nuevo.calc ?: prev.calc, agr = nuevo.agr.ifEmpty { prev.agr },
             hor = nuevo.hor ?: prev.hor, lib = nuevo.lib ?: prev.lib, info = nuevo.info ?: prev.info)
-        Est.opt.clear()
+        // Lo mostrado por adelantado se suelta cuando la página lo confirma (o tras un momento si no lo hizo)
+        val vencido = SystemClock.uptimeMillis() - Est.optT > 1500
+        Est.opt.keys.toList().forEach { k -> val st = m.mats[k]?.st; if (vencido || st == null || st == Est.opt[k]) Est.opt.remove(k) }
         Est.malla = m; Est.dark = m.dark
         // Un estado viejo no devuelve a la pestaña anterior si acabas de tocar otra
         if (SystemClock.uptimeMillis() > tabHasta || m.tab == tabPedida) Est.tab = m.tab

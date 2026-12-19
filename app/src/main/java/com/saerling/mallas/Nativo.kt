@@ -57,6 +57,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -206,7 +207,8 @@ object Est {
     var respaldo by mutableStateOf(false)                  // hoja de respaldo abierta
     var ancla by mutableStateOf<String?>(null)             // tarjeta de Info a la que hay que llevar la vista
     var anclaN by mutableIntStateOf(0)
-    val opt = androidx.compose.runtime.mutableStateMapOf<String, String>()   // estado que se muestra antes de que la página confirme   // elegir materia en Promedio: (semestre, fila)
+    val opt = androidx.compose.runtime.mutableStateMapOf<String, String>()
+    var optT = 0L   // estado que se muestra antes de que la página confirme   // elegir materia en Promedio: (semestre, fila)
     /** Al recrear la pantalla no quedan hojas ni paneles abiertos de antes. */
     fun reiniciar() { drawer = false; menu = null; foco = null; capa = false; malla = null; upd = ""; picker = null; horDet = null; listo = false; respaldo = false; ancla = null; opt.clear() }
 }
@@ -545,7 +547,7 @@ fun Cuadricula(m: Malla, pal: Pal, rel: Rel, a: Acciones, vs: ScrollState) {
                                     if (enFoco) Est.foco = mt.id
                                     else {
                                         // Una disponible se ve aprobada al instante; la página confirma enseguida
-                                        if (mt.st == "ready" && !mt.calc) Est.opt[mt.id] = "ok"
+                                        if (mt.st == "ready" && !mt.calc) { Est.opt[mt.id] = "ok"; Est.optT = android.os.SystemClock.uptimeMillis() }
                                         a.js("mallasNativo.tocar(${JSONObject.quote(mt.id)})")
                                     }
                                 },
@@ -916,14 +918,17 @@ fun HojaRespaldo(pal: Pal, a: Acciones) {
 @Composable
 fun Entrada(pal: Pal) {
     var visible by remember { mutableStateOf(true) }
-    val inicio = remember { System.currentTimeMillis() }
+    var inicio by remember { mutableLongStateOf(System.currentTimeMillis()) }
     val listo = Est.listo
+    val progreso = remember { Animatable(0f) }
     LaunchedEffect(listo) {
         if (listo) { kotlinx.coroutines.delay((950 - (System.currentTimeMillis() - inicio)).coerceAtLeast(0)); visible = false }
-        else visible = true
+        else {
+            // Cada vez que la página vuelve a empezar (recarga), el logo se arma de nuevo
+            visible = true; inicio = System.currentTimeMillis(); progreso.snapTo(0f)
+            progreso.animateTo(1f, tween(900, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+        }
     }
-    val progreso = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { progreso.animateTo(1f, tween(900, easing = androidx.compose.animation.core.FastOutSlowInEasing)) }
     AnimatedVisibility(visible, enter = fadeIn(tween(160)), exit = fadeOut(tween(260)) + androidx.compose.animation.scaleOut(targetScale = 1.04f, animationSpec = tween(260))) {
         Box(Modifier.fillMaxSize().background(pal.bg).pointerInput(Unit) { detectTapGestures { } }, contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {

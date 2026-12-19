@@ -156,13 +156,16 @@ private const val BORRAR = "M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2
     var txt by remember { mutableStateOf(valor) }
     var foco by remember { mutableStateOf(false) }
     var enviado by remember { mutableStateOf(valor) }
-    val cambio by androidx.compose.runtime.rememberUpdatedState(onCambio)
-    fun enviar() { if (txt != enviado) { enviado = txt; cambio(txt) } }
-    LaunchedEffect(valor, foco) { if (!foco) { txt = valor; enviado = valor } }
+    // El destino se guarda al escribir: si la fila cambia de lugar antes de enviar, va a la materia correcta
+    var destino by remember { mutableStateOf<((String) -> Unit)?>(null) }
+    fun enviar() { val d = destino; if (txt != enviado && d != null) { enviado = txt; d(txt) } }
+    // Un valor nuevo de la página se muestra si no estás escribiendo; al salir del campo no vuelve el valor viejo
+    LaunchedEffect(valor) { if (!foco) { txt = valor; enviado = valor } }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { enviar() } }
     // Se manda a la página cuando dejas de escribir un momento (no en cada letra): menos trabajo, sin trabas
     LaunchedEffect(txt) { if (txt != enviado) { kotlinx.coroutines.delay(280); enviar() } }
     BasicTextField(txt, { v ->
-            txt = if (num) v.replace(',', '.').filter { it.isDigit() || it == '.' }.take(5) else v.take(max)
+            txt = if (num) v.replace(',', '.').filter { it.isDigit() || it == '.' }.take(5) else v.take(max); destino = onCambio
         },
         modifier.clip(RoundedCornerShape(12.dp)).background(if (soloLectura) Color.Transparent else pal.chip)
             .border(1.dp, if (soloLectura) pal.border else Color.Transparent, RoundedCornerShape(12.dp))

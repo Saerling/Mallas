@@ -40,6 +40,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import org.json.JSONArray
 import org.json.JSONObject
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.runtime.mutableIntStateOf
 
 // =================================================================================================
 // Info nativa: semestre con cuenta atrás, calendario académico y las tarjetas de la página como bloques.
@@ -89,14 +91,17 @@ fun PantallaInfo(m: Malla, a: Acciones) {
     val pal = paleta(); val inf = m.info
     Marco(m, a, "Info") {
         if (inf == null) { T("Cargando…", ts(14, 400, pal.dim), Modifier.padding(24.dp)); return@Marco }
+        // Si la tarjeta pedida no existe, el pedido se olvida para no desplazar luego por sorpresa
+        LaunchedEffect(Est.anclaN) { kotlinx.coroutines.delay(1500); Est.ancla = null }
         Column(Modifier.padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             inf.hero?.let { Semestre(it, pal) }
             inf.cal?.let { Calendario(it, pal, a) }
             inf.tarjetas.forEach { tj -> key(tj.id) {
                 // Si la página pide llevar la vista a esta tarjeta (p. ej. «Ver grado»), se desplaza hasta ella
                 val req = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
-                LaunchedEffect(Est.anclaN) { if (Est.ancla == tj.id) { kotlinx.coroutines.delay(320); req.bringIntoView(); Est.ancla = null } }
-                Box(Modifier.bringIntoViewRequester(req)) { TarjetaInfo(tj, pal, a) }
+                var alto by remember { mutableIntStateOf(0) }
+                LaunchedEffect(Est.anclaN) { if (Est.ancla == tj.id) { kotlinx.coroutines.delay(320); req.bringIntoView(androidx.compose.ui.geometry.Rect(0f, -120f, 1f, alto + 600f)); Est.ancla = null } }
+                Box(Modifier.bringIntoViewRequester(req).onSizeChanged { alto = it.height }) { TarjetaInfo(tj, pal, a) }
             } }
         }
     }

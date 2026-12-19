@@ -909,7 +909,7 @@
   }
   window.mallasNativo = {
     // La app nativa muestra la Malla: la página queda transparente y solo deja ver sus ventanas.
-    modo: function (on) { H.classList.toggle('nativo', !!on); enviarEstado(); },
+    modo: function (on) { H.classList.toggle('nativo', !!on); if (!on && typeof window.drawLinks === 'function') requestAnimationFrame(function () { window.drawLinks(); }); enviarEstado(); },
     estado: enviarEstado,
     ir: function (t) {
       if (window.switchTab) switchTab(t); scrollTo(0, 0); enviarEstado();
@@ -1015,7 +1015,7 @@
     var nvN = window.openNovedades;
     if (typeof nvN === 'function') window.openNovedades = function () {
       var manual = nvManual || !!(window.event && /click|pointer|touch|key/.test(window.event.type)); nvManual = false;
-      if (!manual && primeraVez) { try { localStorage.setItem('malla_iq_novedades_visto', '5.0'); } catch (e) {} var ch = $('nv-chip'); if (ch) ch.classList.remove('nuevo'); return; }
+      if (!manual && primeraVez) { try { var nvv = ((texto($('nv-chip')) || '').match(/v\s*([\d.]+)/) || [])[1]; if (nvv) localStorage.setItem('malla_iq_novedades_visto', nvv); } catch (e) {} var ch = $('nv-chip'); if (ch) ch.classList.remove('nuevo'); return; }
       if (!manual && performance.now() < 1800) { var self = this, args = arguments; setTimeout(function () { nvN.apply(self, args); }, 1800 - performance.now()); return; }
       return nvN.apply(this, arguments);
     };
