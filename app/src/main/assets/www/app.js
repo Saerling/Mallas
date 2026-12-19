@@ -280,7 +280,7 @@
     });
   }
   var LOGO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="6" r="2.2"/><circle cx="12" cy="18" r="2.2"/><circle cx="19" cy="6" r="2.2"/><path d="M6.4 7.8 10.6 16M13.4 16l4.2-8.2"/></svg>';
-  function pintarAjustes() {
+  function pintarAjustes(abriendo) {
     var s = $('app-set'); if (!s) return;
     var v = A ? A.version() : '';
     s.innerHTML = '<div class="s"><div class="grab"></div>' +
@@ -299,12 +299,15 @@
         fila('upd', 'Buscar actualizaciones', 'upd', '', true) +
         fila('ver', 'Versión', 'ver', esc(v), true) + '</div>' : '') +
       '<p class="note">Mallas no es oficial: la hacen estudiantes para estudiantes, sin ánimo de lucro. No es un sitio de la Universidad Nacional de Colombia. Tu avance se guarda en este teléfono.</p></div>';
+    if (!abriendo) { var ps = s.querySelector('.s'); if (ps) ps.style.animation = 'none'; }
   }
-  function abrirAjustes() { var s = $('app-set'); s.classList.remove('cerrando'); pintarAjustes(); s.classList.add('on'); }
+  function abrirAjustes() { var s = $('app-set'); clearTimeout(cierreT); s.classList.remove('cerrando'); pintarAjustes(true); s.classList.add('on'); }
   var cierreT;
   function cerrarAjustes() {
     var s = $('app-set'); if (!s || !s.classList.contains('on') || s.classList.contains('cerrando')) return;
-    var p = s.querySelector('.s'); if (p) { p.style.transform = ''; p.style.transition = ''; }
+    // Sale desde donde la dejó el dedo, sin saltar.
+    var p = s.querySelector('.s');
+    if (p) { p.style.animation = 'none'; p.style.transition = 'transform .22s cubic-bezier(.23,1,.32,1)'; void p.offsetWidth; p.style.transform = 'translateX(100%)'; }
     s.classList.add('cerrando');
     clearTimeout(cierreT); cierreT = setTimeout(function () { s.classList.remove('on', 'cerrando'); }, 220);
   }
@@ -357,7 +360,7 @@
       if (!lp) return; var id = lp.c.dataset.id; lp = null; tragarClic = Date.now();
       if (A) try { A.vibrate(14); } catch (x) {}
       hojaMateria(id);
-    }, 430) };
+    }, 360) };
   }, true);
   var cancelarLp = function () { if (lp) { clearTimeout(lp.t); lp = null; } };
   document.addEventListener('pointermove', function (e) { if (lp && Math.hypot(e.clientX - lp.x, e.clientY - lp.y) > 9) cancelarLp(); }, true);
@@ -365,7 +368,8 @@
   addEventListener('scroll', cancelarLp, { passive: true, capture: true });
   // El toque que soltaste después de dejarla presionada no marca la materia.
   document.addEventListener('click', function (e) {
-    if (tragarClic && Date.now() - tragarClic < 900 && e.target.closest && e.target.closest('#grid .materia')) { e.preventDefault(); e.stopImmediatePropagation(); }
+    // (cualquier clic justo al soltar: así tampoco cierra la hoja que acaba de abrirse)
+    if (tragarClic && Date.now() - tragarClic < 700) { e.preventDefault(); e.stopImmediatePropagation(); }
     tragarClic = 0;
   }, true);
   document.addEventListener('contextmenu', function (e) { if (e.target.closest && e.target.closest('#grid .materia')) e.preventDefault(); }, true);
@@ -385,6 +389,7 @@
     try { if (typeof data !== 'undefined' && Array.isArray(data)) data.forEach(function (s) { (s.mat || []).forEach(function (m) { out.push({ m: m, sem: s.sem }); }); }); } catch (e) {}
     return out;
   }
+  var hojaRO = null;
   function hojaMateria(id) {
     var gm = fn('getMatInfo'), ar = fn('allReqs'), rn = fn('reqNombre'), ro = fn('reqOk'), vs = fn('getVisualStats');
     var m = gm ? gm(id) : null; if (!m) return;
@@ -394,9 +399,13 @@
     var val = function (mm, r) { return (mm.rv || []).indexOf(r) >= 0 && (mm.r || []).indexOf(r) < 0; };
     var nombre = function (x) { var g = gm ? gm(x) : null; return g ? g.n : (rn ? rn(x, m) : x); };
     // Requisitos: materias (con "A o B"), y créditos aprobados o disciplinares
-    var reqs = (ar ? ar(m) : []).map(function (r) {
+    var conNiv = function (mm) { var rs = (ar ? ar(mm) : []).filter(function (r, i, a) { return a.indexOf(r) === i; });
+      var niv = false; try { niv = typeof hasNivelacion !== 'undefined' && hasNivelacion; } catch (e) {}
+      if ((mm.id === 'CD' || mm.siaId === '1000004') && niv && rs.indexOf('niv_mat') < 0) rs.push('niv_mat');
+      return rs; };
+    var reqs = conNiv(m).map(function (r) {
       var v = val(m, r), k = /^(CRED|DISC)_(\d+)$/.exec(r);
-      if (k) return { t: rn ? rn(r, m) : r, cls: (stats && ro && ro(r, stats)) ? 'ok' : 'locked', v: v };
+      if (k) return { t: rn ? rn(r, m) : r, cls: (stats && ro && ro(r, stats)) ? 'ok' : 'locked', v: v, nv: true };
       var alt = r.split('|');
       if (alt.length > 1) return { t: alt.map(nombre).join(' o '), cls: (ro && stats && ro(r, stats)) ? 'ok' : 'locked', v: v };
       return { id: r, t: nombre(r), cls: estadoDe(r), v: v };
@@ -404,15 +413,15 @@
     // Lo que abre: materias que la piden
     var abre = [];
     lista.forEach(function (x) {
-      var rs = ar ? ar(x.m) : [];
+      var rs = conNiv(x.m);
       for (var i = 0; i < rs.length; i++) if (rs[i].split('|').indexOf(id) >= 0) { abre.push({ id: x.m.id, t: x.m.n, cls: estadoDe(x.m.id), v: val(x.m, rs[i]) }); break; }
     });
     var chip = function (c, lado, i) {
       var tag = c.id ? 'button type="button" data-mx="' + esc(c.id) + '"' : 'span';
-      return '<' + tag + ' class="mx-c ' + c.cls + (c.v ? ' val' : '') + '" data-l="' + lado + i + '"><i aria-hidden="true"></i>' + esc(c.t) + (c.v ? ' · por validar' : '') + '</' + (c.id ? 'button' : 'span') + '>';
+      return '<' + tag + ' class="mx-c ' + c.cls + (c.v ? ' val' : '') + '" data-l="' + lado + i + '"><i aria-hidden="true"></i>' + esc(c.t) + (c.v && !c.nv && c.id ? ' · por validar' : '') + '</' + (c.id ? 'button' : 'span') + '>';
     };
     var est = estadoDe(id), ESTT = { ok: 'Aprobada', failed: 'Reprobada', ready: 'Disponible', partial: 'Parcial', locked: 'Bloqueada' };
-    var eb = (aqui ? (aqui.sem === 0 ? 'Nivelación' : 'Semestre ' + aqui.sem) + ' · ' : '') + m.c + ' créditos' + (m.cat ? ' · ' + m.cat : '');
+    var eb = (aqui ? (aqui.sem === 0 ? 'Nivelación' : 'Semestre ' + aqui.sem) + ' · ' : '') + m.c + ' créditos' + (m.cat && !(aqui && aqui.sem === 0 && m.cat === 'Nivelación') ? ' · ' + m.cat : '');
     var html = '<p class="mx-eb">' + esc(eb) + '</p>' +
       '<div class="mx-g">' +
         '<svg aria-hidden="true"></svg>' +
@@ -429,7 +438,9 @@
     h.setAttribute('aria-label', 'Requisitos y lo que abre ' + m.n);
     h.querySelectorAll('[data-mx]').forEach(function (b) { b.onclick = function () { hojaMateria(b.getAttribute('data-mx')); }; });
     h.querySelector('[data-mx-ver]').onclick = function () { cerrarHoja(false); var pf = fn('pinFocus'); if (pf) { if (window.switchTab) switchTab('malla'); setTimeout(function () { pf(id); }, 60); } };
-    requestAnimationFrame(function () { requestAnimationFrame(function () { lineasMateria(h, reqs.length, abre.length, reqs, abre); }); });
+    var dibujar = function () { lineasMateria(h, reqs.length, abre.length, reqs, abre); };
+    requestAnimationFrame(function () { requestAnimationFrame(dibujar); });
+    if (window.ResizeObserver) { if (hojaRO) hojaRO.disconnect(); hojaRO = new ResizeObserver(dibujar); hojaRO.observe(h.querySelector('.mx-g')); }
   }
   // Líneas: de cada requisito a la materia, y de la materia a lo que abre.
   function lineasMateria(h, nq, na, reqs, abre) {
@@ -581,6 +592,19 @@
     var poner = function () { H.style.setProperty('--hdr-h', h.offsetHeight + 'px'); };
     poner(); if (window.ResizeObserver) new ResizeObserver(poner).observe(h);
   }
-  function iniciar() { armarPestanas(); armarAjustes(); arrastreAjustes(); vigilarVentanas(); pintarFecha(); vigilarPersonalizar(); medirCabecera(); }
+  // Con las líneas apagadas, sus animaciones (que siguen corriendo aunque no se vean) se pausan.
+  function pausarLineas() {
+    var g = $('grid'); if (!g) return;
+    var off = g.classList.contains('links-off');
+    g.querySelectorAll('svg').forEach(function (v) { try { if (off) v.pauseAnimations(); else v.unpauseAnimations(); } catch (e) {} });
+  }
+  function envolverLineas() {
+    ['drawLinks', 'applyLinksToggle'].forEach(function (n) {
+      var f = window[n]; if (typeof f !== 'function') return;
+      window[n] = function () { var r = f.apply(this, arguments); pausarLineas(); return r; };
+    });
+    pausarLineas();
+  }
+  function iniciar() { armarPestanas(); armarAjustes(); arrastreAjustes(); vigilarVentanas(); envolverLineas(); pintarFecha(); vigilarPersonalizar(); medirCabecera(); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar); else iniciar();
 })();
