@@ -53,11 +53,16 @@ html[data-app] header {
   margin: 0 calc(-12px - var(--sar)) 6px calc(-12px - var(--sal)) !important;
   padding: calc(var(--sat) + 10px) calc(14px + var(--sar)) 18px calc(16px + var(--sal)) !important;
   border-radius: 0 !important; border: 0 !important; box-shadow: none !important; backdrop-filter: none !important;
-  background: linear-gradient(to bottom, var(--bg) 0%, var(--bg) calc(var(--sat) + 8px), color-mix(in srgb, var(--bg) 82%, transparent) 62%, transparent 100%) !important;
+  background: none !important; isolation: isolate;
   display: flex !important; flex-wrap: wrap !important; align-items: center !important; justify-content: flex-start !important;
   gap: 8px 10px !important; text-align: left !important; animation: none !important; pointer-events: none;
 }
 html[data-app] header > * { pointer-events: auto; }
+/* Desenfoque progresivo detrás de la parte de arriba: lo que pasa por debajo se ve borroso y se desvanece */
+html[data-app] header::before { content: ''; position: absolute; inset: 0 0 -14px 0; z-index: -1; pointer-events: none;
+  background: linear-gradient(to bottom, var(--bg) 0%, var(--bg) calc(var(--sat) + 4px), color-mix(in srgb, var(--bg) 72%, transparent) 70%, transparent 100%);
+  backdrop-filter: blur(14px) saturate(1.4); -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  -webkit-mask-image: linear-gradient(to bottom, #000 72%, transparent 100%); mask-image: linear-gradient(to bottom, #000 72%, transparent 100%); }
 html[data-app] header h1 { font-size: 34px !important; line-height: 1.05 !important; margin: 0 !important; flex: 1 1 auto; display: flex; align-items: center; gap: 8px;
   transition: font-size .32s cubic-bezier(.2,.8,.2,1); transform-origin: left center; }
 html[data-app].scrolled header h1 { font-size: 22px !important; }
