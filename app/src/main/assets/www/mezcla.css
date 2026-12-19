@@ -1,0 +1,137 @@
+/* Mallas app · capa «mezcla» encima de la malla interactiva del lab.
+   Blanco y negro con fondo de puntos, títulos en serif y un color por componente:
+   Fundamentación azul, Disciplinar naranja, Libre elección verde. Solo cambia la apariencia. */
+html[data-app], html[data-app][data-theme="dark"] {
+  --bg: #000; --surface: rgba(255,255,255,.06); --surface-2: rgba(255,255,255,.09); --border: rgba(255,255,255,.12);
+  --text: #f5f5f7; --text-dim: #a1a1a6; --primary: #f5f5f7; --on-primary: #000; --accent: #ff9f45;
+  --success: #4cd08a; --warning: #ffb340; --danger: #ff6b6b;
+  --primary-soft: rgba(255,255,255,.10); --accent-soft: rgba(255,159,69,.14); --danger-soft: rgba(255,107,107,.14); --warning-soft: rgba(255,179,64,.12);
+  --head-bg: transparent; --head-text: var(--text-dim);
+  --glow-a: transparent; --glow-b: transparent; --glow: 0 0 0 transparent;
+  --glass: rgba(18,18,20,.86); --glass-line: rgba(255,255,255,.12);
+  --ring: 0 0 0 3px rgba(255,255,255,.28);
+  --F: #6ea8ff; --D: #ff9f45; --L: #4cd08a; --N: #c4b5fd;
+  --color-fundamentacion: var(--F); --color-disciplinar: var(--D); --color-libre: var(--L);
+  --dot: rgba(255,255,255,.10); --serif: 'Newsreader', Georgia, serif;
+  --app-tabs-h: 62px;
+}
+html[data-app][data-theme="light"] {
+  --bg: #f5f5f7; --surface: rgba(255,255,255,.92); --surface-2: rgba(0,0,0,.045); --border: rgba(0,0,0,.10);
+  --text: #1d1d1f; --text-dim: #6e6e73; --primary: #1d1d1f; --on-primary: #fff; --accent: #f06a00;
+  --success: #1f9d5c; --warning: #a35f00; --danger: #c62828;
+  --primary-soft: rgba(0,0,0,.06); --accent-soft: rgba(240,106,0,.10); --danger-soft: rgba(198,40,40,.08); --warning-soft: rgba(163,95,0,.08);
+  --glass: rgba(255,255,255,.88); --glass-line: rgba(0,0,0,.08);
+  --ring: 0 0 0 3px rgba(0,0,0,.18);
+  --F: #2f6fed; --D: #f06a00; --L: #1f9d5c; --N: #7c3aed;
+  --dot: rgba(0,0,0,.11);
+}
+
+/* Fondo de puntos, sin el brillo de dos colores */
+html[data-app] body {
+  background-color: var(--bg) !important;
+  background-image: radial-gradient(circle, var(--dot) 1px, transparent 1.3px) !important;
+  background-size: 18px 18px !important; background-attachment: fixed !important;
+  padding-bottom: calc(var(--app-tabs-h) + 24px) !important;
+  -webkit-tap-highlight-color: transparent;
+}
+html[data-app] body::before, html[data-app] body::after { display: none !important; }
+
+/* Títulos en serif */
+html[data-app] h1, html[data-app] #ld-title, html[data-app] .modal-header h2, html[data-app] .modal-header h3,
+html[data-app] .info-card h2, html[data-app] .info-card h3, html[data-app] .ic-h, html[data-app] .agrupacion-card h3 {
+  font-family: var(--serif) !important; font-weight: 500 !important; letter-spacing: -.02em !important;
+}
+
+/* Cabecera compacta tipo app: título a la izquierda, ajustes a la derecha, carrera debajo */
+html[data-app] header {
+  position: sticky !important; top: 0 !important; z-index: 60 !important; max-width: none !important;
+  margin: 0 0 14px !important; padding: 12px 16px 12px !important; border-radius: 0 !important;
+  border: 0 !important; border-bottom: 1px solid var(--border) !important; box-shadow: none !important;
+  background: var(--glass) !important; backdrop-filter: blur(24px) saturate(1.6); -webkit-backdrop-filter: blur(24px) saturate(1.6);
+  display: flex !important; flex-wrap: wrap !important; align-items: center !important; justify-content: flex-start !important;
+  gap: 8px 10px !important; text-align: left !important; animation: none !important;
+}
+html[data-app] header h1 { font-size: 28px !important; line-height: 1 !important; margin: 0 !important; flex: 1 1 auto; display: flex; align-items: center; gap: 8px; }
+html[data-app] header .fx-hside, html[data-app] header .fx-tag, html[data-app] #nv-chip, html[data-app] header > .theme-toggle,
+html[data-app] header > .fb-btn, html[data-app] header > .coffee-btn, html[data-app] header > .fx-open-btn { display: none !important; }
+html[data-app] header .prog-chip { order: 5; }
+html[data-app] header .dt-switch { order: 6; width: 100%; }
+html[data-app] .nof-pill { font-family: Inter, system-ui, sans-serif !important; font-size: 10px !important; letter-spacing: .02em; }
+#app-gear { order: 2; width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--border); background: var(--surface);
+  color: var(--text); display: grid; place-items: center; padding: 0; cursor: pointer; }
+#app-gear:active { transform: scale(.92); }
+#app-gear svg { width: 18px; height: 18px; }
+
+/* Pestañas abajo, en el mismo orden del lab */
+html[data-app] .tabs#app-tabs {
+  position: fixed !important; left: 0; right: 0; bottom: 0; z-index: 2600 !important; margin: 0 !important;
+  display: grid !important; grid-template-columns: repeat(6, 1fr); gap: 0 !important; padding: 6px 4px 8px !important;
+  background: var(--glass); backdrop-filter: blur(24px) saturate(1.6); -webkit-backdrop-filter: blur(24px) saturate(1.6);
+  border-top: 1px solid var(--border); overflow: visible !important; mask-image: none !important; -webkit-mask-image: none !important;
+  height: var(--app-tabs-h);
+}
+html[data-app] #app-tabs .tab-btn {
+  border: 0 !important; background: transparent !important; box-shadow: none !important; color: var(--text-dim) !important;
+  display: flex !important; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  padding: 4px 0 !important; margin: 0 !important; border-radius: 12px !important; min-width: 0;
+  font: 600 10px/1.1 Inter, system-ui, sans-serif !important; letter-spacing: 0 !important; white-space: nowrap; transform: none !important;
+}
+html[data-app] #app-tabs .tab-btn svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+html[data-app] #app-tabs .tab-btn.active { color: var(--text) !important; }
+html[data-app] #app-tabs .tab-btn.active svg { stroke-width: 2.3; }
+html[data-app] #app-tabs .tab-btn.active .t-dot { opacity: 1; }
+html[data-app] #app-tabs .t-dot { width: 4px; height: 4px; border-radius: 50%; background: currentColor; opacity: 0; }
+html[data-app] #app-tabs .tab-ink, html[data-app] #fx-dock, html[data-app] .tabs-tip { display: none !important; }
+html[data-app].landing #app-tabs { display: none !important; }
+
+/* Malla: materias como cápsulas con el color de su componente; sin líneas entre materias */
+html[data-app] .materia { --k: var(--text-dim);
+  border-radius: 16px !important; border: 1px solid var(--border) !important; background: var(--surface) !important;
+  box-shadow: inset 4px 0 0 var(--k) !important; color: var(--text) !important; }
+html[data-app] .materia[data-k="Fundamentación"] { --k: var(--F); }
+html[data-app] .materia[data-k="Disciplinar"] { --k: var(--D); }
+html[data-app] .materia[data-k="Libre"] { --k: var(--L); }
+html[data-app] .materia[data-k="Nivelación"] { --k: var(--N); }
+html[data-app] .materia.status-ready { border-color: color-mix(in srgb, var(--k) 70%, transparent) !important; }
+html[data-app] .materia.approved { background: var(--k) !important; border-color: transparent !important; box-shadow: none !important; color: #000 !important; }
+html[data-app][data-theme="light"] .materia.approved { color: #fff !important; }
+html[data-app] .materia.approved .m-cred, html[data-app] .materia.approved .m-libre, html[data-app] .materia.approved .dots-btn { color: inherit !important; opacity: .78; }
+html[data-app] .materia.status-locked-total { opacity: .42 !important; }
+html[data-app] .materia.status-locked-partial { opacity: .7 !important; border-style: dashed !important; }
+html[data-app] .materia.status-failed { border-color: var(--danger) !important; box-shadow: inset 4px 0 0 var(--danger) !important; }
+html[data-app] .materia:hover { transform: none !important; }
+html[data-app] .materia .m-name { font-weight: 600; }
+html[data-app] .links-svg, html[data-app] .lk { display: none !important; }
+html[data-app] .sem-header { font-family: var(--serif) !important; font-size: 17px !important; font-weight: 500 !important; color: var(--text) !important; letter-spacing: -.01em !important; }
+html[data-app] .cat-tag { color: var(--text-dim) !important; border-bottom-style: solid !important; }
+
+/* Tarjetas, botones y hojas */
+html[data-app] .kpi, html[data-app] .info-card, html[data-app] .agrupacion-card, html[data-app] .respaldo { border-radius: 20px !important; box-shadow: none !important; }
+html[data-app] .modal-content { border-radius: 24px 24px 0 0 !important; width: 100% !important; max-width: 640px !important; max-height: 88vh !important; box-shadow: 0 -10px 40px rgba(0,0,0,.35) !important; }
+html[data-app] .modal-overlay.active { align-items: flex-end !important; }
+html[data-app] .tab-btn.active, html[data-app] .hor-btn:not(.sec):not(.del) { }
+html[data-app] ::selection { background: var(--primary-soft); }
+
+/* Hoja de Ajustes de la app */
+#app-set { position: fixed; inset: 0; z-index: 4000; display: none; align-items: flex-end; justify-content: center; background: rgba(0,0,0,.45); }
+#app-set.on { display: flex; }
+#app-set .s { width: 100%; max-width: 640px; max-height: 88vh; overflow: auto; background: var(--bg); color: var(--text);
+  border-radius: 24px 24px 0 0; border-top: 1px solid var(--border); padding: 8px 18px 28px; animation: appUp .32s cubic-bezier(.2,0,0,1) both; }
+@keyframes appUp { from { transform: translateY(100%); } to { transform: none; } }
+#app-set .grab { width: 38px; height: 5px; border-radius: 3px; background: var(--border); margin: 6px auto 12px; }
+#app-set h2 { font: 500 30px/1.05 var(--serif); letter-spacing: -.02em; margin: 4px 0 14px; }
+#app-set .lbl { font: 600 11px/1 Inter, sans-serif; letter-spacing: .06em; text-transform: uppercase; color: var(--text-dim); margin: 18px 4px 8px; }
+#app-set .grp { border: 1px solid var(--border); border-radius: 18px; overflow: hidden; background: var(--surface); }
+#app-set .row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px 16px; border: 0; background: transparent; color: var(--text);
+  font: 500 15px/1.3 Inter, sans-serif; text-align: left; cursor: pointer; }
+#app-set .row + .row { border-top: 1px solid var(--border); }
+#app-set .row:active { background: var(--primary-soft); }
+#app-set .row .ic { width: 28px; text-align: center; font-size: 17px; }
+#app-set .row .v { margin-left: auto; color: var(--text-dim); font-size: 13px; }
+#app-set .note { font: 13px/1.5 Inter, sans-serif; color: var(--text-dim); margin: 16px 4px 0; }
+#app-toast { position: fixed; left: 50%; bottom: calc(var(--app-tabs-h) + 18px); transform: translateX(-50%) translateY(20px); opacity: 0;
+  z-index: 5000; background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: 999px; font: 600 13px/1.3 Inter, sans-serif;
+  max-width: 86vw; text-align: center; transition: opacity .25s, transform .25s; pointer-events: none; }
+#app-toast.on { opacity: 1; transform: translateX(-50%); }
+@media print { #app-tabs, #app-gear, #app-set, #app-toast { display: none !important; } html[data-app] body { background-image: none !important; } }
+@media (prefers-reduced-motion: reduce) { #app-set .s { animation: none; } }

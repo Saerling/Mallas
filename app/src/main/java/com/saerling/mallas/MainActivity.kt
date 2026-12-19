@@ -8,13 +8,22 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.VibrationEffect
 import android.os.Vibrator
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.print.PrintAttributes
+import android.print.PrintManager
 import android.webkit.JavascriptInterface
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
+import java.net.HttpURLConnection
+import java.net.URL
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -29,6 +38,20 @@ import kotlin.concurrent.thread
 class MainActivity : ComponentActivity() {
     private lateinit var web: WebView
     private var pendingInstall: Uri? = null
+    private var fileCallback: ValueCallback<Array<Uri>>? = null
+    private var pendingSave: String? = null
+
+    // Importar respaldo o estilo: el selector de archivos del sistema.
+    private val pickFile = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        fileCallback?.onReceiveValue(if (uri != null) arrayOf(uri) else null); fileCallback = null
+    }
+    // Exportar respaldo o estilo: el sistema pregunta dónde guardar.
+    private val saveFile = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        val text = pendingSave; pendingSave = null
+        if (uri == null || text == null) return@registerForActivityResult
+        val ok = runCatching { contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray()) } ?: error("sin archivo") }.isSuccess
+        toastJs(if (ok) "Archivo guardado" else "No pude guardar el archivo")
+    }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -44,6 +67,13 @@ class MainActivity : ComponentActivity() {
             settings.textZoom = 100
             overScrollMode = WebView.OVER_SCROLL_NEVER
             addJavascriptInterface(Bridge(this@MainActivity), "MallasApp")
+            webChromeClient = object : WebChromeClient() {
+                override fun onShowFileChooser(view: WebView, cb: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
+                    fileCallback?.onReceiveValue(null); fileCallback = cb
+                    return runCatching { pickFile.launch(arrayOf("application/json", "text/plain", "*/*")) }.map { true }
+                        .getOrElse { fileCallback = null; false }
+                }
+            }
             webViewClient = object : WebViewClient() {
                 override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
                     loader.shouldInterceptRequest(request.url)
@@ -94,6 +124,59 @@ class MainActivity : ComponentActivity() {
         runCatching { v.vibrate(VibrationEffect.createOneShot(ms.coerceIn(1, 60), VibrationEffect.DEFAULT_AMPLITUDE)) }
     }
 
+    fun copy(text: String) = runOnUiThread {
+        getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("Mallas", text))
+    }
+
+    fun printPage() = runOnUiThread {
+        val pm = getSystemService(PrintManager::class.java) ?: return@runOnUiThread
+        runCatching { pm.print("Mallas", web.createPrintDocumentAdapter("Mallas"), PrintAttributes.Builder().build()) }
+    }
+
+    fun save(name: String, text: String) = runOnUiThread {
+        if (text.length > MAX_SAVE) { toastJs("El archivo es demasiado grande"); return@runOnUiThread }
+        pendingSave = text
+        runCatching { saveFile.launch(name.replace(Regex("[^\\w.\\- ]"), "_").take(80).ifBlank { "mallas.json" }) }
+    }
+
+    /** Pide algo a la API de Mallas (SIA, reseñas, comentarios). Solo esa dirección, solo GET o POST. */
+    fun http(id: String, method: String, url: String, headersJson: String, body: String) {
+        val done = { status: Int, type: String, text: String ->
+            runOnUiThread {
+                if (isFinishing) return@runOnUiThread
+                web.evaluateJavascript("window.__mallasHttp && __mallasHttp(${JSONObject.quote(id)},$status,${JSONObject.quote(type)},${JSONObject.quote(text)})", null)
+            }
+        }
+        if (!url.startsWith(API) || (method != "GET" && method != "POST") || body.length > MAX_BODY) { done(0, "", "Dirección no permitida"); return }
+        thread {
+            runCatching {
+                val c = URL(url).openConnection() as HttpURLConnection
+                try {
+                    c.requestMethod = method; c.connectTimeout = 60_000; c.readTimeout = 70_000; c.instanceFollowRedirects = false
+                    runCatching { JSONObject(headersJson) }.getOrNull()?.let { h ->
+                        h.keys().forEach { k -> if (k.lowercase() in SAFE_HEADERS) c.setRequestProperty(k, h.optString(k)) }
+                    }
+                    if (method == "POST") { c.doOutput = true; c.outputStream.use { it.write(body.toByteArray()) } }
+                    val code = c.responseCode
+                    val stream = if (code >= 400) c.errorStream else c.inputStream
+                    val bytes = stream?.use { readCapped(it) } ?: ByteArray(0)
+                    Triple(code, c.contentType ?: "application/json", String(bytes, Charsets.UTF_8))
+                } finally { c.disconnect() }
+            }.onSuccess { (code, type, text) -> done(code, type, text) }
+             .onFailure { done(0, "", "Sin conexión") }
+        }
+    }
+
+    private fun readCapped(input: java.io.InputStream): ByteArray {
+        val out = java.io.ByteArrayOutputStream(); val buf = ByteArray(16 * 1024)
+        while (true) {
+            val n = input.read(buf); if (n < 0) break
+            if (out.size() + n > MAX_RESPONSE) error("Respuesta demasiado grande")
+            out.write(buf, 0, n)
+        }
+        return out.toByteArray()
+    }
+
     /** Busca una versión nueva; con quiet no dice nada si estás al día o si no hay conexión. */
     fun checkUpdate(quiet: Boolean) {
         thread {
@@ -130,13 +213,24 @@ class MainActivity : ComponentActivity() {
         web.evaluateJavascript("window.mallasToast && mallasToast(" + JSONObject.quote(msg) + ")", null)
     }
 
-    companion object { const val HOST = "appassets.androidplatform.net" }
+    companion object {
+        const val HOST = "appassets.androidplatform.net"
+        const val API = "https://proxy-sia.onrender.com/"
+        val SAFE_HEADERS = setOf("content-type", "accept")
+        const val MAX_BODY = 64 * 1024
+        const val MAX_RESPONSE = 4 * 1024 * 1024
+        const val MAX_SAVE = 2 * 1024 * 1024
+    }
 }
 
-/** Lo que la página puede pedirle al teléfono. Solo esto: nada de archivos, contactos ni red. */
+/** Lo que la página puede pedirle al teléfono. Red solo hacia la API de Mallas; archivos solo los que tú eliges. */
 class Bridge(private val a: MainActivity) {
     @JavascriptInterface fun version(): String = BuildConfig.VERSION_NAME
     @JavascriptInterface fun checkUpdate() = a.runOnUiThread { a.checkUpdate(quiet = false) }
     @JavascriptInterface fun vibrate(ms: Int) = a.vibrate(ms.toLong())
     @JavascriptInterface fun setDark(dark: Boolean) = a.setBars(dark)
+    @JavascriptInterface fun copy(text: String) = a.copy(text.take(200_000))
+    @JavascriptInterface fun print() = a.printPage()
+    @JavascriptInterface fun saveFile(name: String, mime: String, text: String) = a.save(name, text)
+    @JavascriptInterface fun http(id: String, method: String, url: String, headers: String, body: String) = a.http(id, method, url, headers, body)
 }

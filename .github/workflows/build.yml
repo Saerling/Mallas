@@ -13,14 +13,10 @@ jobs:
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: "8.14.3" }
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
       - name: Revisar el JavaScript de la página
-        run: |
-          python3 - <<'PY'
-          s=open('app/src/main/assets/www/index.html').read()
-          a=s.rindex('<script>')+8; b=s.rindex('</script>')
-          open('/tmp/app.js','w').write(s[a:b])
-          PY
-          node --check /tmp/app.js
+        run: node tools/check-js.js
       - name: Compilar el APK
         run: gradle :app:assembleRelease --no-daemon --stacktrace && mv app/build/outputs/apk/release/app-release.apk Mallas-0.1.${{ github.run_number }}.apk
       - uses: actions/upload-artifact@v4

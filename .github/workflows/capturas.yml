@@ -1,0 +1,22 @@
+name: Capturas
+on:
+  push:
+    branches: [main]
+    paths: ['app/src/main/assets/www/**', 'tools/capturas.mjs', '.github/workflows/capturas.yml']
+  workflow_dispatch:
+jobs:
+  capturas:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm i --no-save playwright@1.49.0 && npx playwright install --with-deps chromium
+      - name: Capturas a tamaño de teléfono
+        run: |
+          mkdir -p capturas
+          (cd app/src/main/assets/www && python3 -m http.server 8123 >/dev/null 2>&1 &)
+          sleep 2
+          node tools/capturas.mjs
+      - uses: actions/upload-artifact@v4
+        with: { name: capturas, path: capturas, retention-days: 14 }
