@@ -108,6 +108,7 @@ import androidx.compose.foundation.text.BasicText
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.foundation.layout.heightIn
 import java.util.Calendar
 import kotlin.math.abs
@@ -716,6 +717,22 @@ fun HojaBase(visible: Boolean, pal: Pal, onCerrar: () -> Unit, conFondo: Boolean
     val scope = rememberCoroutineScope()
     val dy = remember { Animatable(0f) }
     LaunchedEffect(visible) { if (visible) dy.snapTo(0f) }
+    val cerrar by androidx.compose.runtime.rememberUpdatedState(onCerrar)
+    // Si adentro hay algo que se desplaza, al llegar arriba y seguir bajando el dedo, la hoja baja y se cierra
+    val anidado = remember { object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
+        override fun onPreScroll(available: Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): Offset {
+            if (available.y < 0f && dy.value > 0f) { val c = max(available.y, -dy.value); scope.launch { dy.snapTo(dy.value + c) }; return Offset(0f, c) }
+            return Offset.Zero
+        }
+        override fun onPostScroll(consumed: Offset, available: Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): Offset {
+            if (available.y > 0f) { scope.launch { dy.snapTo(dy.value + available.y) }; return Offset(0f, available.y) }
+            return Offset.Zero
+        }
+        override suspend fun onPostFling(consumed: androidx.compose.ui.unit.Velocity, available: androidx.compose.ui.unit.Velocity): androidx.compose.ui.unit.Velocity {
+            if (dy.value > 120f || (dy.value > 0f && available.y > 1200f)) cerrar() else if (dy.value != 0f) dy.animateTo(0f, resorte)
+            return available
+        }
+    } }
     Box(Modifier.fillMaxSize()) {
         if (conFondo) AnimatedVisibility(visible, enter = fadeIn(tween(220)), exit = fadeOut(tween(200))) {
             Box(Modifier.fillMaxSize().background(pal.scrim).pointerInput(Unit) { detectTapGestures { onCerrar() } })
@@ -724,6 +741,7 @@ fun HojaBase(visible: Boolean, pal: Pal, onCerrar: () -> Unit, conFondo: Boolean
             enter = slideInVertically(spring(dampingRatio = 0.82f, stiffness = 360f)) { it } ,
             exit = slideOutVertically(tween(200)) { it }) {
             Box(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = Est.bottom + 8.dp).offset { IntOffset(0, dy.value.roundToInt()) }
+                .nestedScroll(anidado)
                 .pointerInput(Unit) {
                     var v = 0f; var last = 0L
                     detectVerticalDragGestures(
@@ -783,6 +801,12 @@ fun HojaFoco(pal: Pal, a: Acciones) {
 /** La vista de la presión larga en pequeño: solo los requisitos, la materia y lo que abre, por semestre y con sus líneas. */
 @Composable
 fun VistaConexiones(m: Malla, rel: Rel, pal: Pal, a: Acciones) {
+    // Al tocar otra materia dentro de la tarjeta, la vista se arma de cero (medidas y desplazamiento nuevos)
+    key(rel.foco) { VistaConexiones0(m, rel, pal, a) }
+}
+
+@Composable
+private fun VistaConexiones0(m: Malla, rel: Rel, pal: Pal, a: Acciones) {
     val ids = remember(rel) { rel.req + rel.abre + listOfNotNull(rel.foco) }
     val cols = remember(m, ids) { m.sems.mapNotNull { s -> val ms = s.items.mapNotNull { (it as? MatItem)?.m }.filter { it.id in ids }; if (ms.isEmpty()) null else s.t to ms } }
     val cajas = remember(rel) { HashMap<String, Rect>() }
