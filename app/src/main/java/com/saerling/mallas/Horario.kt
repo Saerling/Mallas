@@ -455,7 +455,7 @@ fun PantallaLibre(m: Malla, a: Acciones) {
                 Spacer(Modifier.width(10.dp))
                 Chip("Actualizar", pal) { a.js("mallasNativo.lib.actualizar()") }
             }
-            if (l.estado.isNotBlank()) T(l.estado, ts(12, 400, pal.faint, lh = 17f), Modifier.padding(horizontal = 4.dp))
+            if (l.estado.isNotBlank() && !l.cargando) T(l.estado, ts(12, 400, pal.faint, lh = 17f), Modifier.padding(horizontal = 4.dp))
             if (l.cargando) Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "lib")
                 val al by t.animateFloat(0.3f, 1f, androidx.compose.animation.core.infiniteRepeatable(tween(700), androidx.compose.animation.core.RepeatMode.Reverse), label = "al")
