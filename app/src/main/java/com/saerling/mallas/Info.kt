@@ -113,7 +113,7 @@ fun Semestre(h: IHero, pal: Pal) {
     LaunchedEffect(h.target) { while (true) { ahora = System.currentTimeMillis(); kotlinx.coroutines.delay(1000) } }
     Tarjeta2(pal) {
         Eyebrow("Semestre académico", pal.faint)
-        T(h.nombre, ts(34, 600, pal.text, -1.2f))
+        T(h.nombre, ts(46, 600, pal.text, -2f, tnum = true))
         if (h.fase.isNotBlank()) Box(Modifier.padding(top = 4.dp).clip(CircleShape).background(pal.chip).padding(horizontal = 10.dp, vertical = 6.dp)) { T(h.fase, ts(12, 500, pal.text)) }
         Spacer(Modifier.height(14.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {

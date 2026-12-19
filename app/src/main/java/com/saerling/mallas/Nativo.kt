@@ -105,6 +105,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.ui.text.withStyle
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
@@ -248,10 +249,26 @@ private fun geist(w: Int) = Font(R.font.geist, FontWeight(w), variationSettings 
 private fun mono(w: Int) = Font(R.font.geist_mono, FontWeight(w), variationSettings = FontVariation.Settings(FontVariation.weight(w)))
 val Geist = FontFamily(geist(400), geist(500), geist(600), geist(700))
 val GeistMono = FontFamily(mono(400), mono(500), mono(600))
+/** Instrument Serif (OFL), como en Plata y Rutas: títulos con carácter, en recta y cursiva. */
+val Serif = FontFamily(Font(R.font.instrument_serif, FontWeight.Normal, androidx.compose.ui.text.font.FontStyle.Normal),
+    Font(R.font.instrument_serif_italic, FontWeight.Normal, androidx.compose.ui.text.font.FontStyle.Italic))
 
-fun ts(size: Int, w: Int = 400, c: Color, ls: Float = 0f, mono: Boolean = false, lh: Float = 0f) = TextStyle(
+fun ts(size: Int, w: Int = 400, c: Color, ls: Float = 0f, mono: Boolean = false, lh: Float = 0f, tnum: Boolean = false) = TextStyle(
     fontFamily = if (mono) GeistMono else Geist, fontWeight = FontWeight(w), fontSize = size.sp, color = c,
-    letterSpacing = ls.sp, lineHeight = if (lh > 0) lh.sp else androidx.compose.ui.unit.TextUnit.Unspecified)
+    letterSpacing = ls.sp, lineHeight = if (lh > 0) lh.sp else androidx.compose.ui.unit.TextUnit.Unspecified,
+    fontFeatureSettings = if (tnum) "tnum" else null)
+
+/** Título en serif; lo que va entre *asteriscos* sale en cursiva («Semestre *3*»). */
+@Composable fun TS(text: String, size: Int, c: Color, modifier: Modifier = Modifier, max: Int = Int.MAX_VALUE, align: TextAlign? = null, lh: Float = 0f) {
+    val a = androidx.compose.ui.text.buildAnnotatedString {
+        text.split('*').forEachIndexed { i, p -> if (i % 2 == 1) withStyle(androidx.compose.ui.text.SpanStyle(fontStyle = androidx.compose.ui.text.font.FontStyle.Italic)) { append(p) } else append(p) }
+    }
+    val st = TextStyle(fontFamily = Serif, fontSize = size.sp, color = c, letterSpacing = (-0.01f * size).sp,
+        lineHeight = if (lh > 0) lh.sp else (size * 1.08f).sp, textAlign = align ?: TextAlign.Unspecified)
+    BasicText(a, modifier, st, maxLines = max, overflow = TextOverflow.Ellipsis)
+}
+/** «Semestre 3» → «Semestre *3*» para que el número salga en cursiva. */
+fun cursivaFinal(t: String): String { val s = t.trim(); val i = s.lastIndexOf(' '); return if (i < 0) s else s.substring(0, i + 1) + "*" + s.substring(i + 1) + "*" }
 
 @Composable fun T(text: String, style: TextStyle, modifier: Modifier = Modifier, max: Int = Int.MAX_VALUE, align: TextAlign? = null) =
     BasicText(text, modifier, style.let { if (align != null) it.copy(textAlign = align) else it }, maxLines = max, overflow = TextOverflow.Ellipsis)
@@ -358,7 +375,7 @@ fun Marco(m: Malla, a: Acciones, titulo: String, scroll: ScrollState = remember(
                 Eyebrow(fecha(), pal.faint, Modifier.graphicsLayer { alpha = (1f - yf() / 40f).coerceIn(0f, 1f) })
                 Spacer(Modifier.height(6.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    T(titulo, ts(34, 600, pal.text, -1.2f), Modifier.graphicsLayer { val sc = 1f - 0.38f * (yf() / 64f).coerceIn(0f, 1f); scaleX = sc; scaleY = sc; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f) }, max = 1)
+                    TS(titulo, 42, pal.text, Modifier.graphicsLayer { val sc = 1f - 0.38f * (yf() / 64f).coerceIn(0f, 1f); scaleX = sc; scaleY = sc; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f) }, max = 1)
                     Spacer(Modifier.width(9.dp))
                     Box(Modifier.clip(CircleShape).background(pal.chip).padding(horizontal = 8.dp, vertical = 5.dp)) { T("NO OFICIAL", ts(9, 500, pal.dim, 1.2f, true)) }
                     Spacer(Modifier.weight(1f))
@@ -407,6 +424,9 @@ fun PantallaMalla(m: Malla, a: Acciones) {
     // La malla de fondo no se oscurece: la vista de conexiones va en la tarjeta que sube desde abajo
     val sinFoco = remember(m) { relaciones(m, null) }
     Marco(m, a, "Mallas") { scroll ->
+        // Una frase en serif arriba, como «Hoy puedes gastar» en Plata
+        val pctTxt = String.format(java.util.Locale("es", "CO"), "%.1f %%", m.pct.toDouble())
+        TS(if (m.pct <= 0f) "Tu carrera *empieza* aquí" else "Llevas *$pctTxt* de tu carrera", 30, pal.text, Modifier.padding(start = 20.dp, end = 20.dp, bottom = 14.dp))
         Column(Modifier.padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             m.kpis.chunked(2).forEach { fila ->
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -432,7 +452,7 @@ fun PantallaMalla(m: Malla, a: Acciones) {
     Column(modifier.clip(RoundedCornerShape(22.dp)).background(pal.surface).border(1.dp, if (Est.dark) Color.Transparent else pal.border, RoundedCornerShape(22.dp))
         .padding(horizontal = 15.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Eyebrow(k.l, pal.faint)
-        T(k.v, ts(30, 600, pal.text, -1.2f), max = 1)
+        T(k.v, ts(34, 600, pal.text, -1.6f, tnum = true), max = 1)
         if (k.s.isNotBlank()) T(k.s.replace("Calculadora", "Promedio"), ts(12, 400, pal.dim, lh = 16f), max = 2)
     }
 }
@@ -542,7 +562,7 @@ fun Cuadricula(m: Malla, pal: Pal, rel: Rel, a: Acciones, vs: ScrollState, irA: 
         m.sems.forEach { s ->
             Column(Modifier.width(176.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    T(s.t, ts(19, 600, pal.text, -0.5f), Modifier.weight(1f), max = 1)
+                    TS(cursivaFinal(s.t), 25, pal.text, Modifier.weight(1f), max = 1)
                     if (s.cr.isNotBlank()) Box(Modifier.clip(CircleShape).background(pal.chip).padding(horizontal = 7.dp, vertical = 5.dp)) { T(s.cr.uppercase(), ts(10, 500, pal.faint, 1f, true)) }
                 }
                 s.items.forEach { it ->
@@ -779,7 +799,7 @@ fun HojaFoco(pal: Pal, a: Acciones) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 44.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Eyebrow("Conexiones", pal.faint)
                     Spacer(Modifier.height(4.dp))
-                    T(mostrar.n, ts(21, 600, pal.text, -0.6f, lh = 25f), max = 2, align = TextAlign.Center)
+                    TS(mostrar.n, 27, pal.text, max = 2, align = TextAlign.Center)
                 }
                 Box(Modifier.align(Alignment.TopEnd)) { Redondo(P.cerrar, pal, 36.dp, "Cerrar") { Est.foco = null } }
             }
@@ -871,7 +891,7 @@ fun HojaMenu(pal: Pal, a: Acciones) {
         if (mostrar != null) {
             Eyebrow("Materia", pal.faint)
             Spacer(Modifier.height(6.dp))
-            T(mostrar.n, ts(22, 600, pal.text, -0.7f, lh = 26f), max = 3)
+            TS(mostrar.n, 28, pal.text, max = 3)
             Spacer(Modifier.height(12.dp))
             Column(Modifier.clip(RoundedCornerShape(20.dp)).background(pal.surface2)) {
                 mostrar.items.forEach { it ->
@@ -921,7 +941,7 @@ fun Ajustes(pal: Pal, a: Acciones) {
                             Ico("M7.2 6a2.2 2.2 0 1 1-4.4 0a2.2 2.2 0 1 1 4.4 0zM14.2 18a2.2 2.2 0 1 1-4.4 0a2.2 2.2 0 1 1 4.4 0zM21.2 6a2.2 2.2 0 1 1-4.4 0a2.2 2.2 0 1 1 4.4 0zM6.4 7.8 10.6 16M13.4 16l4.2-8.2", pal.inkOn, 26.dp, 2f)
                         }
                         Spacer(Modifier.width(12.dp))
-                        Column { Eyebrow("Mallas ${Est.version} · no oficial", pal.faint); Spacer(Modifier.height(5.dp)); T("Ajustes", ts(28, 600, pal.text, -1f)) }
+                        Column { Eyebrow("Mallas ${Est.version} · no oficial", pal.faint); Spacer(Modifier.height(5.dp)); TS("Ajustes", 36, pal.text) }
                     }
                     Grupo("Apariencia", pal) {
                         Fila(P.tema, "Modo día o noche", if (Est.dark) "Noche" else "Día", pal, false) { a.js("mallasNativo.ajuste('tema')") }
@@ -995,7 +1015,7 @@ fun Aviso(pal: Pal, sinBarra: Boolean = false) {
 fun HojaRespaldo(pal: Pal, a: Acciones) {
     HojaBase(Est.respaldo, pal, { Est.respaldo = false }) {
         Eyebrow("Tu avance", pal.faint)
-        T("Respaldo", ts(22, 600, pal.text, -0.6f))
+        TS("Tu *respaldo*", 30, pal.text)
         Spacer(Modifier.height(6.dp))
         T("Guarda un archivo con tu avance, notas y horarios para pasarlo a otro teléfono, o recupéralo desde uno que ya tengas.", ts(13, 400, pal.dim, lh = 19f))
         Spacer(Modifier.height(14.dp))
@@ -1050,7 +1070,7 @@ fun Entrada(pal: Pal) {
                 Spacer(Modifier.height(18.dp))
                 val t = ((progreso.value - 0.35f) / 0.65f).coerceIn(0f, 1f)
                 Column(Modifier.graphicsLayer { alpha = t; translationY = (1f - t) * 14f }, horizontalAlignment = Alignment.CenterHorizontally) {
-                    T("Mallas", ts(30, 600, pal.text, -1.1f))
+                    TS("Mallas", 40, pal.text)
                     Spacer(Modifier.height(6.dp))
                     T("NO OFICIAL · DE ESTUDIANTES PARA ESTUDIANTES", ts(9, 500, pal.faint, 1.4f, true))
                 }

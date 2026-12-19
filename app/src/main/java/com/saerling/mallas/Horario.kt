@@ -387,7 +387,7 @@ fun HojaClase(h: Hor?, pal: Pal, a: Acciones) {
         if (c != null) {
             Eyebrow(c.codigo + " · " + c.grupo, pal.faint)
             Spacer(Modifier.height(4.dp))
-            T(c.nombre, ts(22, 600, pal.text, -0.6f, lh = 27f))
+            TS(c.nombre, 28, pal.text)
             Spacer(Modifier.height(10.dp))
             if (c.profes.isNotBlank()) T(c.profes, ts(14, 400, pal.dim))
             c.slots.forEach { s -> T(s.t + if (s.salon.isNotBlank()) " · ${s.salon}" else "", ts(13, 500, pal.text, mono = true)) }

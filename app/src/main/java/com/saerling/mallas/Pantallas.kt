@@ -205,7 +205,7 @@ fun PantallaPromedio(m: Malla, a: Acciones) {
                 Eyebrow("PAPA · acumulado de la carrera", pal.faint)
                 Spacer(Modifier.height(6.dp))
                 Row(verticalAlignment = Alignment.Bottom) {
-                    T(coma(c.papa), ts(56, 600, pal.text, -2.4f), max = 1)
+                    T(coma(c.papa), ts(60, 600, pal.text, -2.8f, tnum = true), max = 1)
                     Spacer(Modifier.weight(1f))
                     Column(horizontalAlignment = Alignment.End) {
                         T(c.creds, ts(24, 600, pal.text, -0.8f), max = 1)
@@ -263,7 +263,7 @@ fun PantallaPromedio(m: Malla, a: Acciones) {
 fun SemestreCalc(i: Int, s: CalcSem, pal: Pal, a: Acciones) {
     Tarjeta2(pal) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            T("Semestre ${i + 1}", ts(19, 600, pal.text, -0.5f), Modifier.weight(1f), max = 1)
+            TS("Semestre *${i + 1}*", 25, pal.text, Modifier.weight(1f), max = 1)
             Box(Modifier.clip(CircleShape).background(pal.chip).padding(horizontal = 10.dp, vertical = 6.dp)) { T("PAPI ${coma(s.papi)}", ts(11, 600, pal.text, 0.6f, true)) }
             Spacer(Modifier.width(6.dp))
             Redondo(BORRAR, pal, 44.dp, "Eliminar semestre ${i + 1}") { a.js("mallasNativo.calc.delSem(${s.id})") }
@@ -299,7 +299,7 @@ fun HojaMateriaCalc(pal: Pal, a: Acciones) {
     var filtro by remember { mutableStateOf("") }
     LaunchedEffect(sel) { if (sel != null) filtro = "" }
     HojaBase(sel != null && c != null, pal, { Est.picker = null }) {
-        T("Elige la materia", ts(20, 600, pal.text, -0.5f))
+        TS("Elige la *materia*", 28, pal.text)
         Spacer(Modifier.height(10.dp))
         Campo(filtro, pal, "Buscar por nombre", Modifier.fillMaxWidth()) { filtro = it }
         Spacer(Modifier.height(6.dp))

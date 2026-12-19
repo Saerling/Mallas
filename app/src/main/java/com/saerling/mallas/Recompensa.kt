@@ -157,7 +157,7 @@ fun VentanaRecompensa(pal: Pal, a: Acciones) {
                 Spacer(Modifier.height(18.dp))
                 Eyebrow("Opcional", pal.faint)
                 Spacer(Modifier.height(4.dp))
-                T("Tema Nord para tu malla", ts(26, 600, pal.text, -0.9f))
+                TS("Tema *Nord* para tu malla", 32, pal.text)
                 Spacer(Modifier.height(8.dp))
                 T("Mira un video corto y el tema queda tuyo para siempre. Si prefieres no verlo, Mallas sigue exactamente igual.",
                     ts(14, 400, pal.dim, lh = 20f))
