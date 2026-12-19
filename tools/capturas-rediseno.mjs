@@ -15,7 +15,7 @@ for (const o of ['a', 'b', 'c']) {
       const ms = C.all().filter(m => m.sem === 4 && m.cod);
       ms.slice(0, 3).forEach((m, i) => C.horAdd(m.cod, m.n, m.c, C.grupos(m.cod, m.n)[0]));
     }, tema);
-    await p.goto(url + '#malla'); await W(1200);
+    await p.evaluate(() => UI.render()); await W(1200);
     const shot = async n => { await W(650); await p.screenshot({ path: `capturas/${o}-${tema}-${n}.png` }); };
     await shot('01-malla');
     await p.evaluate(() => scrollTo(0, 900)); await shot('02-malla-abajo');
