@@ -1,0 +1,99 @@
+/* Mallas · núcleo compartido de los prototipos (datos, estado y lógica). */
+(() => {
+const MD = window.MD, KEY = 'mallas_proto_v1';
+const base = { prog: null, ap: {}, rep: {}, mov: {}, conex: false, plan: false, theme: 'auto',
+  hist: [{ id: 's1', nombre: '2025-1', mats: [{ n: 'Cálculo Diferencial', c: 4, nota: 4.2 }, { n: 'Principios de Química', c: 3, nota: 3.8 }, { n: 'Lab. Técnicas Básicas', c: 3, nota: 4.5 }] }],
+  niv: false, nivMats: [], hor: { plan: 'A', A: [], B: [], C: [] }, links: [], coment: [], visto: false };
+let S;
+try { S = Object.assign(structuredClone(base), JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { S = structuredClone(base); }
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+
+const prog = () => MD.progs.find(p => p.id === S.prog) || MD.progs[0];
+const all = () => prog().sem.flatMap(s => s.mat.map(m => Object.assign({ sem: s.sem }, m)));
+const byId = id => all().find(m => m.id === id);
+const semOf = m => S.mov[m.id] || m.sem;
+const creds = (f = () => true) => all().filter(m => S.ap[m.id] && f(m)).reduce((a, m) => a + m.c, 0);
+function reqOk(r) {
+  let x;
+  if ((x = /^CRED_(\d+)$/.exec(r))) return creds() >= +x[1];
+  if ((x = /^DISC_(\d+)$/.exec(r))) return creds(m => m.cat === 'Disciplinar') >= +x[1];
+  return !!S.ap[r] || !byId(r);
+}
+function reqTxt(r) {
+  let x;
+  if ((x = /^CRED_(\d+)$/.exec(r))) return x[1] + ' créditos aprobados';
+  if ((x = /^DISC_(\d+)$/.exec(r))) return x[1] + ' créditos disciplinares';
+  const m = byId(r); return m ? m.n : r;
+}
+function estado(m) {
+  if (S.ap[m.id]) return 'ap';
+  if (S.rep[m.id]) return 'rep';
+  if (!m.r.length) return 'dis';
+  const ok = m.r.filter(reqOk).length;
+  return ok === m.r.length ? 'dis' : ok ? 'par' : 'blo';
+}
+const EST = { ap: 'Aprobada', rep: 'Reprobada', dis: 'Disponible', par: 'Parcial', blo: 'Bloqueada' };
+const desbloquea = id => all().filter(m => m.r.includes(id));
+const CAT = { 'Fundamentación': 'F', 'Disciplinar': 'D', 'Libre': 'L' };
+const catK = m => CAT[m.cat] || 'N';
+
+function toggleAp(id) { if (S.ap[id]) delete S.ap[id]; else { S.ap[id] = 1; delete S.rep[id]; } save(); }
+function setRep(id) { if (S.rep[id]) delete S.rep[id]; else { S.rep[id] = 1; delete S.ap[id]; } save(); }
+function resumen() {
+  const ms = all(), tot = prog().creditos || 180, c = creds();
+  return { tot, c, pct: Math.min(100, Math.round(c / tot * 100)), ap: ms.filter(m => S.ap[m.id]).length, n: ms.length,
+    dis: ms.filter(m => estado(m) === 'dis').length, disc: creds(m => m.cat === 'Disciplinar'),
+    discTot: ms.filter(m => m.cat === 'Disciplinar').reduce((a, m) => a + m.c, 0),
+    porCat: ['Fundamentación', 'Disciplinar', 'Libre'].map(k => { const t = ms.filter(m => m.cat === k).reduce((a, m) => a + m.c, 0); return { k, t, c: creds(m => m.cat === k) }; }) };
+}
+function papa() {
+  const ms = S.hist.flatMap(s => s.mats).filter(m => m.nota !== '' && !isNaN(+m.nota) && +m.c > 0);
+  const c = ms.reduce((a, m) => a + +m.c, 0);
+  return { v: c ? ms.reduce((a, m) => a + m.nota * m.c, 0) / c : null, c };
+}
+function papi(s) { const ms = s.mats.filter(m => m.nota !== '' && !isNaN(+m.nota) && +m.c > 0), c = ms.reduce((a, m) => a + +m.c, 0); return c ? ms.reduce((a, m) => a + m.nota * m.c, 0) / c : null; }
+
+/* SIA de ejemplo: la app real consulta el SIA; aquí los grupos se generan para poder probar la pantalla. */
+const hash = s => { let h = 7; for (const ch of String(s)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; };
+const PROF = ['Prof. A. Rojas', 'Prof. L. Méndez', 'Prof. C. Ortiz', 'Prof. M. Salazar', 'Prof. D. Herrera', 'Prof. P. Vargas', 'Prof. J. Castaño', 'Prof. N. Peña'];
+const DIAS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+function grupos(cod, n) {
+  const h = hash(cod || n), k = 2 + h % 2, out = [];
+  for (let g = 0; g < k; g++) {
+    const x = hash(h + ':' + g), d1 = x % 5, d2 = (d1 + 2) % 5, ini = 7 + (x >> 3) % 6 * 2, dur = 2;
+    const cupo = 25 + (x >> 7) % 20, usados = (x >> 11) % (cupo + 1);
+    out.push({ g: g + 1, prof: PROF[(x >> 5) % PROF.length], bloques: [{ d: d1, h: ini, f: ini + dur }, { d: d2, h: ini, f: ini + dur }], cupo, libres: cupo - usados, aula: (401 + (x >> 4) % 40) + '-' + (100 + (x >> 9) % 300) });
+  }
+  return out;
+}
+const LIBRE = [['Cátedra de Ciencia y Sociedad', 2], ['Introducción a la Fotografía', 3], ['Taller de Escritura Creativa', 3], ['Inglés Intensivo I', 3], ['Francés I', 3], ['Apreciación Musical', 2], ['Historia del Arte Latinoamericano', 3], ['Emprendimiento e Innovación', 3], ['Ajedrez Formativo', 2], ['Natación Básica', 1], ['Pensamiento Filosófico', 3], ['Economía para No Economistas', 3], ['Programación en Python', 3], ['Ciencia de Datos Básica', 3], ['Teatro y Expresión', 2], ['Energías Renovables', 3], ['Primeros Auxilios', 2], ['Gestión Ambiental', 3], ['Cine y Literatura', 3], ['Yoga y Bienestar', 1]]
+  .map(([n, c], i) => { const cod = String(2026000 + hash(n) % 9000); return { cod, n, c, prog: hash(n) % 5 !== 0 }; });
+
+function horPlan() { return S.hor[S.hor.plan]; }
+function choques(list = horPlan()) {
+  const b = list.flatMap(it => it.g.bloques.map(x => Object.assign({ it }, x))), out = [];
+  for (let i = 0; i < b.length; i++) for (let j = i + 1; j < b.length; j++)
+    if (b[i].it !== b[j].it && b[i].d === b[j].d && b[i].h < b[j].f && b[j].h < b[i].f) out.push([b[i], b[j]]);
+  return out;
+}
+function horAdd(cod, n, c, g) { const p = horPlan(); const i = p.findIndex(x => x.cod === cod); if (i >= 0) p.splice(i, 1); p.push({ cod, n, c, g }); save(); }
+
+/* Calendario académico real del lab. */
+const pD = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const hoy = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
+function semActual() {
+  const t = hoy(); let s = MD.sems.find(x => t <= pD(x.cierreFin || x.fin)) || MD.sems[MD.sems.length - 1];
+  const ini = pD(s.semana1), w = Math.floor((t - ini) / 6048e5) + 1;
+  return { s, semana: Math.max(0, Math.min(s.semanas, w)), antes: t < pD(s.inicio), despues: t > pD(s.fin) };
+}
+function eventos() {
+  const out = [];
+  MD.sems.forEach(s => { s.eventos.forEach(([d, t]) => out.push({ d: pD(d), t })); s.rangos.forEach(([a, b, t]) => out.push({ d: pD(a), f: pD(b), t })); });
+  return out.sort((a, b) => a.d - b.d);
+}
+const fmt = d => d.toLocaleDateString('es-CO', { day: 'numeric', month: 'short' });
+
+window.C = { MD, S, save, prog, all, byId, semOf, estado, EST, reqOk, reqTxt, desbloquea, catK, toggleAp, setRep, resumen, papa, papi,
+  grupos, LIBRE, DIAS, horPlan, choques, horAdd, semActual, eventos, fmt, pD, hoy, hash, base,
+  reset() { Object.keys(S).forEach(k => delete S[k]); Object.assign(S, structuredClone(base)); save(); } };
+})();
