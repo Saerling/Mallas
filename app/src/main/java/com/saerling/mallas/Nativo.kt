@@ -132,7 +132,7 @@ data class Prox(val hora: String, val cuando: String, val nombre: String, val cl
 data class Malla(val sems: List<Sem>, val kpis: List<Kpi>, val total: String, val perc: String, val pct: Float,
                  val acc: List<Acc>, val dt: List<Dt>, val prog: String, val hint: String, val plan: Boolean,
                  val links: Boolean, val landing: Boolean, val tab: String, val prox: Prox?, val dark: Boolean, val version: String,
-                 val tema: Tema = Tema(), val calc: Calc? = null, val agr: List<Agr> = emptyList(), val hor: Hor? = null, val lib: Lib? = null) {
+                 val tema: Tema = Tema(), val calc: Calc? = null, val agr: List<Agr> = emptyList(), val hor: Hor? = null, val lib: Lib? = null, val info: Info? = null) {
     val mats: Map<String, Mat> by lazy { sems.flatMap { s -> s.items.mapNotNull { (it as? MatItem)?.m } }.associateBy { it.id } }
 }
 data class MenuItem(val t: String, val l: String, val i: Int, val on: Boolean, val off: Boolean)
@@ -165,7 +165,7 @@ fun parseMalla(json: String): Malla? = runCatching {
         o.optJSONObject("tema")?.let { t -> Tema(colorDe(t.optString("ok")), colorDe(t.optString("okOn")), colorDe(t.optString("req")),
             t.optDouble("radio", 0.0).toFloat(), t.optDouble("escala", 1.0).toFloat().coerceIn(0.8f, 1.4f)) } ?: Tema(),
         o.optJSONObject("calc")?.let { parseCalc(it) }, o.optJSONArray("agr")?.let { parseAgr(it) } ?: emptyList(),
-        o.optJSONObject("hor")?.let { parseHor(it) }, o.optJSONObject("lib")?.let { parseLib(it) })
+        o.optJSONObject("hor")?.let { parseHor(it) }, o.optJSONObject("lib")?.let { parseLib(it) }, o.optJSONObject("info")?.let { parseInfo(it) })
 }.getOrNull()
 
 /** Lo que cambiaste en Personalizar y que también se ve en la Malla nativa. */
@@ -306,7 +306,7 @@ object P {
 val DESPLAZAMIENTOS = HashMap<String, ScrollState>()
 
 /** Qué pestaña dibuja la app (las demás siguen siendo de la página, por ahora). */
-val NATIVAS = setOf("malla", "calc", "agrupaciones", "horario", "libre")
+val NATIVAS = setOf("malla", "calc", "agrupaciones", "horario", "libre", "info")
 
 @Composable
 fun Pantalla(a: Acciones) {
@@ -318,6 +318,7 @@ fun Pantalla(a: Acciones) {
             "agrupaciones" -> PantallaPrograma(m, a)
             "horario" -> PantallaHorario(m, a)
             "libre" -> PantallaLibre(m, a)
+            "info" -> PantallaInfo(m, a)
             else -> PantallaMalla(m, a)
         }
     }
