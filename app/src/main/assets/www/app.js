@@ -442,16 +442,20 @@
     requestAnimationFrame(function () { requestAnimationFrame(dibujar); });
     if (window.ResizeObserver) { if (hojaRO) hojaRO.disconnect(); hojaRO = new ResizeObserver(dibujar); hojaRO.observe(h.querySelector('.mx-g')); }
   }
-  // Líneas: de cada requisito a la materia, y de la materia a lo que abre.
+  // Líneas como un recorrido de paradero: un tronco a la izquierda que baja de los requisitos a la materia
+  // y de la materia a lo que abre, con una parada por cada una.
   function lineasMateria(h, nq, na, reqs, abre) {
     var g = h.querySelector('.mx-g'), svg = g && g.querySelector('svg'), me = g && g.querySelector('[data-l="me"]'); if (!svg || !me) return;
-    var R = g.getBoundingClientRect(), M = me.getBoundingClientRect(), out = '';
-    var mx = M.left + M.width / 2 - R.left, top = M.top - R.top, bot = M.bottom - R.top;
-    var curva = function (x1, y1, x2, y2) { var c = (y2 - y1) * .55; return 'M' + x1 + ' ' + y1 + ' C' + x1 + ' ' + (y1 + c) + ' ' + x2 + ' ' + (y2 - c) + ' ' + x2 + ' ' + y2; };
-    for (var i = 0; i < nq; i++) { var q = g.querySelector('[data-l="q' + i + '"]'); if (!q) continue; var b = q.getBoundingClientRect();
-      out += '<path class="in' + (reqs[i].v ? ' val' : '') + '" d="' + curva(b.left + b.width / 2 - R.left, b.bottom - R.top, mx, top) + '"/>'; }
-    for (var j = 0; j < na; j++) { var a = g.querySelector('[data-l="a' + j + '"]'); if (!a) continue; var c = a.getBoundingClientRect();
-      out += '<path class="out' + (abre[j].v ? ' val' : '') + '" d="' + curva(mx, bot, c.left + c.width / 2 - R.left, c.top - R.top) + '"/>'; }
+    var R = g.getBoundingClientRect(), M = me.getBoundingClientRect(), X = 12, out = '';
+    var mid = function (el) { var b = el.getBoundingClientRect(); return { y: b.top + b.height / 2 - R.top, x: b.left - R.left }; };
+    var nodo = mid(me), qs = [], as = [], i;
+    for (i = 0; i < nq; i++) { var q = g.querySelector('[data-l="q' + i + '"]'); if (q) qs.push({ p: mid(q), v: reqs[i].v }); }
+    for (i = 0; i < na; i++) { var a = g.querySelector('[data-l="a' + i + '"]'); if (a) as.push({ p: mid(a), v: abre[i].v }); }
+    if (qs.length) out += '<path class="in" d="M' + X + ' ' + qs[0].p.y + ' V' + nodo.y + '"/>';
+    if (as.length) out += '<path class="out" d="M' + X + ' ' + nodo.y + ' V' + as[as.length - 1].p.y + '"/>';
+    qs.forEach(function (c) { out += '<path class="in' + (c.v ? ' val' : '') + '" d="M' + X + ' ' + c.p.y + ' H' + (c.p.x - 2) + '"/><circle class="in" cx="' + X + '" cy="' + c.p.y + '" r="4"/>'; });
+    as.forEach(function (c) { out += '<path class="out' + (c.v ? ' val' : '') + '" d="M' + X + ' ' + c.p.y + ' H' + (c.p.x - 2) + '"/><circle class="out" cx="' + X + '" cy="' + c.p.y + '" r="4"/>'; });
+    out += '<path class="me" d="M' + X + ' ' + nodo.y + ' H' + (nodo.x - 2) + '"/><circle class="me" cx="' + X + '" cy="' + nodo.y + '" r="7"/>';
     svg.innerHTML = out;
   }
 

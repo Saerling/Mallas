@@ -378,15 +378,19 @@ html[data-app] :is(.kpi, .hor-btn, .btn-reset):active { transform: scale(.97); }
 #app-hoja .mx-eb { font: 500 10px/1.4 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--faint); margin: 2px 0 6px; }
 #app-hoja .mx-g { position: relative; margin: 16px 0 10px; padding: 2px 0; }
 #app-hoja .mx-g svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; z-index: 0; }
-#app-hoja .mx-g path { fill: none; stroke-width: 1.6; stroke-linecap: round; }
+#app-hoja .mx-g path { fill: none; stroke-width: 2; stroke-linecap: round; }
 #app-hoja .mx-g path.in { stroke: var(--req); }
-#app-hoja .mx-g path.out { stroke: var(--text); opacity: .55; }
-#app-hoja .mx-g path.val { stroke-dasharray: 4 5; }
-#app-hoja .mx-l { font: 500 10px/1 var(--mono); letter-spacing: .16em; text-transform: uppercase; color: var(--faint); text-align: center; margin: 0 0 10px; position: relative; z-index: 1; }
-#app-hoja .mx-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; position: relative; z-index: 1; }
-#app-hoja .mx-gap { height: 38px; }
-#app-hoja .mx-c { display: inline-flex; align-items: center; gap: 7px; max-width: 100%; min-height: 36px; padding: 7px 12px; border-radius: 999px; border: 1px solid var(--border);
-  background: var(--sheet-2); color: var(--text); font: 500 13px/1.25 var(--ui); letter-spacing: -.1px; text-align: left; cursor: default; }
+#app-hoja .mx-g path.out, #app-hoja .mx-g path.me { stroke: var(--text); }
+#app-hoja .mx-g path.val { stroke-dasharray: 3 5; }
+#app-hoja .mx-g circle { stroke: var(--sheet); stroke-width: 2.5; }
+#app-hoja .mx-g circle.in { fill: var(--req); }
+#app-hoja .mx-g circle.out { fill: var(--text); }
+#app-hoja .mx-g circle.me { fill: var(--sheet); stroke: var(--text); stroke-width: 3; }
+#app-hoja .mx-l { font: 500 10px/1 var(--mono); letter-spacing: .16em; text-transform: uppercase; color: var(--faint); margin: 0 0 10px 32px; position: relative; z-index: 1; }
+#app-hoja .mx-row { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding-left: 32px; position: relative; z-index: 1; }
+#app-hoja .mx-gap { height: 22px; }
+#app-hoja .mx-c { display: inline-flex; align-items: center; gap: 7px; max-width: 100%; min-height: 40px; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--border);
+  background: var(--sheet-2); color: var(--text); font: 500 13.5px/1.25 var(--ui); letter-spacing: -.1px; text-align: left; cursor: default; }
 #app-hoja button.mx-c { cursor: pointer; transition: transform .16s var(--e-out); }
 #app-hoja button.mx-c:active { transform: scale(.96); }
 #app-hoja .mx-c i { width: 6px; height: 6px; border-radius: 50%; flex: none; background: var(--off); }
@@ -396,11 +400,11 @@ html[data-app] :is(.kpi, .hor-btn, .btn-reset):active { transform: scale(.97); }
 #app-hoja .mx-c.partial i { background: var(--late); }
 #app-hoja .mx-c.failed i { background: var(--alert); }
 #app-hoja .mx-c.val { border-style: dashed; }
-#app-hoja .mx-me { display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 0 auto; width: fit-content; max-width: 92%; padding: 12px 18px; border-radius: 20px;
-  background: var(--ink); color: var(--ink-on); text-align: center; position: relative; z-index: 1; }
-#app-hoja .mx-me b { font: 600 16px/1.2 var(--ui); letter-spacing: -.3px; }
+#app-hoja .mx-me { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin-left: 32px; width: fit-content; max-width: calc(100% - 32px); padding: 13px 18px; border-radius: 20px;
+  background: var(--ink); color: var(--ink-on); text-align: left; position: relative; z-index: 1; }
+#app-hoja .mx-me b { font: 600 17px/1.2 var(--ui); letter-spacing: -.35px; }
 #app-hoja .mx-me small { font: 500 10px/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; opacity: .7; }
-#app-hoja .mx-none { font: 400 13px/1.4 var(--ui); color: var(--text-dim); text-align: center; position: relative; z-index: 1; }
-#app-hoja .mx-foot { display: flex; justify-content: center; margin-top: 18px; }
+#app-hoja .mx-none { font: 400 13px/1.4 var(--ui); color: var(--text-dim); margin: 0 0 0 32px; position: relative; z-index: 1; }
+#app-hoja .mx-foot { display: flex; justify-content: flex-start; margin: 20px 0 0 32px; }
 #app-hoja .mx-foot .b { flex: none; padding: 0 20px; height: 44px; font-size: 14.5px; }
 @media (prefers-reduced-motion: reduce) { #app-set .s, #app-set.cerrando, #app-set.cerrando .s { animation: none !important; } }
