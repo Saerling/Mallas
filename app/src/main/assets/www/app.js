@@ -668,6 +668,44 @@
     else cuando = DIAS_L[(new Date().getDay() + p.k) % 7];
     return { hora: hhmm(s.s), cuando: cuando + (s.salon ? ' · ' + s.salon : ''), nombre: p.h.nombre || p.h.codigo || 'Clase', cls: cls };
   }
+  // Promedio: lo que la app necesita para dibujar la calculadora (las cuentas son las de la página)
+  function calcNativo() {
+    try {
+      var nivs = (typeof nivelacionMaterias !== 'undefined' && nivelacionMaterias) || [];
+      var notas = (typeof nivelacionNotas !== 'undefined' && nivelacionNotas) || {};
+      var hay = typeof hasNivelacion !== 'undefined' && !!hasNivelacion;
+      var tp = 0, tc = 0, num = function (x) { var n = parseFloat(x); return isNaN(n) ? NaN : Math.min(5, Math.max(0, n)); };
+      if (hay) nivs.forEach(function (m) { var n = num(notas[m.id]), c = +m.c; if (!isNaN(n) && c > 0) { tp += n * c; tc += c; } });
+      var fijo = {}; data.forEach(function (s) { s.mat.forEach(function (m) { fijo[m.id] = m; }); });
+      var sems = semestres.map(function (s) {
+        var sp = 0, sc = 0;
+        var mats = s.materias.map(function (m) {
+          var n = num(m.nota), c = parseFloat(m.creds);
+          if (!isNaN(n) && c > 0) { tp += n * c; tc += c; sp += n * c; sc += c; }
+          return { mid: String(m.materiaId || ''), nombre: String(m.nombre || ''), nota: m.nota == null ? '' : String(m.nota), creds: m.creds == null ? '' : String(m.creds),
+            custom: m.materiaId === 'custom', fijo: !!(m.materiaId && m.materiaId !== 'custom') };
+        });
+        return { id: s.id, papi: sc > 0 ? (sp / sc).toFixed(2) : '0.00', mats: mats };
+      });
+      return { papa: tc > 0 ? (tp / tc).toFixed(2) : '0.00', creds: String(tc), nivHay: nivs.length > 0, nivOn: hay,
+        niv: nivs.map(function (m) { return { id: m.id, n: m.n, c: String(m.c), nota: notas[m.id] == null ? '' : String(notas[m.id]), ing: m.id.indexOf('niv_ing') === 0 }; }),
+        sems: sems, ops: data.map(function (s) { return { sem: String(s.sem), mats: s.mat.map(function (m) { return { id: m.id, n: m.n, c: String(m.c) }; }) }; }) };
+    } catch (e) { return null; }
+  }
+  // Programa: agrupaciones con lo que ya aprobaste (por código del SIA)
+  var planoDiv = null;
+  function plano(html) { if (!html) return ''; planoDiv = planoDiv || document.createElement('div'); planoDiv.innerHTML = html; return planoDiv.textContent.replace(/\s+/g, ' ').trim(); }
+  function agrNativo() {
+    try {
+      var gc = fn('getCombinedState'), ok = {};
+      data.forEach(function (s) { s.mat.forEach(function (m) { if (m.siaId && gc && gc(m.id) === 'approved') ok[m.siaId] = 1; }); });
+      return agrupacionesInfo.map(function (g) {
+        return { t: g.title || '', tipo: g.type || '', texto: g.isText ? plano(g.text) : '', nota: plano(g.nota), req: g.req == null ? '' : String(g.req),
+          obl: g.obl == null ? '' : String(g.obl), opt: g.opt == null ? '' : String(g.opt),
+          mats: (g.isText ? [] : (g.materias || [])).map(function (m) { return { id: String(m.id), n: m.n, c: m.c == null ? '' : String(m.c), ob: !!m.ob, nosia: !!m.nosia, ok: !!ok[m.id] }; }) };
+      });
+    } catch (e) { return []; }
+  }
   function estadoNativo() {
     var g = $('grid'); if (!g) return null;
     var gm = fn('getMatInfo'), lr = fn('linkReqs'), cn = fn('getCalcNota');
@@ -703,7 +741,7 @@
       prog: texto($('prog-nombre')), hint: texto(document.querySelector('#malla-view .hint')),
       plan: !!(window.MallaPlan && MallaPlan.on), links: !g.classList.contains('links-off'),
       landing: H.classList.contains('landing'), tab: (document.querySelector('.tab-btn.active') || { id: 'tab-malla' }).id.replace('tab-', ''),
-      prox: proximaInfo(), dark: H.getAttribute('data-theme') !== 'light', tema: temaNativo(), version: A ? String(A.version()) : ''
+      prox: proximaInfo(), dark: H.getAttribute('data-theme') !== 'light', tema: temaNativo(), calc: calcNativo(), agr: agrNativo(), version: A ? String(A.version()) : ''
     };
   }
   var envT = 0;
@@ -718,6 +756,23 @@
     estado: enviarEstado,
     ir: function (t) {
       if (window.switchTab) switchTab(t); scrollTo(0, 0); enviarEstado();
+    },
+    calc: {
+      addSem: function () { addSemestre(); enviarEstado(); },
+      delSem: function (id) { deleteSemestre(id); enviarEstado(); },
+      addMat: function (id) { addMateria(id); enviarEstado(); },
+      delMat: function (id, i) { deleteMateria(id, i); enviarEstado(); },
+      setMat: function (id, i, mid) {
+        var s = semestres.find(function (x) { return x.id === id; }); if (!s || !s.materias[i]) return;
+        var m = s.materias[i], ref = null;
+        data.forEach(function (sm) { sm.mat.forEach(function (x) { if (x.id === mid) ref = x; }); });
+        m.materiaId = mid;
+        if (mid !== 'custom' && ref) { m.nombre = ref.n; m.creds = parseFloat(ref.c); } else { m.nombre = ''; m.creds = ''; }
+        saveAndRenderCalc(); enviarEstado();
+      },
+      upd: function (id, i, f, v) { updateMateria(id, i, f, v); enviarEstado(); },
+      niv: function (on) { toggleNivelacion({ checked: !!on }); enviarEstado(); },
+      nivNota: function (id, v) { updateNivNota(id, v); enviarEstado(); }
     },
     tocar: function (id) {
       var hc = fn('handleCardClick'), gc = fn('getCombinedState'), cp = fn('checkProgress');

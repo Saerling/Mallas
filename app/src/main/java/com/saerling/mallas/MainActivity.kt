@@ -152,7 +152,7 @@ class MainActivity : ComponentActivity() {
             override fun vibrar(ms: Long) = vibrate(ms)
             override fun buscarActualizacion() = checkUpdate(quiet = false)
         }
-        pantalla = ComposeView(this).apply { visibility = View.INVISIBLE; setContent { PantallaMalla(acciones) } }
+        pantalla = ComposeView(this).apply { visibility = View.INVISIBLE; setContent { Pantalla(acciones) } }
         val capa = ComposeView(this).apply { setContent { Capa(acciones) } }
         root = FrameLayout(this).apply {
             addView(pantalla, FrameLayout.LayoutParams(-1, -1))
@@ -182,6 +182,7 @@ class MainActivity : ComponentActivity() {
                 if (Est.drawer) { Est.drawer = false; return }
                 if (Est.menu != null) { Est.menu = null; web.evaluateJavascript("window.mallasNativo && mallasNativo.cerrarMenu()", null); return }
                 if (Est.foco != null) { Est.foco = null; return }
+                if (Est.picker != null) { Est.picker = null; return }
                 web.evaluateJavascript("window.mallasBack ? mallasBack() : false") { r ->
                     if (r != "true") { isEnabled = false; onBackPressedDispatcher.onBackPressed(); isEnabled = true }
                 }
@@ -327,7 +328,7 @@ class MainActivity : ComponentActivity() {
     /** Decide qué se ve: la Malla nativa (con la página transparente encima solo para sus ventanas) o la página. */
     fun syncCapas() {
         val m = Est.malla
-        val nativo = Est.tab == "malla" && m != null && !m.plan && !m.landing
+        val nativo = Est.tab in NATIVAS && m != null && !m.landing && !(Est.tab == "malla" && m.plan)
         if (nativo != modoNativo) {
             val antes = modoNativo
             modoNativo = nativo
@@ -340,7 +341,7 @@ class MainActivity : ComponentActivity() {
                 web.animate().alpha(1f).setDuration(180).withEndAction { if (modoNativo == false) pantalla.visibility = View.INVISIBLE }.start()
             } else pantalla.visibility = View.INVISIBLE
         }
-        if (!nativo) {
+        if (!nativo || Est.tab != "malla") {
             Est.foco = null
             if (Est.menu != null) { Est.menu = null; web.evaluateJavascript("window.mallasNativo && mallasNativo.cerrarMenu()", null) }
         }

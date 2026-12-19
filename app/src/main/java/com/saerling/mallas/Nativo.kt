@@ -132,7 +132,7 @@ data class Prox(val hora: String, val cuando: String, val nombre: String, val cl
 data class Malla(val sems: List<Sem>, val kpis: List<Kpi>, val total: String, val perc: String, val pct: Float,
                  val acc: List<Acc>, val dt: List<Dt>, val prog: String, val hint: String, val plan: Boolean,
                  val links: Boolean, val landing: Boolean, val tab: String, val prox: Prox?, val dark: Boolean, val version: String,
-                 val tema: Tema = Tema()) {
+                 val tema: Tema = Tema(), val calc: Calc? = null, val agr: List<Agr> = emptyList()) {
     val mats: Map<String, Mat> by lazy { sems.flatMap { s -> s.items.mapNotNull { (it as? MatItem)?.m } }.associateBy { it.id } }
 }
 data class MenuItem(val t: String, val l: String, val i: Int, val on: Boolean, val off: Boolean)
@@ -163,7 +163,8 @@ fun parseMalla(json: String): Malla? = runCatching {
         o.optString("hint"), o.optBoolean("plan"), o.optBoolean("links"), o.optBoolean("landing"), o.optString("tab", "malla"), p,
         o.optBoolean("dark", true), o.optString("version"),
         o.optJSONObject("tema")?.let { t -> Tema(colorDe(t.optString("ok")), colorDe(t.optString("okOn")), colorDe(t.optString("req")),
-            t.optDouble("radio", 0.0).toFloat(), t.optDouble("escala", 1.0).toFloat().coerceIn(0.8f, 1.4f)) } ?: Tema())
+            t.optDouble("radio", 0.0).toFloat(), t.optDouble("escala", 1.0).toFloat().coerceIn(0.8f, 1.4f)) } ?: Tema(),
+        o.optJSONObject("calc")?.let { parseCalc(it) }, o.optJSONArray("agr")?.let { parseAgr(it) } ?: emptyList())
 }.getOrNull()
 
 /** Lo que cambiaste en Personalizar y que también se ve en la Malla nativa. */
@@ -198,8 +199,9 @@ object Est {
     var kb by mutableStateOf(false)
     var version by mutableStateOf("")
     var upd by mutableStateOf("")
+    var picker by mutableStateOf<Pair<Long, Int>?>(null)   // elegir materia en Promedio: (semestre, fila)
     /** Al recrear la pantalla no quedan hojas ni paneles abiertos de antes. */
-    fun reiniciar() { drawer = false; menu = null; foco = null; capa = false; malla = null; upd = "" }
+    fun reiniciar() { drawer = false; menu = null; foco = null; capa = false; malla = null; upd = ""; picker = null }
 }
 
 /** Lo que la interfaz le pide a la página (y al teléfono). */
@@ -298,13 +300,26 @@ object P {
 // =================================================================================================
 // Pantalla de la Malla (va DEBAJO de la página, que solo deja ver sus ventanas)
 // =================================================================================================
+/** Qué pestaña dibuja la app (las demás siguen siendo de la página, por ahora). */
+val NATIVAS = setOf("malla", "calc", "agrupaciones")
+
 @Composable
-fun PantallaMalla(a: Acciones) {
+fun Pantalla(a: Acciones) {
     val m = Est.malla ?: return
+    val tab = if (Est.tab in NATIVAS) Est.tab else "malla"
+    androidx.compose.animation.Crossfade(tab, animationSpec = tween(200), label = "pantalla") { t ->
+        when (t) {
+            "calc" -> PantallaPromedio(m, a)
+            "agrupaciones" -> PantallaPrograma(m, a)
+            else -> PantallaMalla(m, a)
+        }
+    }
+}
+
+/** Marco común: cabecera grande (fecha, título, carrera) que se encoge al bajar y barra compacta arriba. */
+@Composable
+fun Marco(m: Malla, a: Acciones, titulo: String, scroll: ScrollState = rememberScrollState(), content: @Composable (ScrollState) -> Unit) {
     val pal = paleta()
-    val scroll = rememberScrollState()
-    val foco = Est.foco
-    val rel = remember(foco, m) { relaciones(m, foco) }
     val base = LocalDensity.current
     val density = remember(base, m.tema.escala) { androidx.compose.ui.unit.Density(base.density, base.fontScale * m.tema.escala) }
     val yf = { scroll.value / density.density }
@@ -313,12 +328,11 @@ fun PantallaMalla(a: Acciones) {
     Box(Modifier.fillMaxSize().background(pal.bg)) {
         Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
             Spacer(Modifier.height(Est.top + 12.dp))
-            // Cabecera: fecha en mono, título grande que se encoge al bajar
             Column(Modifier.padding(horizontal = 18.dp)) {
                 Eyebrow(fecha(), pal.faint, Modifier.graphicsLayer { alpha = (1f - yf() / 40f).coerceIn(0f, 1f) })
                 Spacer(Modifier.height(6.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    T("Mallas", ts(34, 600, pal.text, -1.2f), Modifier.graphicsLayer { val sc = 1f - 0.38f * (yf() / 64f).coerceIn(0f, 1f); scaleX = sc; scaleY = sc; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f) })
+                    T(titulo, ts(34, 600, pal.text, -1.2f), Modifier.graphicsLayer { val sc = 1f - 0.38f * (yf() / 64f).coerceIn(0f, 1f); scaleX = sc; scaleY = sc; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f) }, max = 1)
                     Spacer(Modifier.width(9.dp))
                     Box(Modifier.clip(CircleShape).background(pal.chip).padding(horizontal = 8.dp, vertical = 5.dp)) { T("NO OFICIAL", ts(9, 500, pal.dim, 1.2f, true)) }
                     Spacer(Modifier.weight(1f))
@@ -347,30 +361,39 @@ fun PantallaMalla(a: Acciones) {
                 }
             }
             Spacer(Modifier.height(18.dp))
-            // Resumen: 2×2 tarjetas
-            Column(Modifier.padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                m.kpis.chunked(2).forEach { fila ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        fila.forEach { k -> KpiCard(k, pal, Modifier.weight(1f)) }
-                        if (fila.size == 1) Spacer(Modifier.weight(1f))
-                    }
-                }
-                Avance(m, pal, a)
-            }
-            Spacer(Modifier.height(14.dp))
-            if (m.hint.isNotBlank()) T(m.hint.uppercase(), ts(10, 500, pal.faint, 0.8f, true, 15f), Modifier.fillMaxWidth().padding(horizontal = 24.dp), align = TextAlign.Center)
-            Spacer(Modifier.height(10.dp))
-            Cuadricula(m, pal, rel, a, scroll)
+            content(scroll)
             Spacer(Modifier.height(Est.bottom + 150.dp))
         }
         // Barra superior compacta (aparece al bajar)
         Box(Modifier.fillMaxWidth().height(Est.top + 50.dp).graphicsLayer { alpha = ((yf() - 56f) / 30f).coerceIn(0f, 1f) }.background(pal.bg.copy(alpha = 0.96f)).padding(top = Est.top)) {
-            T("Mallas", ts(17, 600, pal.text, -0.4f), Modifier.align(Alignment.Center))
+            T(titulo, ts(17, 600, pal.text, -0.4f), Modifier.align(Alignment.Center))
             Box(Modifier.align(Alignment.CenterEnd).padding(end = 12.dp)) { if (compactaOn) Redondo(P.gear, pal, 44.dp, "Ajustes") { Est.drawer = true } }
             Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(1.dp).background(pal.border))
         }
         if (!compactaOn) Box(Modifier.fillMaxWidth().height(Est.top).background(pal.bg))
     }
+    }
+}
+
+@Composable
+fun PantallaMalla(m: Malla, a: Acciones) {
+    val pal = paleta()
+    val foco = Est.foco
+    val rel = remember(foco, m) { relaciones(m, foco) }
+    Marco(m, a, "Mallas") { scroll ->
+        Column(Modifier.padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            m.kpis.chunked(2).forEach { fila ->
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    fila.forEach { k -> KpiCard(k, pal, Modifier.weight(1f)) }
+                    if (fila.size == 1) Spacer(Modifier.weight(1f))
+                }
+            }
+            Avance(m, pal, a)
+        }
+        Spacer(Modifier.height(14.dp))
+        if (m.hint.isNotBlank()) T(m.hint.uppercase(), ts(10, 500, pal.faint, 0.8f, true, 15f), Modifier.fillMaxWidth().padding(horizontal = 24.dp), align = TextAlign.Center)
+        Spacer(Modifier.height(10.dp))
+        Cuadricula(m, pal, rel, a, scroll)
     }
 }
 
@@ -585,7 +608,7 @@ val TAB_ICON = mapOf("malla" to P.malla, "calc" to P.calc, "agrupaciones" to P.a
 fun Capa(a: Acciones) {
     val pal = paleta()
     val m = Est.malla
-    val oculto = m == null || Est.capa || Est.foco != null || Est.kb || m?.landing == true || Est.menu != null
+    val oculto = m == null || Est.picker != null || Est.capa || Est.foco != null || Est.kb || m?.landing == true || Est.menu != null
     Box(Modifier.fillMaxSize()) {
         // Mini barra y barra de pestañas
         AnimatedVisibility(!oculto, Modifier.align(Alignment.BottomCenter),
@@ -605,6 +628,7 @@ fun Capa(a: Acciones) {
         }
         HojaFoco(pal, a)
         HojaMenu(pal, a)
+        HojaMateriaCalc(pal, a)
         Ajustes(pal, a)
         Aviso(pal)
     }
