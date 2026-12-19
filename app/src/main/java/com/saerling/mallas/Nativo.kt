@@ -69,6 +69,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.animation.togetherWith
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
@@ -213,6 +214,8 @@ object Est {
     var anclaN by mutableIntStateOf(0)
     val opt = androidx.compose.runtime.mutableStateMapOf<String, String>()
     var cargas by mutableIntStateOf(0)
+    var recargando by mutableStateOf(false)                 // la página se recarga por dentro (cambio de malla)
+    var entradaFin by mutableStateOf(false)                 // terminó la entrada animada (la app se asienta)
     var anuncio by mutableStateOf(false)                   // ventana con recompensa abierta
     var anuncioEstado by mutableStateOf("")                // "", "cargando" o "error"
     var nordOk by mutableStateOf(false)                    // tema Nord ganado
@@ -347,7 +350,13 @@ val NATIVAS = setOf("malla", "calc", "agrupaciones", "horario", "libre", "info")
 fun Pantalla(a: Acciones) {
     val m = Est.malla ?: return
     val tab = if (Est.tab in NATIVAS) Est.tab else "malla"
-    androidx.compose.animation.Crossfade(tab, animationSpec = tween(200), label = "pantalla") { t ->
+    // Al terminar la entrada, la app se asienta (de un poco más grande a su tamaño), como al abrir una app en iOS
+    val asentar by animateFloatAsState(if (Est.entradaFin) 1f else 1.05f, tween(520, easing = androidx.compose.animation.core.CubicBezierEasing(0.22f, 1f, 0.36f, 1f)), label = "asentar")
+    // Cambio de pestaña con fundido de paso: la anterior se va rápido y la nueva entra con un leve ascenso (sin doble imagen)
+    androidx.compose.animation.AnimatedContent(tab, Modifier.graphicsLayer { scaleX = asentar; scaleY = asentar }, transitionSpec = {
+        (fadeIn(tween(220, delayMillis = 70)) + androidx.compose.animation.slideInVertically(tween(260, delayMillis = 70, easing = androidx.compose.animation.core.CubicBezierEasing(0.22f, 1f, 0.36f, 1f))) { it / 40 })
+            .togetherWith(fadeOut(tween(90)))
+    }, label = "pantalla") { t ->
         when (t) {
             "calc" -> PantallaPromedio(m, a)
             "agrupaciones" -> PantallaPrograma(m, a)
@@ -686,6 +695,17 @@ fun Capa(a: Acciones) {
         HojaClase(m?.hor, pal, a)
         HojaRespaldo(pal, a)
         VentanaRecompensa(pal, a)
+        // Mientras cambia de malla: nada se toca y un aviso pequeño dice qué pasa
+        if (Est.recargando) Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { } }) {
+            var ver by remember { mutableStateOf(false) }
+            LaunchedEffect(Unit) { kotlinx.coroutines.delay(250); ver = true }
+            AnimatedVisibility(ver, Modifier.align(Alignment.Center), enter = fadeIn(tween(200)) + androidx.compose.animation.scaleIn(tween(220), initialScale = 0.94f)) {
+                Row(Modifier.clip(CircleShape).background(pal.dock).border(1.dp, pal.dockEdge, CircleShape).padding(horizontal = 18.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(8.dp).clip(CircleShape).background(pal.live)); Spacer(Modifier.width(10.dp))
+                    T("Cambiando de malla…", ts(13, 600, pal.text))
+                }
+            }
+        }
         Ajustes(pal, a)
         Aviso(pal, oculto)
         Entrada(pal)
@@ -695,18 +715,23 @@ fun Capa(a: Acciones) {
 @Composable
 fun BarraTabs(pal: Pal, modifier: Modifier, ir: (String) -> Unit) {
     val actual = Est.tab
-    Row(modifier.height(58.dp).clip(CircleShape).background(pal.dock).border(1.dp, pal.dockEdge, CircleShape).padding(5.dp),
-        verticalAlignment = Alignment.CenterVertically) {
-        TABS.forEach { (id, nombre) ->
-            val on = id == actual
-            val bg by animateColorAsState(if (on) pal.text.copy(alpha = 0.1f) else Color.Transparent, tween(200), label = "tab")
-            val col by animateColorAsState(if (on) pal.text else pal.faint, tween(200), label = "tabc")
-            Row(Modifier.then(if (on) Modifier.weight(2f) else Modifier.weight(1f)).fillMaxHeight().clip(CircleShape).background(bg)
-                .semantics { contentDescription = nombre; role = Role.Tab; selected = on }
-                .toque(id) { ir(id) }, horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                Ico(TAB_ICON[id] ?: P.malla, col, 21.dp, if (on) 2.1f else 1.8f)
-                AnimatedVisibility(on, enter = fadeIn(tween(220)), exit = fadeOut(tween(100))) {
-                    Row { Spacer(Modifier.width(6.dp)); T(nombre, ts(12, 600, col, -0.2f), max = 1) }
+    val idx = TABS.indexOfFirst { it.first == actual }.coerceAtLeast(0)
+    // La píldora se desliza de una pestaña a otra con resorte; las casillas no cambian de tamaño (nada salta)
+    val pos by animateFloatAsState(idx.toFloat(), spring(dampingRatio = 0.78f, stiffness = 520f), label = "lente")
+    val estira by animateFloatAsState(if (kotlin.math.abs(pos - idx) > 0.02f) 1.12f else 1f, spring(dampingRatio = 0.7f, stiffness = 600f), label = "estira")
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier.height(62.dp).clip(CircleShape).background(pal.dock).border(1.dp, pal.dockEdge, CircleShape).padding(5.dp)) {
+        val ancho = maxWidth / TABS.size
+        Box(Modifier.offset(x = ancho * pos).width(ancho).fillMaxHeight().graphicsLayer { scaleX = estira }.clip(CircleShape).background(pal.text.copy(alpha = 0.1f)))
+        Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+            TABS.forEach { (id, nombre) ->
+                val on = id == actual
+                val col by animateColorAsState(if (on) pal.text else pal.faint, tween(180), label = "tabc")
+                Column(Modifier.weight(1f).fillMaxHeight().clip(CircleShape)
+                    .semantics { contentDescription = nombre; role = Role.Tab; selected = on }
+                    .toque(id) { ir(id) }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                    Ico(TAB_ICON[id] ?: P.malla, col, 20.dp, if (on) 2.1f else 1.8f)
+                    Spacer(Modifier.height(3.dp))
+                    T(nombre, ts(9, if (on) 600 else 500, col, 0.1f), max = 1)
                 }
             }
         }
@@ -1029,51 +1054,64 @@ fun HojaRespaldo(pal: Pal, a: Acciones) {
     }
 }
 
-/** Entrada al abrir la app: el logo de Mallas se arma (nodos que aparecen y líneas que se dibujan) mientras la página despierta. */
+/**
+ * Entrada al abrir la app, continua desde el ícono (como en Rutas y Shiori): el primer cuadro es idéntico a la pantalla
+ * de inicio del sistema (fondo negro y los tres puntos del ícono, del mismo tamaño y en el mismo sitio). Luego los
+ * puntos se unen con líneas (la malla), aparece «Mallas» y todo se abre hacia la app.
+ */
 @Composable
 fun Entrada(pal: Pal) {
     var visible by remember { mutableStateOf(true) }
     var inicio by remember { mutableLongStateOf(System.currentTimeMillis()) }
     val listo = Est.listo
-    val progreso = remember { Animatable(0f) }
-    // Cada vez que la página vuelve a empezar (recarga), el logo se arma de nuevo y siempre termina
+    val p = remember { Animatable(0f) }
     LaunchedEffect(Est.cargas) {
-        inicio = System.currentTimeMillis(); progreso.snapTo(0f)
-        progreso.animateTo(1f, tween(900, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+        inicio = System.currentTimeMillis(); p.snapTo(0f)
+        p.animateTo(1f, tween(820, delayMillis = 90, easing = androidx.compose.animation.core.CubicBezierEasing(0.22f, 1f, 0.36f, 1f)))
     }
+    val sal = remember { Animatable(0f) }
     LaunchedEffect(listo) {
-        if (listo) { kotlinx.coroutines.delay((950 - (System.currentTimeMillis() - inicio)).coerceAtLeast(0)); visible = false }
-        else visible = true
+        if (listo) {
+            kotlinx.coroutines.delay((900 - (System.currentTimeMillis() - inicio)).coerceAtLeast(0))
+            Est.entradaFin = true
+            sal.animateTo(1f, tween(400, easing = androidx.compose.animation.core.FastOutSlowInEasing)); visible = false
+        } else { sal.snapTo(0f); visible = true; Est.entradaFin = false }
     }
-    AnimatedVisibility(visible, enter = fadeIn(tween(160)), exit = fadeOut(tween(260)) + androidx.compose.animation.scaleOut(targetScale = 1.04f, animationSpec = tween(260))) {
-        Box(Modifier.fillMaxSize().background(pal.bg).pointerInput(Unit) { detectTapGestures { } }, contentAlignment = Alignment.Center) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(Modifier.size(84.dp).clip(RoundedCornerShape(26.dp)).background(pal.ink), contentAlignment = Alignment.Center) {
-                    Canvas(Modifier.size(46.dp)) {
-                        val u = size.minDimension / 24f
-                        val p = progreso.value
-                        fun nodo(i: Int): Float = ((p * 1.6f) - i * 0.18f).coerceIn(0f, 1f).let { t -> if (t <= 0f) 0f else 1f + 0.18f * kotlin.math.sin(t * Math.PI.toFloat()) * (1f - t) }
-                        val c = pal.inkOn
-                        val st = Stroke(width = 2f * u, cap = StrokeCap.Round)
-                        val nodos = listOf(Offset(5f * u, 6f * u), Offset(12f * u, 18f * u), Offset(19f * u, 6f * u))
-                        // líneas que se dibujan después de los nodos
-                        val l = ((p - 0.45f) / 0.55f).coerceIn(0f, 1f)
-                        if (l > 0f) {
-                            val a1 = Offset(6.4f * u, 7.8f * u); val b1 = Offset(10.6f * u, 16f * u)
-                            val a2 = Offset(13.4f * u, 16f * u); val b2 = Offset(17.6f * u, 7.8f * u)
-                            drawLine(c, a1, a1 + (b1 - a1) * l, st.width, StrokeCap.Round)
-                            drawLine(c, a2, a2 + (b2 - a2) * l, st.width, StrokeCap.Round)
-                        }
-                        nodos.forEachIndexed { i, o -> val k = nodo(i); if (k > 0f) drawCircle(c, 2.2f * u * k, o, style = st) }
-                    }
+    if (visible) {
+        // La salida: el logo crece un poco mientras todo se apaga y la app se asienta detrás (ver la escala en Pantalla)
+        val salida = sal.value
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - salida }.background(Color.Black).pointerInput(Unit) { detectTapGestures { } }) {
+            Canvas(Modifier.fillMaxSize().graphicsLayer { val e = 1f + 0.12f * salida; scaleX = e; scaleY = e }) {
+                // Geometría del ícono adaptable: lienzo de 108 dibujado a 240 dp en el centro (la del sistema)
+                val u = 240.dp.toPx() / 108f
+                val c = center
+                fun pt(x: Float, y: Float) = Offset(c.x + (x - 54f) * u, c.y + (y - 54f) * u)
+                val a = pt(44f, 40f); val b = pt(64f, 54f); val r = pt(44f, 70f)
+                val v = p.value
+                val blanco = Color.White
+                // Líneas de la malla: de borde a borde entre los puntos
+                fun linea(o: Offset, d: Offset, ro: Float, rd: Float, t: Float) {
+                    if (t <= 0f) return
+                    val dir = d - o; val len = dir.getDistance(); if (len <= 0f) return
+                    val n = Offset(dir.x / len, dir.y / len)
+                    val s0 = o + n * (ro * u + 3.dp.toPx()); val s1 = d - n * (rd * u + 3.dp.toPx())
+                    drawLine(blanco, s0, s0 + (s1 - s0) * t.coerceIn(0f, 1f), 3.dp.toPx(), StrokeCap.Round)
                 }
-                Spacer(Modifier.height(18.dp))
-                val t = ((progreso.value - 0.35f) / 0.65f).coerceIn(0f, 1f)
-                Column(Modifier.graphicsLayer { alpha = t; translationY = (1f - t) * 14f }, horizontalAlignment = Alignment.CenterHorizontally) {
-                    TS("Mallas", 40, pal.text)
-                    Spacer(Modifier.height(6.dp))
-                    T("NO OFICIAL · DE ESTUDIANTES PARA ESTUDIANTES", ts(9, 500, pal.faint, 1.4f, true))
-                }
+                linea(a, b, 8f, 8f, ((v - 0.05f) / 0.45f))
+                linea(b, r, 8f, 9f, ((v - 0.3f) / 0.45f))
+                // Puntos: idénticos al ícono, con un latido leve cuando les llega la línea
+                val l1 = kotlin.math.sin(((v - 0.4f) / 0.25f).coerceIn(0f, 1f) * Math.PI.toFloat()) * 0.08f
+                val l2 = kotlin.math.sin(((v - 0.65f) / 0.25f).coerceIn(0f, 1f) * Math.PI.toFloat()) * 0.08f
+                drawCircle(blanco, 8f * u, a)
+                drawCircle(blanco, 8f * u * (1f + l1), b)
+                drawCircle(blanco, 7f * u * (1f + l2), r, style = Stroke(4f * u))
+            }
+            val t = ((p.value - 0.45f) / 0.55f).coerceIn(0f, 1f)
+            Column(Modifier.align(Alignment.Center).padding(top = 300.dp).graphicsLayer { alpha = t * (1f - salida); translationY = (1f - t) * 18f },
+                horizontalAlignment = Alignment.CenterHorizontally) {
+                TS("Mallas", 40, Color.White)
+                Spacer(Modifier.height(6.dp))
+                T("NO OFICIAL · DE ESTUDIANTES PARA ESTUDIANTES", ts(9, 500, Color.White.copy(alpha = 0.55f), 1.4f, true))
             }
         }
     }

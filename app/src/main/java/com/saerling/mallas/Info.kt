@@ -40,6 +40,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import org.json.JSONArray
 import org.json.JSONObject
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.runtime.mutableIntStateOf
 
@@ -90,7 +93,7 @@ private fun col(hex: String, def: Color) = colorDe(hex) ?: def
 fun PantallaInfo(m: Malla, a: Acciones) {
     val pal = paleta(); val inf = m.info
     Marco(m, a, "Info") {
-        if (inf == null) { T("Cargando…", ts(14, 400, pal.dim), Modifier.padding(24.dp)); return@Marco }
+        if (inf == null) { Esqueleto(pal); return@Marco }
         // Si la tarjeta pedida no existe, el pedido se olvida para no desplazar luego por sorpresa
         LaunchedEffect(Est.anclaN) { kotlinx.coroutines.delay(1500); Est.ancla = null }
         Column(Modifier.padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -266,5 +269,16 @@ fun TarjetaInfo(tj: ITarjeta, pal: Pal, a: Acciones) {
                 }
             }
         } }
+    }
+}
+
+
+/** Mientras llega Info: bloques con la forma de las tarjetas que respiran (en vez de «Cargando…»). */
+@Composable
+fun Esqueleto(pal: Pal) {
+    val inf = androidx.compose.animation.core.rememberInfiniteTransition(label = "esq")
+    val a by inf.animateFloat(0.45f, 0.9f, androidx.compose.animation.core.infiniteRepeatable(tween(700), androidx.compose.animation.core.RepeatMode.Reverse), label = "esqa")
+    Column(Modifier.padding(horizontal = 14.dp).graphicsLayer { alpha = a }, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        listOf(210.dp, 300.dp, 160.dp).forEach { h -> Box(Modifier.fillMaxWidth().height(h).clip(RoundedCornerShape(24.dp)).background(pal.surface)) }
     }
 }

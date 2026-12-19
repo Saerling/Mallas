@@ -118,8 +118,20 @@ class MainActivity : ComponentActivity() {
                 // Al recargar (cambio de carrera, respaldo), la página nueva vuelve a empezar: el modo nativo se activa de nuevo.
                 override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
                     modoNativo = null; Est.capa = false; Est.menu = null; Est.foco = null; Est.picker = null; Est.horDet = null
-                    Est.listo = false; sinCache = true; Est.cargas++
-                    retirarEntrada(view, 6000)
+                    sinCache = true
+                    if (Est.malla == null || !Est.listo) {
+                        // Primera carga: la entrada animada tapa mientras la página despierta
+                        Est.listo = false; Est.cargas++
+                        retirarEntrada(view, 6000)
+                    } else {
+                        // Cambio de carrera, doble titulación o respaldo: la página se recarga por dentro, pero la app no se
+                        // reinicia. Se queda la pantalla que ves (un poco apagada) y la nueva entra encima con un fundido.
+                        Est.recargando = true; recargaTab = Est.tab
+                        web.animate().cancel(); web.alpha = 0f
+                        pantalla.animate().cancel(); pantalla.animate().alpha(0.45f).setDuration(160).start()
+                        val n = ++recargas
+                        view.postDelayed({ if (recargas == n && Est.recargando) terminarRecarga() }, 6000)
+                    }
                 }
                 override fun onPageFinished(view: WebView, url: String) {
                     pushInsets()
@@ -375,7 +387,16 @@ class MainActivity : ComponentActivity() {
             Est.anuncioEstado = ""; Est.anuncio = true
         }, 2500)
     }
-    private var tabPedida = ""
+    private var recargas = 0
+    private var recargaTab: String? = null
+
+    /** Termina el cambio de malla: la pantalla nueva vuelve a su brillo (y la página, si hace falta, a verse). */
+    private fun terminarRecarga() {
+        Est.recargando = false
+        pantalla.animate().cancel(); pantalla.animate().alpha(1f).setDuration(240).start()
+        if (modoNativo != true) web.alpha = 1f
+    }
+    private var tabPedida = "
     private var tabHasta = 0L
     lateinit var acc: Acciones
     // Importar un respaldo: el selector lo abre la app (la página no puede abrirlo sola) y le pasa el archivo.
@@ -403,14 +424,22 @@ class MainActivity : ComponentActivity() {
         if (nativo != modoNativo) {
             val antes = modoNativo
             modoNativo = nativo
-            web.evaluateJavascript("window.mallasNativo && mallasNativo.modo($nativo)", null)
-            web.animate().cancel(); web.alpha = 1f
-            if (nativo) { pantalla.animate().cancel(); pantalla.visibility = View.VISIBLE; if (antes == false) { pantalla.alpha = 0f; pantalla.animate().alpha(1f).setDuration(180).start() } else pantalla.alpha = 1f }
-            else if (antes == true) {
-                // Fundido cruzado: la página aparece encima y la Malla nativa se va cuando ya no se ve.
+            web.animate().cancel()
+            if (nativo) {
+                // La página se ve solo cuando ya quedó transparente: así nunca asoma por debajo
                 web.alpha = 0f
-                web.animate().alpha(1f).setDuration(180).withEndAction { if (modoNativo == false) pantalla.visibility = View.INVISIBLE }.start()
-            } else pantalla.visibility = View.INVISIBLE
+                web.evaluateJavascript("window.mallasNativo && mallasNativo.modo(true)") { if (modoNativo == true) web.alpha = 1f }
+                pantalla.visibility = View.VISIBLE
+                if (antes == false) { pantalla.animate().cancel(); pantalla.alpha = 0f; pantalla.animate().alpha(1f).setDuration(220).start() }
+            } else {
+                web.evaluateJavascript("window.mallasNativo && mallasNativo.modo(false)", null)
+                if (antes == true) {
+                    // Fundido cruzado: la página aparece mientras la parte nativa se apaga (sin doble imagen)
+                    web.alpha = 0f
+                    web.animate().alpha(1f).setDuration(220).withEndAction { if (modoNativo == false) pantalla.visibility = View.INVISIBLE }.start()
+                    pantalla.animate().cancel(); pantalla.animate().alpha(0f).setDuration(180).start()
+                } else { web.alpha = 1f; pantalla.visibility = View.INVISIBLE }
+            }
         }
         if (!nativo || Est.tab != "calc") Est.picker = null
         if (!nativo || Est.tab != "horario") Est.horDet = null
@@ -434,6 +463,11 @@ class MainActivity : ComponentActivity() {
         // Lo mostrado por adelantado se suelta cuando la página lo confirma (o tras un momento si no lo hizo)
         Est.opt.keys.toList().forEach { k -> val st = m.mats[k]?.st; if (st == null || st == Est.opt[k]) Est.opt.remove(k) }
         Est.malla = m; Est.dark = m.dark
+        // Tras un cambio de malla, sigues en la pestaña donde estabas
+        recargaTab?.let { t -> recargaTab = null
+            if (t != m.tab && t in NATIVAS) { tabPedida = t; tabHasta = SystemClock.uptimeMillis() + 1500
+                web.evaluateJavascript("window.mallasNativo && mallasNativo.ir(${JSONObject.quote(t)})", null) } }
+        if (Est.recargando) terminarRecarga()
         // Un estado viejo no devuelve a la pestaña anterior si acabas de tocar otra
         if (SystemClock.uptimeMillis() > tabHasta || m.tab == tabPedida) Est.tab = m.tab
         if (!Est.listo) { Est.listo = true; quizasOfrecer() }
