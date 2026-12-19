@@ -1,0 +1,34 @@
+name: Emulador
+on:
+  workflow_run: { workflows: ["APK Android"], types: [completed] }
+  workflow_dispatch:
+permissions: { contents: write }
+jobs:
+  emulador:
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Bajar el APK publicado
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh release download --repo "${{ github.repository }}" --pattern '*.apk' --output app.apk
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: false
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: adb install -r app.apk && python3 tools/emulador.py
+      - name: Guardar en la rama «capturas-nativo»
+        if: always()
+        run: |
+          [ -d nativo ] || exit 0
+          cd nativo && git init -q -b capturas-nativo && git add -A
+          git -c user.name="github-actions" -c user.email="github-actions@users.noreply.github.com" commit -qm "Emulador de ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" capturas-nativo

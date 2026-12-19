@@ -1,0 +1,48 @@
+# Recorre la app instalada en el emulador y guarda capturas (para revisar la parte nativa en CI).
+import re, subprocess, sys, time, os
+OUT = 'nativo'; os.makedirs(OUT, exist_ok=True)
+def sh(*a): return subprocess.run(['adb', *a], capture_output=True, text=True).stdout
+def foto(n): time.sleep(1.2); subprocess.run(f'adb exec-out screencap -p > {OUT}/{n}.png', shell=True)
+def nodos():
+    sh('shell', 'uiautomator', 'dump', '/sdcard/v.xml'); x = sh('shell', 'cat', '/sdcard/v.xml')
+    r = []
+    for m in re.finditer(r'<node [^>]*>', x):
+        t = m.group(0)
+        g = lambda k: (re.search(k + r'="([^"]*)"', t) or [None, ''])[1]
+        b = re.findall(r'\d+', g('bounds'))
+        if len(b) == 4: r.append((g('text') + ' | ' + g('content-desc'), [int(v) for v in b]))
+    return r
+def buscar(rx):
+    for t, b in nodos():
+        if re.search(rx, t, re.I): return ((b[0] + b[2]) // 2, (b[1] + b[3]) // 2)
+def tocar(rx, largo=False):
+    p = buscar(rx)
+    if not p: print('no encontré', rx); return False
+    if largo: sh('shell', 'input', 'swipe', str(p[0]), str(p[1]), str(p[0]), str(p[1]), '900')
+    else: sh('shell', 'input', 'tap', str(p[0]), str(p[1]))
+    return True
+sh('shell', 'am', 'start', '-n', 'com.saerling.mallas/.MainActivity'); time.sleep(14)
+foto('01-arranque')
+# Portada del lab: elegir Ingeniería Química si aparece
+for _ in range(3):
+    if buscar(r'créditos,'): break
+    tocar(r'Ingenier[ií]a Qu[ií]mica') or tocar(r'Empezar|Comenzar|Entrar|Continuar'); time.sleep(3)
+foto('02-malla')
+sh('shell', 'input', 'swipe', '540', '1700', '540', '700', '400'); foto('03-malla-abajo')
+tocar(r'créditos,'); foto('04-toque')
+sh('shell', 'input', 'keyevent', '4'); time.sleep(1)
+tocar(r'créditos,', largo=True); foto('05-foco')
+sh('shell', 'input', 'keyevent', '4'); time.sleep(1)
+tocar(r'Más opciones de'); foto('06-menu')
+sh('shell', 'input', 'keyevent', '4'); time.sleep(1)
+sh('shell', 'input', 'swipe', '540', '700', '540', '1900', '300'); time.sleep(1)
+tocar(r'^ \| Ajustes$|\| Ajustes'); foto('07-ajustes')
+sh('shell', 'input', 'keyevent', '4'); time.sleep(1)
+for i, tab in enumerate(['Promedio|Calcul', 'Programa|Agrupa', 'Libre', 'Horario', 'Info']):
+    if tocar(tab): foto(f'{8 + i:02d}-tab')
+tocar(r'Malla'); foto('13-vuelta')
+sh('shell', 'cmd', 'uimode', 'night', 'yes'); time.sleep(3); foto('14-oscuro')
+log = sh('logcat', '-d', '-b', 'crash'); open(f'{OUT}/crash.txt', 'w').write(log or 'sin cierres\n')
+open(f'{OUT}/arbol.txt', 'w').write('\n'.join(t for t, _ in nodos()))
+print(log[-3000:] if log else 'sin cierres')
+sys.exit(1 if 'FATAL' in log else 0)
