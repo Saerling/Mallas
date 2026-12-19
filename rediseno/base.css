@@ -179,3 +179,4 @@ html.has-sheet #dock{transform:translate(-50%,140%);opacity:0}
 .dot.k-F{background:var(--F)}.dot.k-D{background:var(--D)}.dot.k-L{background:var(--L)}.dot.k-N{background:var(--N)}
 .opts-link{display:block;text-align:center;margin-top:10px;font-size:13.5px;font-weight:600;color:var(--mut)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+.sheet:focus{outline:none}

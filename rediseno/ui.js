@@ -78,7 +78,7 @@ R.portada = () => `<div class="portada">
   <h1 class="po-t">Mallas</h1>
   <p class="po-s">Tu malla, tu promedio y tu horario. Elige tu carrera para empezar.</p>
   <div class="po-list">${C.MD.progs.map(p => `<button class="po-item" data-act="prog" data-id="${p.id}"><span>${esc(p.nombre)}</span><small>${p.sem.reduce((a, s) => a + s.mat.length, 0)} materias</small>${ic('chev', 18)}</button>`).join('')}</div>
-  <p class="po-note">Hecha por estudiantes para estudiantes. No es una app oficial de la universidad y no tiene ánimo de lucro.</p><a class="opts-link" href="index.html">Ver las 3 opciones de diseño</a></div>`;
+  <p class="po-note">Hecha por estudiantes para estudiantes. No es una app oficial de la universidad y no tiene ánimo de lucro.</p><a class="opts-link" href="index.html">Ver las opciones de diseño</a></div>`;
 
 R.cardMat = m => { const e = C.estado(m); return `<div role="button" tabindex="0" class="mat k-${C.catK(m)} e-${e}" data-act="mat" data-id="${m.id}" aria-label="${esc(m.n)}, ${C.EST[e]}. Toca para marcar aprobada"><span class="mat-n">${esc(m.n)}</span><span class="mat-m"><b>${m.c} cr</b><i>${C.EST[e]}</i></span><button class="mat-dots" data-act="det" data-id="${m.id}" aria-label="Detalle de ${esc(m.n)}">${ic('dots', 16)}</button></div>`; };
 R.semTxt = s => `${s.ap}/${s.l.length} · ${s.c} cr`;
@@ -150,7 +150,7 @@ R.ajustes = () => `<div class="set">
   <div class="set-g">${[['theme', 'moon', 'Tema', { auto: 'Automático', light: 'Claro', dark: 'Oscuro' }[S.theme]], ['personal', 'palette', 'Personalizar', ''], ['cambiar', 'swap', 'Cambiar de carrera', C.prog().nombre.replace('Ingeniería ', 'Ing. ')], ['respaldo', 'save', 'Respaldo', '']].map(R.setRow).join('')}</div>
   <div class="set-g">${[['novedades', 'bell', 'Novedades', ''], ['coment', 'msg', 'Comentarios', ''], ['cafe', 'coffee', 'Invítame un café', '']].map(R.setRow).join('')}</div>
   <div class="set-g">${[['upd', 'down', 'Buscar actualizaciones', ''], ['ver', 'info', 'Versión', '0.2.0 · prototipo']].map(R.setRow).join('')}</div>
-  <a class="opts-link" href="index.html">Ver las 3 opciones de diseño</a><p class="po-note">Mallas es hecha por estudiantes para estudiantes, sin ánimo de lucro. No es una app oficial de la universidad.</p></div>`;
+  <a class="opts-link" href="index.html">Ver las opciones de diseño</a><p class="po-note">Mallas es hecha por estudiantes para estudiantes, sin ánimo de lucro. No es una app oficial de la universidad.</p></div>`;
 R.setRow = ([k, i, t, v]) => `<button class="set-r" data-act="set" data-k="${k}"><span class="set-i si-${k}">${ic(i, 18)}</span><span class="set-t">${t}</span><span class="set-v">${esc(v)}</span>${ic('chev', 16)}</button>`;
 
 /* ---------- actualizador (simulado) ---------- */
