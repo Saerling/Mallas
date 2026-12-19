@@ -118,6 +118,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.animation.core.animateFloat
 
 // =================================================================================================
 // Horario nativo: planes A/B/C, semana dibujada, materias con sus grupos del SIA y búsqueda.
