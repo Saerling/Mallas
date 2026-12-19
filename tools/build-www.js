@@ -23,6 +23,6 @@ rep('card.className = `materia ${sClass}`;', 'card.className = `materia ${sClass
 rep('<meta charset="UTF-8">', '<meta charset="UTF-8">\n    <script>document.documentElement.setAttribute("data-app", "1")</script>\n    <script src="migrar.js"></script>', 'meta charset');
 // Al final del body para que gane a los estilos del lab que también viven en el body.
 const bodyEnd = h.lastIndexOf('</body>');
-h = h.slice(0, bodyEnd) + '<link rel="stylesheet" href="mezcla.css">\n<script src="app.js"></script>\n' + h.slice(bodyEnd);
+h = h.slice(0, bodyEnd) + '<link rel="stylesheet" href="anden.css">\n<script src="app.js"></script>\n' + h.slice(bodyEnd);
 fs.writeFileSync(out, h);
 console.log('Listo:', path.relative(process.cwd(), out), (h.length / 1024).toFixed(0) + ' KB');

@@ -1,6 +1,7 @@
 /* Mallas app · capa de la app encima de la malla interactiva del lab.
    Une la página con el teléfono (puente MallasApp) y arma la navegación de app:
-   pestañas abajo en el mismo orden, hoja de Ajustes con el actualizador, y atrás del sistema. */
+   pestañas abajo en el mismo orden, búsqueda redonda, mini barra con tu próxima clase,
+   hoja de Ajustes con el actualizador, y atrás del sistema. Diseño «Andén» en anden.css. */
 (function () {
   'use strict';
   var A = window.MallasApp || null;
@@ -136,6 +137,85 @@
     if (window.ResizeObserver) new ResizeObserver(colocar).observe(tabs);
     addEventListener('resize', colocar);
     marcar(); colocar();
+    // Búsqueda redonda aparte: abre la paleta del lab (materias, pestañas y acciones).
+    var f = document.createElement('button');
+    f.id = 'app-find'; f.type = 'button'; f.setAttribute('aria-label', 'Buscar materia, pestaña o acción');
+    f.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>';
+    f.onclick = function () {
+      if (A) try { A.vibrate(8); } catch (x) {}
+      if (typeof window.fxCmd === 'function') window.fxCmd();
+      else if (typeof window.tbFind === 'function') { if (window.switchTab) switchTab('malla'); tbFind(true); }
+    };
+    document.body.appendChild(f);
+    var mini = document.createElement('button');
+    mini.id = 'app-mini'; mini.type = 'button';
+    mini.onclick = function () { if (window.switchTab) switchTab('horario'); scrollTo(0, 0); };
+    document.body.insertBefore(mini, tabs);
+    actualizarMini();
+  }
+
+  /* ---------- Fecha arriba en mono (como el andén) ---------- */
+  var DIAS_L = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+  var MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+  function pintarFecha() {
+    var h1 = document.querySelector('header h1'); if (!h1) return;
+    var eb = $('app-eb');
+    if (!eb) { eb = document.createElement('p'); eb.id = 'app-eb'; eb.setAttribute('aria-hidden', 'true'); h1.before(eb); }
+    var d = new Date(); eb.textContent = DIAS_L[d.getDay()] + ' ' + d.getDate() + ' ' + MESES[d.getMonth()];
+  }
+
+  /* ---------- Mini barra: tu próxima clase del horario de la página ---------- */
+  var COD = ['DOM', 'LUN', 'MAR', 'MIE', 'JUE', 'VIE', 'SAB'];
+  function hhmm(m) { return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); }
+  function proxima() {
+    var lista = [];
+    try { if (typeof horario !== 'undefined' && Array.isArray(horario)) lista = horario; } catch (e) {}
+    var now = new Date(), hoy = now.getDay(), m = now.getHours() * 60 + now.getMinutes();
+    for (var k = 0; k < 7; k++) {
+      var dia = COD[(hoy + k) % 7], best = null;
+      lista.forEach(function (h) {
+        ((h && h.slots) || []).forEach(function (s) {
+          if (!s || s.d !== dia || typeof s.s !== 'number' || typeof s.e !== 'number') return;
+          if (k === 0 && s.e <= m) return;
+          if (!best || s.s < best.s.s) best = { h: h, s: s };
+        });
+      });
+      if (best) { best.k = k; best.m = m; return best; }
+    }
+    return null;
+  }
+  function actualizarMini() {
+    var mini = $('app-mini'); if (!mini) return;
+    var p = proxima();
+    H.classList.toggle('has-mini', !!p);
+    if (!p) { mini.innerHTML = ''; mini.className = ''; return; }
+    var s = p.s, cuando, cls = '';
+    if (p.k === 0 && s.s <= p.m) { cuando = 'Ahora · hasta ' + hhmm(s.e); cls = 'now'; }
+    else if (p.k === 0 && s.s - p.m < 60) { cuando = 'En ' + (s.s - p.m) + ' min'; cls = 'soon'; }
+    else if (p.k === 0) cuando = 'Hoy';
+    else if (p.k === 1) cuando = 'Mañana';
+    else cuando = DIAS_L[(new Date().getDay() + p.k) % 7];
+    var nombre = p.h.nombre || p.h.codigo || 'Clase';
+    mini.className = cls;
+    mini.setAttribute('aria-label', 'Próxima clase: ' + nombre + ', ' + cuando + ' a las ' + hhmm(s.s) + (s.salon ? ', salón ' + s.salon : '') + '. Abre el horario');
+    mini.innerHTML = '<span class="t" aria-hidden="true">' + hhmm(s.s) + '</span><span class="x" aria-hidden="true"><span class="eb"><i></i>' + esc(cuando) + (s.salon ? ' · ' + esc(s.salon) : '') +
+      '</span><span class="n">' + esc(nombre) + '</span></span>' + CHEV;
+  }
+  // El horario se guarda en el teléfono: cuando cambia (agregar, quitar, cambiar de plan), la mini barra se pone al día.
+  try {
+    var setItem = Storage.prototype.setItem, removeItem = Storage.prototype.removeItem, miniT;
+    var tocar = function (k) { if (String(k).indexOf('horario_iq') === 0) { clearTimeout(miniT); miniT = setTimeout(actualizarMini, 60); } };
+    Storage.prototype.setItem = function (k) { var r = setItem.apply(this, arguments); tocar(k); return r; };
+    Storage.prototype.removeItem = function (k) { var r = removeItem.apply(this, arguments); tocar(k); return r; };
+  } catch (e) {}
+  setInterval(function () { actualizarMini(); pintarFecha(); }, 30000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) { actualizarMini(); pintarFecha(); } });
+
+  /* ---------- Colores propios: si los cambias en Personalizar, la app los respeta ---------- */
+  function vigilarPersonalizar() {
+    var u = $('fx-user');
+    var leer = function () { var c = u ? u.textContent : ''; H.classList.toggle('fx-p', /--primary:/.test(c)); H.classList.toggle('fx-a', /--accent:/.test(c)); H.classList.toggle('fx-r', /--radius:/.test(c)); };
+    leer(); if (u) new MutationObserver(leer).observe(u, { childList: true, characterData: true, subtree: true });
   }
 
   /* ---------- Ajustes (con el actualizador) ---------- */
@@ -337,6 +417,6 @@
       if (y > 40) H.classList.add('scrolled'); else if (y < 8) H.classList.remove('scrolled'); });
   }, { passive: true });
 
-  function iniciar() { armarPestanas(); armarAjustes(); }
+  function iniciar() { armarPestanas(); armarAjustes(); pintarFecha(); vigilarPersonalizar(); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar); else iniciar();
 })();

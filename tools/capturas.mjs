@@ -9,9 +9,17 @@ for (const tema of ['dark', 'light']) {
   p.on('pageerror', e => errores.push(tema + ': ' + e.message));
   await p.goto(base);
   await p.screenshot({ path: `capturas/${tema}-0-portada.png` });
-  await p.evaluate(t => { localStorage.setItem('mallas_programa', 'quimica'); localStorage.setItem('theme_iq', t); localStorage.setItem('malla_iq_novedades_visto', '5.0'); }, tema);
+  await p.evaluate(t => {
+    localStorage.setItem('mallas_programa', 'quimica'); localStorage.setItem('theme_iq', t); localStorage.setItem('malla_iq_novedades_visto', '5.0');
+    // Una clase dentro de 25 minutos para ver la mini barra
+    const n = new Date(), m = n.getHours() * 60 + n.getMinutes(), d = ['DOM', 'LUN', 'MAR', 'MIE', 'JUE', 'VIE', 'SAB'][n.getDay()];
+    localStorage.setItem('horario_iq_v1', JSON.stringify([{ key: 'x', codigo: '1000004', nombre: 'Cálculo diferencial', grupo: '1', slots: [{ d, s: Math.min(m + 25, 1380), e: Math.min(m + 145, 1439), salon: '404-201' }] }]));
+  }, tema);
   await p.goto(base); await p.waitForTimeout(1800);
   await p.evaluate(() => mallasInsets(36, 24, 0, 0)); // como un teléfono con barra de estado y de gestos
+  // Semestre 1 aprobado para ver los estados de las tarjetas
+  await p.evaluate(() => { document.querySelectorAll('.semestre-col[data-sem="1"] .materia').forEach(c => quickSet(c.dataset.id, 'approved')); });
+  await p.waitForTimeout(400);
   const tabs = ['malla', 'calc', 'agrupaciones', 'libre', 'horario', 'info'];
   for (let i = 0; i < tabs.length; i++) {
     await p.evaluate(t => switchTab(t), tabs[i]); await p.waitForTimeout(900);
@@ -20,6 +28,9 @@ for (const tema of ['dark', 'light']) {
   await p.evaluate(() => { switchTab('malla'); scrollTo(0, 520); }); await p.waitForTimeout(700);
   await p.screenshot({ path: `capturas/${tema}-12-malla-abajo.png` });
   await p.evaluate(() => scrollTo(0, 0)); await p.waitForTimeout(400);
+  await p.evaluate(() => document.getElementById('app-find').click()); await p.waitForTimeout(500);
+  await p.screenshot({ path: `capturas/${tema}-13-buscar.png` });
+  await p.evaluate(() => mallasBack()); await p.waitForTimeout(300);
   await p.evaluate(() => { const b = document.querySelector('.materia .dots-btn'); if (b) b.click(); }); await p.waitForTimeout(700);
   await p.screenshot({ path: `capturas/${tema}-7-materia.png` });
   await p.evaluate(() => { mallasBack(); document.getElementById('app-gear').click(); }); await p.waitForTimeout(500);
