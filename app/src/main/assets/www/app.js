@@ -716,7 +716,14 @@
     // La app nativa muestra la Malla: la página queda transparente y solo deja ver sus ventanas.
     modo: function (on) { H.classList.toggle('nativo', !!on); enviarEstado(); },
     estado: enviarEstado,
-    ir: function (t) { if (window.switchTab) switchTab(t); scrollTo(0, 0); enviarEstado(); },
+    ir: function (t) {
+      if (window.switchTab) switchTab(t); scrollTo(0, 0); enviarEstado();
+      // Diagnóstico temporal para las pruebas en el emulador (sale en el registro del teléfono)
+      setTimeout(function () { try { var v = $(t + '-view'), cs = v && getComputedStyle(v), r = v && v.getBoundingClientRect();
+        console.info('mallas-diag ' + t + ' html=' + H.className + ' view=' + (v && v.className) + ' disp=' + (cs && cs.display) + ' vis=' + (cs && cs.visibility) + ' op=' + (cs && cs.opacity) +
+          ' rect=' + (r && [Math.round(r.top), Math.round(r.height)]) + ' scrollY=' + scrollY + ' hidden=' + document.hidden + ' kids=' + (v && v.querySelectorAll('*').length) +
+          ' firstop=' + (v && v.firstElementChild ? getComputedStyle(v.firstElementChild).opacity + '/' + getComputedStyle(v.firstElementChild).visibility + '/' + getComputedStyle(v.firstElementChild).transform : '')); } catch (e) { console.info('mallas-diag err ' + e); } }, 1000);
+    },
     tocar: function (id) {
       var hc = fn('handleCardClick'), gc = fn('getCombinedState'), cp = fn('checkProgress');
       if (hc) hc(null, id, cp ? cp(id).status : '', gc ? gc(id) : '');
