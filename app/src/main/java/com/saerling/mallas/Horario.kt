@@ -325,9 +325,9 @@ fun MateriaHorario(mt: HorMat, h: Hor, pal: Pal, a: Acciones) {
                 }
                 when {
                     mt.err.isNotBlank() && mt.grupos.isEmpty() -> Column {
-                        LaunchedEffect(mt.err) { Tacto.rechazar() }   // la háptica de error, una vez por fallo
+                        LaunchedEffect(mt.err) { if (ERRORES_VIBRADOS.add(mt.codigo + "|" + mt.err)) Tacto.rechazar() }   // la háptica de error, una sola vez por fallo (no al volver a la pestaña ni al reabrir)
                         T("No pude consultar el SIA: ${mt.err}", ts(13, 500, pal.alert, lh = 18f))
-                        Spacer(Modifier.height(8.dp)); Chip("Reintentar", pal) { a.js("mallasNativo.hor.reintentar(${q(mt.codigo)})") }
+                        Spacer(Modifier.height(8.dp)); Chip("Reintentar", pal) { ERRORES_VIBRADOS.removeAll { it.startsWith(mt.codigo + "|") }; a.js("mallasNativo.hor.reintentar(${q(mt.codigo)})") }
                     }
                     mt.cargando -> Row(verticalAlignment = Alignment.CenterVertically) {
                         // Doce radios de iOS (de Rutas) en el mismo sitio: la caja sigue midiendo 8 dp y el texto no se corre
@@ -377,6 +377,9 @@ fun GrupoFila(code: String, g: HorGrupo, pal: Pal, a: Acciones) {
 }
 
 /** Hoja con el detalle de una clase de la semana. */
+/** Fallos del SIA que ya vibraron: volver a la pestaña o reabrir la materia no vuelve a vibrar. */
+private val ERRORES_VIBRADOS = HashSet<String>()
+
 @Composable
 fun HojaClase(h: Hor?, pal: Pal, a: Acciones) {
     val it = h?.items?.firstOrNull { x -> x.key == Est.horDet }

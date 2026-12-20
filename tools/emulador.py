@@ -203,6 +203,46 @@ sh('shell', 'settings', 'put', 'global', 'animator_duration_scale', '0')
 sh('shell', 'am', 'force-stop', 'com.saerling.mallas'); time.sleep(1)
 sh('shell', 'am', 'start', '-n', 'com.saerling.mallas/.MainActivity'); ensenar('16-reducida')
 sh('shell', 'settings', 'put', 'global', 'animator_duration_scale', '1')
+# Video corto del recorrido (entrada, pestañas, aprobar, presión larga, Ajustes y Noche/Día).
+# Primero se buscan las posiciones con el árbol (lento) y luego se graba con toques fijos, para que el video sea fluido.
+def reinicio():
+    sh('shell', 'am', 'force-stop', 'com.saerling.mallas'); time.sleep(1)
+    sh('shell', 'am', 'start', '-n', 'com.saerling.mallas/.MainActivity'); time.sleep(9); asegurar()
+try:
+    reinicio(); esperar(r'\| Malla$', 10)
+    pos = {k: buscar(rx) for k, rx in [('promedio', r'\| Promedio$'), ('malla', r'\| Malla$')]}
+    bajadas = 0
+    for _ in range(3):
+        if visible(r'disponible$'): break
+        sh('shell', 'input', 'swipe', '540', '1500', '540', '1100', '300'); bajadas += 1; time.sleep(1.2)
+    pos['aprobar'] = visible(r'disponible$'); pos['largo'] = visible(r'créditos,')
+    sh('shell', 'input', 'swipe', '540', '700', '540', '1900', '300'); time.sleep(1.5)
+    esperar(r'(^|\| )Ajustes( \|)?\s*$', 6); pos['ajustes'] = buscar(r'(^|\| )Ajustes( \|)?\s*$')
+    if pos['ajustes']:
+        sh('shell', 'input', 'tap', *map(str, pos['ajustes'])); esperar(r'Restablecer colores', 6)
+        pos['dia'] = buscar(r'^D[ií]a(\s|\|)'); pos['noche'] = buscar(r'^Noche(\s|\|)')
+    print('posiciones del video:', pos, 'bajadas', bajadas)
+    sh('shell', 'am', 'force-stop', 'com.saerling.mallas'); time.sleep(1)
+    rec = subprocess.Popen(['adb', 'shell', 'screenrecord', '--time-limit', '28', '--size', '540x1200', '--bit-rate', '4000000', '/sdcard/recorrido.mp4'])
+    time.sleep(1)
+    def toque(k, espera=1.6):
+        if pos.get(k): sh('shell', 'input', 'tap', *map(str, pos[k]))
+        time.sleep(espera)
+    sh('shell', 'am', 'start', '-n', 'com.saerling.mallas/.MainActivity'); time.sleep(8)
+    toque('promedio'); toque('malla')
+    for _ in range(bajadas): sh('shell', 'input', 'swipe', '540', '1500', '540', '1100', '300'); time.sleep(1.2)
+    toque('aprobar', 1.8)
+    if pos.get('largo'): x, y = pos['largo']; sh('shell', 'input', 'swipe', str(x), str(y), str(x), str(y), '800'); time.sleep(2.2)
+    sh('shell', 'input', 'keyevent', '4'); time.sleep(1.2)
+    toque('aprobar', 1.0)   # se desmarca para dejar el avance como estaba
+    sh('shell', 'input', 'swipe', '540', '700', '540', '1900', '300'); time.sleep(1.5)
+    toque('ajustes', 1.6); toque('dia', 2.0); toque('noche', 2.0)
+    sh('shell', 'input', 'keyevent', '4'); time.sleep(1)
+    rec.wait(timeout=40); time.sleep(2)
+    subprocess.run(['adb', 'pull', '/sdcard/recorrido.mp4', f'{OUT}/recorrido.mp4'])
+    print('video:', os.path.getsize(f'{OUT}/recorrido.mp4') if os.path.exists(f'{OUT}/recorrido.mp4') else 'no se grabó')
+except Exception as e:
+    print('video falló:', e)
 open(f'{OUT}/consola.txt', 'w').write(sh('logcat', '-d', '-s', 'chromium:*'))
 log = sh('logcat', '-d', '-b', 'crash'); open(f'{OUT}/crash.txt', 'w').write(log or 'sin cierres\n')
 open(f'{OUT}/arbol.txt', 'w').write('\n'.join(t for t, _ in nodos()))

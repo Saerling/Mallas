@@ -180,7 +180,12 @@ class Rebote(private val scope: CoroutineScope, private val densidad: Float, pri
     @Suppress("DEPRECATION")
     private fun esDedo(s: NestedScrollSource) = s == NestedScrollSource.Drag
 
+    // La vuelta o el rebote en curso: si el dedo vuelve a tirar, se detiene ahí y el dedo manda (no pelean por el valor)
+    private var animacion: kotlinx.coroutines.Job? = null
+    private fun soltarAnimacion() { animacion?.let { if (it.isActive) it.cancel() }; animacion = null }
+
     override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+        if (esDedo(source)) soltarAnimacion()
         val c = crudo
         if (!esDedo(source) || c == 0f || available.y == 0f || sign(available.y) == sign(c)) return Offset.Zero
         // Primero se deshace lo estirado, luego se desplaza de verdad
@@ -191,6 +196,7 @@ class Rebote(private val scope: CoroutineScope, private val densidad: Float, pri
 
     override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
         if (!esDedo(source) || available.y == 0f || Est.reducido) return Offset.Zero
+        soltarAnimacion()
         crudo += available.y
         return Offset(0f, available.y)
     }
@@ -199,8 +205,9 @@ class Rebote(private val scope: CoroutineScope, private val densidad: Float, pri
         if (crudo == 0f) return Velocity.Zero
         Frecuencia.pulso(vista, 600)
         // Se soltó estirado: vuelve con un resorte sin rebote que hereda la velocidad
-        animate(crudo / densidad, 0f, available.y / densidad, spring(stiffness = 200f, visibilityThreshold = 0.5f / densidad)) { v, _ -> crudo = v * densidad }
-        crudo = 0f
+        val desde = crudo / densidad
+        val j = scope.launch { animate(desde, 0f, available.y / densidad, spring(stiffness = 200f, visibilityThreshold = 0.5f / densidad)) { v, _ -> crudo = v * densidad }; crudo = 0f }
+        animacion = j; j.join()
         return available
     }
 
@@ -208,8 +215,8 @@ class Rebote(private val scope: CoroutineScope, private val densidad: Float, pri
         if (abs(available.y) < 80f || crudo != 0f || Est.reducido) return Velocity.Zero
         Frecuencia.pulso(vista, 700)
         // El lanzamiento chocó con el tope: un rebote corto con la velocidad que traía
-        animate(0f, 0f, available.y / densidad, spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = 400f, visibilityThreshold = 0.5f / densidad)) { v, _ -> crudo = v * densidad }
-        crudo = 0f
+        val j = scope.launch { animate(0f, 0f, available.y / densidad, spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = 400f, visibilityThreshold = 0.5f / densidad)) { v, _ -> crudo = v * densidad }; crudo = 0f }
+        animacion = j; j.join()
         return available
     }
 }

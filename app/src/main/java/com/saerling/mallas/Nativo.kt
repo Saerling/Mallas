@@ -1025,7 +1025,7 @@ fun HojaBase(visible: Boolean, pal: Pal, onCerrar: () -> Unit, conFondo: Boolean
         }
     } }
     // Atrás con el gesto del sistema: la hoja encoge un poco siguiendo el dedo; si sueltas se pliega, si te arrepientes vuelve
-    androidx.activity.compose.PredictiveBackHandler(enabled = visible) { progreso: kotlinx.coroutines.flow.Flow<androidx.activity.BackEventCompat> ->
+    androidx.activity.compose.PredictiveBackHandler(enabled = visible && !Est.recargando) { progreso: kotlinx.coroutines.flow.Flow<androidx.activity.BackEventCompat> ->
         try {
             progreso.collect { e -> atras.snapTo(CURVA_ATRAS.transform(e.progress)) }
             cerrar()
@@ -1268,7 +1268,7 @@ fun Ajustes(pal: Pal, a: Acciones) {
     LaunchedEffect(abierto) { if (abierto) { dx.snapTo(0f); atras.snapTo(0f) } }
     PideFrecuencia(abierto, 700)
     // Gesto atrás: el panel encoge hacia su borde (0,92), se corre 16 dp y se apaga un 15 % siguiendo el dedo (idea de PixelPlayer, reescrita)
-    androidx.activity.compose.PredictiveBackHandler(enabled = abierto) { progreso: kotlinx.coroutines.flow.Flow<androidx.activity.BackEventCompat> ->
+    androidx.activity.compose.PredictiveBackHandler(enabled = abierto && !Est.recargando) { progreso: kotlinx.coroutines.flow.Flow<androidx.activity.BackEventCompat> ->
         try {
             progreso.collect { e -> atras.snapTo(CURVA_ATRAS.transform(e.progress)) }
             Est.drawer = false

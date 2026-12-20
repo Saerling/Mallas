@@ -1,7 +1,9 @@
 # Código de terceros en Mallas
 
 Mallas adapta unas pocas piezas de proyectos con licencia Apache 2.0. Se conservan aquí su autoría y su licencia,
-como pide la licencia. El texto completo de la licencia está en https://www.apache.org/licenses/LICENSE-2.0.
+como pide la licencia. El texto completo de la licencia está en [licencias/APACHE-2.0.txt](licencias/APACHE-2.0.txt)
+(también en https://www.apache.org/licenses/LICENSE-2.0). Ninguno de esos proyectos trae archivo NOTICE. Todas las
+piezas se reescribieron y cambiaron para Mallas (nombres, estructura y uso), como pide el apartado 4 b) de la licencia.
 
 | Qué se adaptó | Dónde está en Mallas | Origen | Autoría y licencia |
 |---|---|---|---|

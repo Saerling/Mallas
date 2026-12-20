@@ -179,7 +179,8 @@ fun Modifier.veloTema(bg: Color): Modifier {
     androidx.compose.runtime.LaunchedEffect(bg) {
         if (bg == antes) return@LaunchedEffect
         color = antes; antes = bg
-        if (Est.reducido) return@LaunchedEffect
+        // Con las animaciones quitadas, el cambio es directo (y si quedó un velo a medias, se quita)
+        if (Est.reducido) { v.snapTo(0f); return@LaunchedEffect }
         val o = OrigenTema.p
         val reciente = android.os.SystemClock.uptimeMillis() - OrigenTema.t < 4000
         centro = if (reciente && o != androidx.compose.ui.geometry.Offset.Unspecified) androidx.compose.ui.geometry.Offset(o.x - enVentana[0], o.y - enVentana[1]) else androidx.compose.ui.geometry.Offset.Unspecified
