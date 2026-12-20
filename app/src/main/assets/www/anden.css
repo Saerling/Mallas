@@ -97,71 +97,7 @@ html[data-app] header .dt-switch { order: 6; width: 100%; margin: 0 !important; 
 #app-gear:active { transform: scale(.9); }
 #app-gear svg { width: 19px; height: 19px; }
 
-/* ---------- Barra de abajo: píldora flotante (solo la pestaña activa muestra su nombre) y búsqueda redonda aparte ---------- */
-#app-fade { position: fixed; left: 0; right: 0; bottom: 0; height: calc(var(--sab) + 110px + var(--mini-h)); z-index: 980; pointer-events: none;
-  background: linear-gradient(to top, var(--bg) 0%, color-mix(in srgb, var(--bg) 82%, transparent) 38%, transparent 100%); }
-html[data-app] .tabs#app-tabs {
-  position: fixed !important; left: calc(12px + var(--sal)) !important; right: calc(12px + var(--tab-h) + 8px + var(--sar)) !important; bottom: calc(var(--sab) + 12px) !important; top: auto !important;
-  z-index: 990 !important; margin: 0 !important; transform: none !important; width: auto !important; max-width: none !important;
-  display: flex !important; gap: 0 !important; padding: 5px !important; height: var(--tab-h) !important;
-  background: var(--dock) !important;
-  border: 1px solid var(--dock-edge) !important; border-radius: 999px !important;
-  box-shadow: inset 0 1px 0 var(--dock-hi), 0 10px 30px rgba(0,0,0,.22) !important;
-  overflow: visible !important; mask-image: none !important; -webkit-mask-image: none !important; isolation: isolate;
-}
-html[data-app] #app-tabs .lens { position: absolute; top: 5px; bottom: 5px; left: 0; width: 0; border-radius: 999px; z-index: -1;
-  background: var(--lens); box-shadow: inset 0 1px 0 var(--dock-hi);
-  transition: transform var(--spring-t) var(--spring), width var(--spring-t) var(--spring); }
-html[data-app] #app-tabs .tab-btn {
-  flex: 1 1 0; border: 0 !important; background: transparent !important; box-shadow: none !important; color: var(--faint) !important;
-  display: flex !important; flex-direction: row; align-items: center; justify-content: center; gap: 5px;
-  padding: 0 !important; margin: 0 !important; border-radius: 999px !important; min-width: 0; height: 100%;
-  font: 600 12.5px/1 var(--ui) !important; letter-spacing: -.2px !important; white-space: nowrap; transform: none !important; transition: color .2s ease;
-}
-html[data-app] #app-tabs .tab-btn > span:last-child { display: none; }
-html[data-app] #app-tabs .tab-btn.active { flex: 0 0 auto; padding: 0 12px 0 10px !important; color: var(--text) !important; }
-html[data-app] #app-tabs .tab-btn.active > span:last-child { display: inline; }
-html[data-app] #app-tabs .tab-btn .pill { display: grid; place-items: center; transition: transform .16s var(--e-out); }
-html[data-app] #app-tabs .tab-btn svg { width: 21px; height: 21px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-html[data-app] #app-tabs .tab-btn.active svg { stroke-width: 2.1; }
-html[data-app] #app-tabs .tab-btn:active .pill { transform: scale(.88); }
-html[data-app] #app-tabs .tab-btn::before, html[data-app] #app-tabs .tab-btn::after,
-html[data-app] #app-tabs .tab-ink, html[data-app] #fx-dock, html[data-app] .tabs-tip, html[data-app] #fb-tip { display: none !important; }
-html[data-app] #app-tabs .tab-btn.tip-glow { animation: none !important; box-shadow: none !important; }
-#app-find { position: fixed; right: calc(12px + var(--sar)); bottom: calc(var(--sab) + 12px); z-index: 990; width: var(--tab-h); height: var(--tab-h); border-radius: 50%;
-  display: grid; place-items: center; padding: 0; cursor: pointer; color: var(--text);
-  background: var(--dock);
-  border: 1px solid var(--dock-edge); box-shadow: inset 0 1px 0 var(--dock-hi), 0 10px 30px rgba(0,0,0,.22);
-  transition: transform .16s var(--e-out); }
-#app-find:active { transform: scale(.92); }
-#app-find svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; }
-
-/* Mini barra: tu próxima clase del horario, flotando sobre la barra (como el reproductor de Mochy) */
-#app-mini { position: fixed; left: calc(12px + var(--sal)); right: calc(12px + var(--sar)); bottom: calc(var(--sab) + 12px + var(--tab-h) + 8px); z-index: 989;
-  display: none; align-items: center; gap: 12px; height: 58px; padding: 0 12px 0 8px; border-radius: 22px; cursor: pointer; text-align: left; color: var(--text);
-  background: var(--dock);
-  border: 1px solid var(--dock-edge); box-shadow: inset 0 1px 0 var(--dock-hi), 0 10px 30px rgba(0,0,0,.20); font-family: var(--ui);
-  transition: transform .16s var(--e-out); }
-html[data-app].has-mini #app-mini { display: flex; }
-#app-mini:active { transform: scale(.98); }
-#app-mini .t { width: 50px; height: 42px; border-radius: 14px; flex: none; display: grid; place-items: center; background: var(--ink); color: var(--ink-on);
-  font: 600 12px/1 var(--mono); letter-spacing: -.2px; }
-#app-mini .x { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 4px; }
-#app-mini .eb { font: 500 10px/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--faint); display: flex; align-items: center; gap: 6px; }
-#app-mini .eb i { width: 6px; height: 6px; border-radius: 50%; background: var(--faint); flex: none; }
-#app-mini.now .eb i { background: var(--live); animation: appRespira 2s ease-in-out infinite; }
-#app-mini.soon .eb i { background: var(--late); }
-#app-mini .n { font: 600 14.5px/1.15 var(--ui); letter-spacing: -.25px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#app-mini .chev { width: 8px; height: 13px; color: var(--faint); flex: none; }
-@keyframes appRespira { 50% { opacity: .35; } }
-
-html[data-app]:is(.landing, .kb) :is(#app-tabs, #app-fade, #app-find, #app-mini) { display: none !important; }
-html[data-app].t-horario #app-mini { display: none !important; }
-html[data-app].t-horario { --mini-h: 0px; }
-html[data-app] :is(#app-tabs, #app-find, #app-mini) { transition: transform var(--smooth-t) var(--spring-smooth), opacity .25s ease !important; }
-html[data-app].app-modal :is(#app-tabs, #app-find, #app-mini) { transform: translateY(calc(100% + 120px)) !important; }
-html[data-app] #app-fade { transition: opacity .3s; }
-html[data-app].app-modal #app-fade { opacity: 0; }
+/* La barra de pestañas, la búsqueda y la mini barra son nativas (Compose): aquí ya no hay estilos para ellas */
 /* Lo que el lab fija abajo queda encima de la barra */
 html[data-app] :is(.focus-chip, .plan-toast, #fx-pomo) { bottom: calc(var(--app-tabs-h) + var(--mini-h) + 12px) !important; z-index: 995 !important; }
 html[data-app].kb :is(.focus-chip, .plan-toast, #fx-pomo) { bottom: 12px !important; }
@@ -306,36 +242,19 @@ html[data-app] .mm-sep { margin: 4px 10px !important; background: var(--border) 
 html[data-app] ::selection { background: color-mix(in srgb, var(--text) 14%, transparent); }
 
 /* ---------- Hojas propias de la app: Ajustes, avisos y actualizador ---------- */
-#app-set, #app-hoja { position: fixed; inset: 0; z-index: 4000; display: none; align-items: flex-end; justify-content: center; background: var(--overlay);
+#app-hoja { position: fixed; inset: 0; z-index: 4000; display: none; align-items: flex-end; justify-content: center; background: var(--overlay);
   padding: 0 calc(8px + var(--sar)) calc(var(--sab) + 8px) calc(8px + var(--sal)); }
 #app-hoja { z-index: 4100; }
-#app-set.on, #app-hoja.on { display: flex; animation: appFade .2s ease both; }
-#app-set .s, #app-hoja .s { position: relative; width: 100%; max-width: 640px; max-height: calc(92vh - var(--sat) - var(--sab)); overflow: auto; overscroll-behavior: contain;
+#app-hoja.on { display: flex; animation: appFade .2s ease both; }
+#app-hoja .s { position: relative; width: 100%; max-width: 640px; max-height: calc(92vh - var(--sat) - var(--sab)); overflow: auto; overscroll-behavior: contain;
   background: var(--sheet); color: var(--text); border-radius: 32px; box-shadow: var(--shadow-lg);
   padding: 10px 18px 22px; animation: appUp var(--spring-t) var(--spring) backwards; font-family: var(--ui); }
 @keyframes appUp { from { transform: translateY(calc(100% + 40px)); } to { transform: none; } }
 #app-hoja.cerrando { animation: appFadeOut .2s ease both; pointer-events: none; }
 #app-hoja.cerrando .s { transition: transform .2s cubic-bezier(.23,1,.32,1); transform: translateY(110%); }
 @keyframes appFade { from { opacity: 0; } }
-:is(#app-set, #app-hoja) .grab { width: 38px; height: 5px; border-radius: 3px; background: var(--line); margin: 0 auto 14px; }
-#app-set .top { display: flex; align-items: center; gap: 12px; margin: 4px 2px 4px; }
-#app-set .logo { width: 48px; height: 48px; border-radius: 15px; background: var(--ink); color: var(--ink-on); display: grid; place-items: center; flex: none; }
-#app-set .logo svg { width: 26px; height: 26px; }
-#app-set .eb { font: 500 10px/1 var(--mono); letter-spacing: .16em; text-transform: uppercase; color: var(--faint); display: block; margin-bottom: 5px; }
-#app-set h2 { font: 600 28px/1 var(--ui); letter-spacing: -1px; margin: 0; }
-#app-set .lbl { font: 500 10px/1 var(--mono); letter-spacing: .16em; text-transform: uppercase; color: var(--faint); margin: 22px 6px 8px; }
-#app-set .grp { border-radius: 20px; overflow: hidden; background: var(--sheet-2); }
-#app-set .row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 0 14px; border: 0; background: transparent; color: var(--text);
-  font: 500 15px/1.3 var(--ui); letter-spacing: -.15px; text-align: left; cursor: pointer; position: relative; }
-#app-set .row + .row::before { content: ''; position: absolute; top: 0; left: 56px; right: 0; height: 1px; background: var(--border); }
-#app-set .row:active { background: color-mix(in srgb, var(--text) 6%, transparent); }
-#app-set .ic { width: 30px; height: 30px; border-radius: 10px; display: grid; place-items: center; color: var(--text); flex: none; background: var(--chip); }
-#app-set .ic svg { width: 17px; height: 17px; stroke: currentColor; fill: none; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
-#app-set .v { margin-left: auto; color: var(--text-dim); font: 500 12px/1 var(--mono); letter-spacing: .04em; display: flex; align-items: center; gap: 6px; }
-#app-set .chev { width: 8px; height: 13px; color: var(--faint); margin-left: 6px; flex: none; }
-#app-set .row .v + .chev { margin-left: 2px; }
-#app-set .row:not(:has(.v)) .chev { margin-left: auto; }
-#app-set .note { font: 12.5px/1.5 var(--ui); color: var(--text-dim); margin: 18px 6px 0; }
+@keyframes appFadeOut { to { opacity: 0; } }
+#app-hoja .grab { width: 38px; height: 5px; border-radius: 3px; background: var(--line); margin: 0 auto 14px; }
 #app-hoja h3 { font: 600 25px/1.12 var(--ui); letter-spacing: -.9px; margin: 2px 0 8px; }
 #app-hoja .msg { font-size: 15px; line-height: 1.5; color: var(--text-dim); margin: 0 0 14px; }
 #app-hoja .notes { background: var(--sheet-2); border-radius: 16px; padding: 12px 14px; font-size: 14px; line-height: 1.45; margin: 0 0 10px; }
@@ -370,29 +289,12 @@ html[data-app] :is(.kpi, .hor-btn, .btn-reset):active { transform: scale(.97); }
   html[data-app] #app-tabs .lens, html[data-app] header h1 { transition: none; } #app-mini.now .eb i { animation: none; }
 }
 
-/* ---------- Ajustes como panel lateral (entra por la derecha, se cierra deslizando) ---------- */
-#app-set { align-items: stretch; justify-content: flex-end; padding: 0; }
-#app-set .s { width: min(88vw, 380px); max-width: none; height: 100%; max-height: none; border-radius: 28px 0 0 28px;
-  padding: calc(var(--sat) + 18px) calc(18px + var(--sar)) calc(var(--sab) + 22px) 18px; animation: appDrawer var(--spring-t) var(--spring) backwards; touch-action: pan-y; }
-#app-set .grab { display: none; }
-#app-set.cerrando { animation: appFadeOut .22s ease both; }
-@keyframes appDrawer { from { transform: translateX(100%); } to { transform: none; } }
-@keyframes appDrawerOut { to { transform: translateX(100%); } }
-@keyframes appFadeOut { to { opacity: 0; } }
-
-@media (prefers-reduced-motion: reduce) { #app-set .s, #app-set.cerrando, #app-set.cerrando .s { animation: none !important; } }
-
 /* ---------- Movimiento orgánico ---------- */
 /* Respuesta al tocar: baja rápido al presionar y vuelve con un pequeño rebote al soltar */
 html[data-app] :where(.materia, .kpi, .prog-chip, #app-gear, #app-find, #app-mini, #app-set .row, #app-hoja .b, .malla-toolbar button, .hor-btn, .btn-reset, .close-btn, .mm-item, .fx-cmd-i, #app-tabs .tab-btn .pill) {
   transition: transform var(--pop-t) var(--spring-pop), background-color .2s ease, border-color .2s ease, opacity .2s ease, box-shadow .25s ease, filter .25s ease; }
 html[data-app] :where(.materia, .kpi, .prog-chip, #app-gear, #app-find, #app-mini, #app-set .row, #app-hoja .b, .malla-toolbar button, .hor-btn, .btn-reset, .close-btn, .mm-item, .fx-cmd-i):active { transform: scale(.965) !important; transition-duration: .12s !important; transition-timing-function: ease-out !important; }
-html[data-app] #app-tabs .tab-btn:active .pill { transform: scale(.85) !important; transition-duration: .12s !important; }
 html[data-app] body.dragging .materia, html[data-app] .materia.ghost { transition: none !important; }
-/* El nombre de la pestaña activa aparece con un desvanecido corto */
-html[data-app] #app-tabs .tab-btn.active > span:last-child { animation: appLbl .32s var(--e-out) both; }
-@keyframes appLbl { from { opacity: 0; transform: translateX(-4px); filter: blur(2px); } }
-
 /* Título grande que se encoge al bajar, atado al desplazamiento (sin saltos) */
 @media (prefers-reduced-motion: no-preference) { @supports (animation-timeline: scroll()) {
   html[data-app] header h1, html[data-app].scrolled header h1 { transform: none; transition: none; animation: appTitulo linear both; animation-timeline: scroll(root); animation-range: 0 64px; }
@@ -406,21 +308,6 @@ html[data-app] #app-tabs .tab-btn.active > span:last-child { animation: appLbl .
 /* Título con degradado de Personalizar: se respeta */
 html[data-app].fxo-gradTitle header h1 { background: var(--fx-grad) !important; background-size: 300% 100% !important; -webkit-background-clip: text !important; background-clip: text !important;
   color: transparent !important; -webkit-text-fill-color: transparent !important; }
-
-/* Cambio de pestaña con transición nativa del navegador (solo al tocar la barra; el cambio de tema del lab usa la suya) */
-html.vt-tab::view-transition-old(root), html.vt-tab::view-transition-new(root) { animation-duration: .38s; animation-timing-function: var(--spring-smooth); }
-html.vt-tab::view-transition-old(root) { animation-name: appVtOut; }
-html.vt-tab::view-transition-new(root) { animation-name: appVtIn; }
-@keyframes appVtOut { to { opacity: 0; transform: translateX(calc(var(--vt-dir, 1) * -24px)); } }
-@keyframes appVtIn { from { opacity: 0; transform: translateX(calc(var(--vt-dir, 1) * 24px)); } }
-html.vt-tab::view-transition { pointer-events: none; }
-html.vt-tab #app-tabs { view-transition-name: app-tabs; }
-html.vt-tab #app-find { view-transition-name: app-find; }
-html.vt-tab #app-mini { view-transition-name: app-mini; }
-html.vt-tab header { view-transition-name: app-head; }
-html.vt-tab::view-transition-group(app-tabs), html.vt-tab::view-transition-group(app-find), html.vt-tab::view-transition-group(app-mini), html.vt-tab::view-transition-group(app-head),
-html.vt-tab::view-transition-new(app-tabs), html.vt-tab::view-transition-new(app-find), html.vt-tab::view-transition-new(app-mini), html.vt-tab::view-transition-new(app-head) { animation: none; }
-html.vt-tab::view-transition-old(app-tabs), html.vt-tab::view-transition-old(app-find), html.vt-tab::view-transition-old(app-mini), html.vt-tab::view-transition-old(app-head) { display: none; }
 
 /* ---------- Foco en una materia (dejarla presionada o «Ver requisitos»): la malla se oscurece y se ven sus líneas ---------- */
 html[data-app] .malla-wrapper.links-off.has-focus .links-svg { display: block !important; }
@@ -457,7 +344,7 @@ html[data-app].con-nativo :is(.tabs#app-tabs, #app-find, #app-mini, #app-fade, #
 html.con-nativo .modal-overlay .modal-content, html.con-nativo #app-hoja .s { margin-bottom: 0 !important; }
 /* Malla nativa: la página queda transparente y solo se ven sus ventanas encima de la app */
 html.nativo, html.nativo body { background: transparent !important; }
-html.nativo body > *:not(.modal-overlay):not(#app-hoja):not(#fx-cmd):not(script):not(style):not(link) { visibility: hidden !important; }
+html.nativo body > *:not(.modal-overlay):not(#app-hoja):not(#fx-cmd):not(script):not(style):not(link) { visibility: hidden !important; content-visibility: hidden; }
 html.nativo #materia-menu, html.nativo #no-toast, html.nativo #focus-chip, html.nativo #fx-pomo { display: none !important; }
 html.nativo .modal-overlay.active { visibility: visible !important; }
 html.nativo #grid :is(.links-svg, .ports-svg) { display: none !important; }

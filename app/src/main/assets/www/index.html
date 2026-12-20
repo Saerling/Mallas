@@ -17,7 +17,7 @@
     <!-- Etiqueta de Google (Analytics) -->
     <script>
       window.dataLayer = window.dataLayer || [];
-      function gtag(){dataLayer.push(arguments);}
+      function gtag(){}
       gtag('js', new Date());
     </script>
     <link href="fonts.css" rel="stylesheet">
@@ -1454,7 +1454,7 @@ html.ld-desde-app .kpi, html.landing .kpi { animation: none; }
     if (!window.OrbEngine || !window.customElements) return;
     var E = OrbEngine, vivos = new Set(), memo = {}, raf = 0, quieto = matchMedia('(prefers-reduced-motion: reduce)');
     var oscuro = function () { return document.documentElement.getAttribute('data-theme') !== 'light'; };
-    function tick() { raf = 0; if (document.hidden || !vivos.size) return; var t = performance.now() / 1000, d = oscuro(); var ms = Date.now(); vivos.forEach(function (o) { if (o._vis) o._draw(t, d); if (memo[o._k]) memo[o._k].t = ms; }); raf = requestAnimationFrame(tick); }
+    function tick() { raf = 0; if (document.hidden || !vivos.size) return; if (document.documentElement.classList.contains('nativo') && !document.querySelector('.modal-overlay.active thinking-orb, #app-hoja.on thinking-orb')) return; var t = performance.now() / 1000, d = oscuro(); var ms = Date.now(); vivos.forEach(function (o) { if (o._vis) o._draw(t, d); if (memo[o._k]) memo[o._k].t = ms; }); raf = requestAnimationFrame(tick); }
     function arrancar() { if (!raf && vivos.size && !document.hidden && !quieto.matches) raf = requestAnimationFrame(tick); }
     document.addEventListener('visibilitychange', arrancar);
     new MutationObserver(function () { if (quieto.matches) vivos.forEach(function (o) { o._draw(0.6, oscuro()); }); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
@@ -2936,7 +2936,7 @@ function switchTab(tab) {
         libreData = null;
         document.getElementById('libre-body').innerHTML = '';
         const t0 = Date.now();
-        const paint = () => { if (seq === libreSeq) libreStatus(`<span class="orb-load"><thinking-orb state="searching connecting working weaving solving" size="64" k="libre"></thinking-orb></span><span class="shimmer">Consultando el catálogo del SIA... ${Math.floor((Date.now() - t0) / 1000)}s</span><br><span style="font-size:0.72rem;">Puede tardar un poco la primera vez.</span>`); };
+        const paint = () => { const _sg = document.querySelector('#libre-status .lib-seg'); if (seq === libreSeq && _sg && document.documentElement.classList.contains('con-nativo')) { _sg.textContent = Math.floor((Date.now() - t0) / 1000) + 's'; return; } if (seq === libreSeq) libreStatus(`<span class="orb-load"><thinking-orb state="searching connecting working weaving solving" size="64" k="libre"></thinking-orb></span><span class="shimmer">Consultando el catálogo del SIA... <span class="lib-seg">${Math.floor((Date.now() - t0) / 1000)}s</span></span><br><span style="font-size:0.72rem;">Puede tardar un poco la primera vez.</span>`); };
         paint();
         const timer = setInterval(paint, 500);
         const url = `${SIA_API}/libre?${fuente}`;
@@ -5949,7 +5949,7 @@ infoLinksRender();
         if (m) { m.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'center' }); m.classList.add('find', 'find-1'); setTimeout(() => m.classList.remove('find', 'find-1'), 1800); }
     });
     const prevKpi = window.kpiRender;
-    if (prevKpi) window.kpiRender = function () { const r = prevKpi.apply(this, arguments); try { fxKpis(); } catch (e) { } return r; };
+    if (prevKpi) window.kpiRender = function () { const r = prevKpi.apply(this, arguments); if (!document.documentElement.classList.contains('nativo')) try { fxKpis(); } catch (e) { } return r; };
 
     // ---------- Anotaciones a mano (rough-notation) ----------
     let annDis = null, annBest = null;
@@ -6031,10 +6031,9 @@ infoLinksRender();
     function cmdSource() {
         const tabs = DOCK.map(([k, i, n]) => ({ g: 'Pestañas', ic: i, t: n, run: () => switchTab(k) }));
         const acts = [
-            { ic: '🎨', t: 'Personalizar la página', run: () => fxOpen() },
-            { ic: '🌓', t: 'Cambiar modo día/noche', run: () => window.toggleTheme && toggleTheme({ clientX: innerWidth - 40, clientY: 30 }) },
+            
+            { ic: '🌓', t: 'Cambiar modo día/noche', run: () => (window.MallasApp && window.mallasNativo) ? mallasNativo.ajuste('tema') : (window.toggleTheme && toggleTheme({ clientX: innerWidth - 40, clientY: 30 })) },
             { ic: '🎓', t: 'Cambiar de carrera', run: call('openProgramas') },
-            { ic: '⚖️', t: 'Comparar planes de horario', run: () => { switchTab('horario'); if (window.horToggleComparar && !document.querySelector('.hor-comp-wrap, #hor-comparar .hor-msg')) horToggleComparar(); } },
             { ic: '🔄', t: 'Actualizar cupos del horario', run: () => { switchTab('horario'); window.horRefrescar && horRefrescar(); } },
             { ic: '📋', t: 'Copiar horario', run: () => { switchTab('horario'); window.horCopiar && horCopiar(); } },
             { ic: '🖨', t: 'Imprimir horario', run: () => { switchTab('horario'); setTimeout(() => print(), 300); } },
@@ -6043,7 +6042,7 @@ infoLinksRender();
             { ic: '✨', t: 'Ver novedades', run: call('openNovedades') },
             { ic: '💬', t: 'Enviar comentarios', run: call('openFeedback') },
             { ic: '☕', t: 'Invítame un café', run: call('openCoffeeModal') },
-            { ic: '🍅', t: S.pomo ? 'Ocultar pomodoro' : 'Mostrar pomodoro', run: () => { S.pomo = !S.pomo; save(); applyFlags(); } },
+            
         ].map(a => Object.assign({ g: 'Acciones' }, a));
         let mats = [];
         try { mats = data.flatMap(s => s.mat.map(m => ({ g: 'Materias', ic: getCombinedState(m.id) === 'approved' ? '✅' : '📘', t: m.n, sub: `Sem. ${s.sem} · ${m.c} cr.${m.siaId ? ' · ' + m.siaId : ''}`, k: m.siaId + ' ' + m.id, run: () => fxGoMateria(m) }))); } catch (e) { }
@@ -6123,6 +6122,8 @@ infoLinksRender();
     const modal = () => $('fx-modal');
     window.fxOpen = function () { panel(); fxTab(0); modal().classList.add('active'); ga('fx_abrir'); };
     window.fxClose = function () { modal().classList.remove('active'); };
+    window.fxColor = function (n) { const p = PRESETS.find(x => x[0] === n); S.preset = p ? n : 'Blanco y negro'; S.p1 = p ? p[1] : PRESETS[0][1]; S.p2 = p ? p[2] : PRESETS[0][2]; S.acc = p ? p[3] : PRESETS[0][3]; apply(); return S.preset; };
+    window.fxColorActual = function () { return S.preset || 'Blanco y negro'; };
     function fxTab(i) { modal().querySelectorAll('.fx-tabs button').forEach((b, k) => b.classList.toggle('on', k === i)); modal().querySelectorAll('.fx-pane').forEach((p, k) => p.classList.toggle('on', k === i)); modal().querySelector('.fx-ink').style.transform = `translateX(${i * 100}%)`; }
     modal().addEventListener('click', e => {
         const t = e.target.closest('button'); if (!t) return;

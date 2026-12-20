@@ -225,7 +225,8 @@ object Est {
     var anuncio by mutableStateOf(false)                   // ventana con recompensa abierta
     var anuncioEstado by mutableStateOf("")                // "", "cargando" o "error"
     var nordOk by mutableStateOf(false)                    // tema Nord ganado
-    var nord by mutableStateOf(false)                      // tema Nord puesto                    // cuántas veces empezó a cargar la página   // estado que se muestra antes de que la página confirme   // elegir materia en Promedio: (semestre, fila)
+    var nord by mutableStateOf(false)                      // tema Nord puesto
+    var pista by mutableStateOf(true)                      // mostrar la pista de la Malla (hasta el primer toque largo)                    // cuántas veces empezó a cargar la página   // estado que se muestra antes de que la página confirme   // elegir materia en Promedio: (semestre, fila)
     /** Al recrear la pantalla no quedan hojas ni paneles abiertos de antes. */
     fun reiniciar() { drawer = false; menu = null; foco = null; capa = false; malla = null; upd = ""; picker = null; horDet = null; listo = false; respaldo = false; ancla = null; opt.clear(); anuncio = false; anuncioEstado = ""; recargando = false }
 }
@@ -240,6 +241,12 @@ interface Acciones {
     fun verAnuncio()
     fun anuncioNo()
     fun nord(on: Boolean)
+    /** Apariencia: modo "noche", "dia" o "auto" (sigue al teléfono). */
+    fun modo(m: String)
+    /** Apariencia: una de las paletas de COLORES ("Nord" pide el video si aún no lo tienes). */
+    fun color(c: String)
+    /** Ya dejaste presionada una materia: la pista de la Malla no hace falta más. */
+    fun pistaVista()
 }
 
 // ---------- Diseño «Andén» ----------
@@ -456,7 +463,7 @@ fun PantallaMalla(m: Malla, a: Acciones) {
             Avance(m, pal, a)
         }
         Spacer(Modifier.height(14.dp))
-        if (m.hint.isNotBlank()) T("Toca = aprobada · mantén presionado = conexiones · ⋮ = más opciones".uppercase(), ts(10, 500, pal.faint, 0.8f, true, 15f), Modifier.fillMaxWidth().padding(horizontal = 24.dp), align = TextAlign.Center)
+        if (m.hint.isNotBlank() && Est.pista) T("Toca = aprobada · mantén presionado = conexiones · ⋮ = más opciones".uppercase(), ts(10, 500, pal.faint, 0.8f, true, 15f), Modifier.fillMaxWidth().padding(horizontal = 24.dp), align = TextAlign.Center)
         Spacer(Modifier.height(10.dp))
         Cuadricula(m, pal, sinFoco, a, scroll, irA = Est.foco)
     }
@@ -621,7 +628,7 @@ fun Cuadricula(m: Malla, pal: Pal, rel: Rel, a: Acciones, vs: ScrollState, irA: 
                                         a.js("mallasNativo.tocar(${JSONObject.quote(mt.id)})")
                                     }
                                 },
-                                onLong = { Est.foco = mt.id },
+                                onLong = { Est.foco = mt.id; if (Est.pista) { Est.pista = false; a.pistaVista() } },
                                 onMenu = { a.js("mallasNativo.menu(${JSONObject.quote(mt.id)})") })
                         }
                     }
@@ -1014,10 +1021,7 @@ fun Ajustes(pal: Pal, a: Acciones) {
                         Spacer(Modifier.width(12.dp))
                         Column { Eyebrow("Mallas ${Est.version} · no oficial", pal.faint); Spacer(Modifier.height(5.dp)); TS("Ajustes", 36, pal.text) }
                     }
-                    Grupo("Apariencia", pal) {
-                        Fila(P.tema, "Modo día o noche", if (Est.dark) "Noche" else "Día", pal, false) { a.js("mallasNativo.ajuste('tema')") }
-                        Fila(P.estilo, "Personalizar", null, pal) { Est.drawer = false; a.js("mallasNativo.ajuste('estilo')") }
-                    }
+                    Grupo("Apariencia", pal) { Apariencia(pal, a) }
                     Grupo("Tu carrera", pal) {
                         Fila(P.carrera, "Cambiar de carrera", null, pal) { Est.drawer = false; a.js("mallasNativo.ajuste('carrera')") }
                         Fila(P.respaldo, "Respaldo de tu avance", null, pal) { Est.drawer = false; Est.respaldo = true }
@@ -1026,12 +1030,8 @@ fun Ajustes(pal: Pal, a: Acciones) {
                         Fila(P.novedades, "Novedades", null, pal) { Est.drawer = false; a.js("mallasNativo.ajuste('novedades')") }
                         Fila(P.comentarios, "Comentarios", null, pal) { Est.drawer = false; a.js("mallasNativo.ajuste('comentarios')") }
                         Fila(P.cafe, "Invítame un café", null, pal) { Est.drawer = false; a.js("mallasNativo.ajuste('cafe')") }
-                    }
-                    Grupo("App", pal) {
-                        Fila(P.estilo, "Tema Nord", if (Est.nordOk) (if (Est.nord) "Puesto" else "Quitado") else "Ver video", pal, false) {
-                            if (Est.nordOk) a.nord(!Est.nord) else { Est.drawer = false; Est.anuncioEstado = ""; Est.anuncio = true } }
-                        Fila(P.upd, "Buscar actualizaciones", Est.upd.ifBlank { null }, pal, false) { a.buscarActualizacion() }
-                        Fila(P.ver, "Versión", Est.version, pal, false, activa = false) {}
+                        // La versión va como valor de esta fila (ya no tiene fila propia)
+                        Fila(P.upd, "Buscar actualizaciones", Est.upd.ifBlank { Est.version.ifBlank { null } }, pal, false) { a.buscarActualizacion() }
                     }
                     Spacer(Modifier.height(18.dp))
                     T("Mallas no es oficial: la hace un estudiante para estudiantes. Es gratis e independiente e incluye un video opcional a cambio de un tema. No es un sitio de la Universidad Nacional de Colombia. Tu avance se guarda en este teléfono.",
@@ -1039,6 +1039,72 @@ fun Ajustes(pal: Pal, a: Acciones) {
                 }
             }
         }
+    }
+}
+
+/** Paletas de la página que tienen sentido en la app (la de modo noche y la de modo día). «Original» era igual a Blanco y negro. */
+val COLORES = listOf(
+    Triple("Blanco y negro", Color(0xFFF2F2F2), Color(0xFF141414)),
+    Triple("Azul", Color(0xFF6EA8FF), Color(0xFF2F6FED)),
+    Triple("Esmeralda", Color(0xFF5FD3A6), Color(0xFF2F8F6A)),
+    Triple("Coral", Color(0xFFFF8A7A), Color(0xFFE0533F)),
+    Triple("Ámbar", Color(0xFFF5B544), Color(0xFFB7791F)),
+    Triple("Cian", Color(0xFF5CCFE6), Color(0xFF0E8FA8)),
+    Triple("Grafito", Color(0xFFC7CCD6), Color(0xFF4B5563)),
+    Triple("Nord", Color(0xFF88C0D0), Color(0xFF5E81AC)))
+
+/** Apariencia en Ajustes: modo (noche, día o automático), color y restablecer. Reemplaza al Personalizar de la página. */
+@Composable
+fun Apariencia(pal: Pal, a: Acciones) {
+    val ap = Est.malla?.apar
+    val modo = ap?.modo?.takeIf { it in setOf("noche", "dia", "auto") } ?: if (Est.dark) "noche" else "dia"
+    val color = if (Est.nord) "Nord" else (ap?.color?.ifBlank { null } ?: "Blanco y negro")
+    Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(30.dp).clip(RoundedCornerShape(10.dp)).background(pal.chip), contentAlignment = Alignment.Center) { Ico(P.tema, pal.text, 17.dp, 1.9f) }
+            Spacer(Modifier.width(12.dp))
+            T("Modo", ts(15, 500, pal.text, -0.15f))
+        }
+        Spacer(Modifier.height(10.dp))
+        Segmentos(listOf("noche" to "Noche", "dia" to "Día", "auto" to "Automático"), modo, pal) { a.modo(it) }
+        Spacer(Modifier.height(16.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(30.dp).clip(RoundedCornerShape(10.dp)).background(pal.chip), contentAlignment = Alignment.Center) { Ico(P.estilo, pal.text, 17.dp, 1.9f) }
+            Spacer(Modifier.width(12.dp))
+            T("Color", ts(15, 500, pal.text, -0.15f), Modifier.weight(1f))
+            if (!Est.nordOk) T("NORD CON UN VIDEO", ts(10, 500, pal.faint, 0.8f, true), max = 1)
+        }
+    }
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 8.dp, end = 8.dp, bottom = 10.dp)) {
+        COLORES.forEach { (n, noche, dia) -> Muestra(if (Est.dark) noche else dia, n, n == color, pal, bloqueada = n == "Nord" && !Est.nordOk) { a.vibrar(8); a.color(n) } }
+    }
+    Box(Modifier.fillMaxWidth().padding(start = 56.dp).height(1.dp).background(pal.border))
+    Fila(P.respaldo, "Restablecer colores", null, pal, false) { a.color("Blanco y negro") }
+}
+
+@Composable fun Segmentos(ops: List<Pair<String, String>>, sel: String, pal: Pal, onSel: (String) -> Unit) {
+    Row(Modifier.fillMaxWidth().clip(CircleShape).background(pal.chip).padding(4.dp)) {
+        ops.forEach { (id, t) ->
+            val on = id == sel
+            val fondo by animateColorAsState(if (on) pal.ink else Color.Transparent, tween(180), label = "seg")
+            Box(Modifier.weight(1f).heightIn(min = 44.dp).clip(CircleShape).background(fondo)
+                .semantics { role = Role.RadioButton; selected = on }.toque(id) { onSel(id) }, contentAlignment = Alignment.Center) {
+                T(t, ts(13, if (on) 600 else 500, if (on) pal.inkOn else pal.dim), max = 1)
+            }
+        }
+    }
+}
+
+@Composable fun Muestra(c: Color, nombre: String, on: Boolean, pal: Pal, bloqueada: Boolean, onTap: () -> Unit) {
+    Column(Modifier.width(62.dp).semantics { contentDescription = nombre + if (bloqueada) ", se obtiene con un video" else ""; role = Role.RadioButton; selected = on }
+        .toque(nombre, onTap = onTap).padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.size(44.dp).clip(CircleShape).border(if (on) 2.dp else 1.dp, if (on) pal.text else pal.border, CircleShape).padding(5.dp).clip(CircleShape).background(c),
+            contentAlignment = Alignment.Center) {
+            val marca = if (c.luminance() > 0.5f) Color(0xFF111111) else Color.White
+            if (on) Ico(P.check, marca, 18.dp, 2.4f) else if (bloqueada) Ico("M9 7.5v9l7.5-4.5z", marca, 16.dp, 2f)
+        }
+        Spacer(Modifier.height(5.dp))
+        T(nombre, ts(10, if (on) 600 else 500, if (on) pal.text else pal.dim), max = 1, align = TextAlign.Center)
     }
 }
 

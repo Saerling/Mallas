@@ -75,6 +75,7 @@ class MainActivity : ComponentActivity() {
         setTheme(if (oscuroGuardado) R.style.Theme_Mallas_Oscuro else R.style.Theme_Mallas_Claro)
         dark = oscuroGuardado; Est.dark = oscuroGuardado
         Est.nordOk = prefs.getBoolean("nord_ok", false); Est.nord = Est.nordOk && prefs.getBoolean("nord", false)
+        Est.pista = !prefs.getBoolean("pista_vista", false)
         // Cuántas veces se abrió y desde cuándo: la ventana con recompensa sale sola solo después de unos días de uso
         if (savedInstanceState == null) prefs.edit().putInt("aperturas", prefs.getInt("aperturas", 0) + 1)
             .apply { if (!prefs.contains("primera")) putLong("primera", System.currentTimeMillis()) }.apply()
@@ -208,6 +209,20 @@ class MainActivity : ComponentActivity() {
                 window.decorView.setBackgroundColor(fondo())
             }
             override fun importarRespaldo() { runCatching { elegirRespaldo.launch(arrayOf("application/json", "text/plain", "*/*")) } }
+            override fun modo(m: String) {
+                getSharedPreferences("mallas", MODE_PRIVATE).edit().putString("modo", m).apply()
+                web.evaluateJavascript("window.mallasNativo && mallasNativo.aparModo(${JSONObject.quote(m)}, ${sistemaOscuro()})", null)
+            }
+            override fun color(c: String) {
+                if (c == "Nord") {
+                    // Nord se gana con el video: si aún no lo tienes, se abre la ventana que lo explica
+                    if (!Est.nordOk) { Est.drawer = false; Est.anuncioEstado = ""; Est.anuncio = true; return }
+                    nord(true); web.evaluateJavascript("window.mallasNativo && mallasNativo.aparColor('Blanco y negro')", null)
+                } else {
+                    nord(false); web.evaluateJavascript("window.mallasNativo && mallasNativo.aparColor(${JSONObject.quote(c)})", null)
+                }
+            }
+            override fun pistaVista() { getSharedPreferences("mallas", MODE_PRIVATE).edit().putBoolean("pista_vista", true).apply() }
         }
         acc = acciones
         pantalla = ComposeView(this).apply { visibility = View.INVISIBLE; setContent { Pantalla(acciones) } }
@@ -314,6 +329,16 @@ class MainActivity : ComponentActivity() {
         window.decorView.setBackgroundColor(fondo())
         WindowCompat.getInsetsController(window, web).apply { isAppearanceLightStatusBars = !dark; isAppearanceLightNavigationBars = !dark }
     }
+
+    fun sistemaOscuro(): Boolean = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
+
+    /** Modo automático: si el teléfono cambia a oscuro o claro, la app lo sigue. */
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (!sinWeb && getSharedPreferences("mallas", MODE_PRIVATE).getString("modo", "") == "auto")
+            web.evaluateJavascript("window.mallasNativo && mallasNativo.aparModo('auto', ${sistemaOscuro()})", null)
+    }
+    private var autoUltimo = 0L
 
     /** Color de fondo de la ventana según el tema (también con Nord): sin destellos al cambiar. */
     fun fondo(): Int = when {
@@ -540,6 +565,16 @@ class MainActivity : ComponentActivity() {
         // Lo mostrado por adelantado se suelta cuando la página lo confirma (o tras un momento si no lo hizo)
         Est.opt.keys.toList().forEach { k -> val st = m.mats[k]?.st; if (st == null || st == Est.opt[k]) Est.opt.remove(k) }
         Est.malla = m; Est.dark = m.dark
+        // Apariencia: la página la guarda (viaja con el respaldo); la app recuerda el modo y, en automático, sigue al teléfono
+        m.apar?.let { ap ->
+            val p = getSharedPreferences("mallas", MODE_PRIVATE)
+            if (p.getString("modo", "") != ap.modo) p.edit().putString("modo", ap.modo).apply()
+            val ahora = SystemClock.uptimeMillis()
+            if (ap.modo == "auto" && m.dark != sistemaOscuro() && ahora - autoUltimo > 2000) {
+                autoUltimo = ahora
+                web.evaluateJavascript("window.mallasNativo && mallasNativo.aparModo('auto', ${sistemaOscuro()})", null)
+            }
+        }
         // Tras un cambio de malla, sigues en la pestaña donde estabas
         recargaTab?.let { t -> recargaTab = null
             if (!m.landing && t != m.tab && t in NATIVAS) { Est.tab = t; tabPedida = t; tabHasta = SystemClock.uptimeMillis() + 1500

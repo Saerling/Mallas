@@ -68,7 +68,7 @@
       }
       return aClick.call(this);
     };
-    var syncBars = function () { try { A.setDark(H.getAttribute('data-theme') !== 'light'); } catch (e) {} if ($('app-set') && $('app-set').classList.contains('on')) pintarAjustes(); };
+    var syncBars = function () { try { A.setDark(H.getAttribute('data-theme') !== 'light'); } catch (e) {} };
     new MutationObserver(syncBars).observe(H, { attributes: true, attributeFilter: ['data-theme'] });
     syncBars();
   }
@@ -83,96 +83,22 @@
     clearTimeout(toastT); toastT = setTimeout(function () { t.classList.remove('on'); }, 2600);
   };
 
-  /* ---------- Pestañas abajo, mismo orden que el lab ---------- */
-  var ICON = {
-    malla: '<path d="M4 6h4v4H4zM10 14h4v4h-4zM16 6h4v4h-4z"/><path d="M8 8h8M12 10v4"/>',
-    calc: '<rect x="5" y="3" width="14" height="18" rx="3"/><path d="M8 7h8M8 12h2M14 12h2M8 16h2M14 16h2"/>',
-    agrupaciones: '<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/>',
-    libre: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".6"/>',
-    horario: '<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/>',
-    info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8h.01"/>'
-  };
-  var CORTO = { malla: 'Malla', calc: 'Promedio', agrupaciones: 'Programa', libre: 'Libre', horario: 'Horario', info: 'Info' };
+  /* ---------- Pestañas: la barra, la lupa y la mini barra las dibuja la app; aquí solo se marca la activa ---------- */
+  var ORDEN = ['malla', 'calc', 'agrupaciones', 'libre', 'horario', 'info'];
   function armarPestanas() {
     var tabs = document.querySelector('header .tabs'); if (!tabs) return;
     tabs.id = 'app-tabs';
-    tabs.setAttribute('role', 'tablist');
-    Object.keys(CORTO).forEach(function (k) {
-      var b = $('tab-' + k); if (!b) return;
-      b.setAttribute('aria-label', b.textContent.replace(/^[^\wÁÉÍÓÚáéíóúñ]+/, '').trim());
-      b.setAttribute('role', 'tab');
-      b.innerHTML = '<span class="pill"><svg viewBox="0 0 24 24" aria-hidden="true">' + ICON[k] + '</svg></span><span>' + CORTO[k] + '</span>';
-    });
     document.body.appendChild(tabs);
-    var fade = document.createElement('div'); fade.id = 'app-fade'; fade.setAttribute('aria-hidden', 'true');
-    document.body.insertBefore(fade, tabs);
-    var lens = document.createElement('span'); lens.className = 'lens'; lens.setAttribute('aria-hidden', 'true'); tabs.prepend(lens);
-    var orden = Object.keys(CORTO);
     var activa = function () { var a = document.querySelector('.tab-btn.active'); return a ? a.id.replace('tab-', '') : 'malla'; };
-    // El lente de vidrio se desliza hasta la pestaña activa.
-    var moverLente = function () {
-      var b = $('tab-' + activa()); if (!b) return;
-      lens.style.width = b.offsetWidth + 'px'; lens.style.transform = 'translateX(' + b.offsetLeft + 'px)';
-    };
     // La pestaña activa queda marcada en <html> (t-malla, t-info…) para mostrar u ocultar cosas por pestaña.
-    var marcar = function () { var k = activa(); orden.forEach(function (t) { H.classList.toggle('t-' + t, t === k); var b = $('tab-' + t); if (b) b.setAttribute('aria-selected', t === k ? 'true' : 'false'); }); if (tabs.offsetWidth) moverLente(); };
-    var sw = window.switchTab, vtTab = false, quieto = matchMedia('(prefers-reduced-motion: reduce)');
+    var marcar = function () { var k = activa(); ORDEN.forEach(function (t) { H.classList.toggle('t-' + t, t === k); }); };
+    var sw = window.switchTab;
     if (typeof sw === 'function') window.switchTab = function (t) {
-      var self = this, args = arguments, antes = activa();
-      var usarVT = vtTab && t !== antes && !!document.startViewTransition && !quieto.matches;
-      vtTab = false;
-      var hacer = function () {
-        var r = sw.apply(self, args), v = $(t + '-view');
-        if (v && t !== antes && !usarVT) {
-          v.style.setProperty('--dir', orden.indexOf(t) > orden.indexOf(antes) ? 1 : -1);
-          v.classList.remove('app-in'); void v.offsetWidth; v.classList.add('app-in');
-          setTimeout(function () { v.classList.remove('app-in'); }, 500);
-        }
-        marcar(); actualizarMini(); if (NAT) try { A.tab(t); } catch (e) {} return r;
-      };
-      if (usarVT) {
-        // Tocaste una pestaña: el cambio usa la transición nativa del navegador (deslizamiento con resorte).
-        H.style.setProperty('--vt-dir', orden.indexOf(t) > orden.indexOf(antes) ? 1 : -1);
-        H.classList.add('vt-tab');
-        try { document.startViewTransition(hacer).finished.finally(function () { H.classList.remove('vt-tab'); }); return; }
-        catch (e) { H.classList.remove('vt-tab'); }
-      }
-      return hacer();
+      var r = sw.apply(this, arguments);
+      marcar(); actualizarMini(); if (NAT) try { A.tab(t); } catch (e) {}
+      return r;
     };
-    // Toque en una pestaña: vibración corta (solo cuando la tocas tú).
-    tabs.addEventListener('click', function (e) { if (A && e.target.closest('.tab-btn')) try { A.vibrate(8); } catch (x) {} });
-    // Solo los toques en la barra usan la transición nativa; el clic sigue su camino normal (el lab también lo escucha).
-    tabs.addEventListener('click', function (e) { if (e.target.closest('.tab-btn')) vtTab = true; }, true);
-    document.addEventListener('click', function () { vtTab = false; });
-    // Recoloca el lente cuando la barra cambia de tamaño o vuelve a verse (portada, teclado, giro); la primera vez sin deslizar.
-    var primera = true;
-    var colocar = function () {
-      if (!tabs.offsetWidth) return;
-      if (primera) { primera = false; lens.style.transition = 'none'; moverLente(); requestAnimationFrame(function () { requestAnimationFrame(function () { lens.style.transition = ''; }); }); }
-      else moverLente();
-    };
-    if (window.ResizeObserver) new ResizeObserver(colocar).observe(tabs);
-    addEventListener('resize', colocar);
-    marcar(); colocar();
-    // Búsqueda redonda aparte: abre la paleta del lab (materias, pestañas y acciones).
-    var f = document.createElement('button');
-    f.id = 'app-find'; f.type = 'button'; f.setAttribute('aria-label', 'Buscar materia, pestaña o acción');
-    f.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>';
-    f.onclick = function () {
-      if (A) try { A.vibrate(8); } catch (x) {}
-      // La lupa abre la paleta de búsqueda de la página (materias, pestañas y acciones).
-      // En el celular la página la deja apagada para el atajo Ctrl+K; la lupa la abre igual, sin tocar ese ajuste.
-      if (typeof window.fxCmd !== 'function') return;
-      var c = H.classList.contains('fxo-cmdk');
-      if (!c) H.classList.add('fxo-cmdk');
-      try { window.fxCmd(true); } finally { if (!c) H.classList.remove('fxo-cmdk'); }
-    };
-    document.body.appendChild(f);
-    var mini = document.createElement('button');
-    mini.id = 'app-mini'; mini.type = 'button';
-    mini.onclick = function () { if (window.switchTab) switchTab('horario'); scrollTo(0, 0); };
-    document.body.insertBefore(mini, tabs);
-    actualizarMini();
+    marcar();
   }
 
   /* ---------- Fecha arriba en mono (como el andén) ---------- */
@@ -205,25 +131,8 @@
     }
     return null;
   }
-  function actualizarMini() {
-    if (typeof enviarEstado === 'function') enviarEstado();
-    var mini = $('app-mini'); if (!mini) return;
-    var p = proxima();
-    H.classList.toggle('has-mini', !!p);
-    if (!p) { mini.innerHTML = ''; mini.className = ''; return; }
-    var s = p.s, cuando, cls = '';
-    if (p.k === 0 && s.s <= p.m) { cuando = 'Ahora · hasta ' + hhmm(s.e); cls = 'now'; }
-    else if (p.k === 0 && s.s - p.m < 60) { cuando = 'En ' + (s.s - p.m) + ' min'; cls = 'soon'; }
-    else if (p.k === 0) cuando = 'Hoy';
-    else if (p.k === 1) cuando = 'Mañana';
-    else if (p.k === 7) cuando = 'Próximo ' + DIAS_L[new Date().getDay()].toLowerCase();
-    else cuando = DIAS_L[(new Date().getDay() + p.k) % 7];
-    var nombre = p.h.nombre || p.h.codigo || 'Clase';
-    mini.className = cls;
-    mini.setAttribute('aria-label', 'Próxima clase: ' + nombre + ', ' + cuando + ' a las ' + hhmm(s.s) + (s.salon ? ', salón ' + s.salon : '') + '. Abre el horario');
-    mini.innerHTML = '<span class="t" aria-hidden="true">' + hhmm(s.s) + '</span><span class="x" aria-hidden="true"><span class="eb"><i></i>' + esc(cuando) + (s.salon ? ' · ' + esc(s.salon) : '') +
-      '</span><span class="n">' + esc(nombre) + '</span></span>' + CHEV;
-  }
+  // La mini barra (tu próxima clase) es nativa: basta con mandarle el estado al día.
+  function actualizarMini() { if (typeof enviarEstado === 'function') enviarEstado(); }
   // El horario se guarda en el teléfono: cuando cambia (agregar, quitar, cambiar de plan), la mini barra se pone al día.
   try {
     var setItem = Storage.prototype.setItem, removeItem = Storage.prototype.removeItem, miniT;
@@ -255,162 +164,43 @@
     leer(); if (u) new MutationObserver(leer).observe(u, { childList: true, characterData: true, subtree: true });
   }
 
-  /* ---------- Ajustes (con el actualizador) ---------- */
+  /* ---------- Engranaje de la cabecera (se ve en el modo plan): abre los Ajustes de la app ---------- */
   var GEAR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
-  var SVG = {
-    tema: '<path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z"/>',
-    estilo: '<circle cx="13.5" cy="6.5" r="1.5"/><circle cx="17.5" cy="10.5" r="1.5"/><circle cx="8.5" cy="7.5" r="1.5"/><circle cx="6.5" cy="12.5" r="1.5"/><path d="M12 2a10 10 0 0 0 0 20c1.1 0 2-.9 2-2 0-.5-.2-1-.5-1.3-.3-.4-.5-.8-.5-1.3 0-1.1.9-2 2-2h2.4A5.6 5.6 0 0 0 22 9.8C22 5.5 17.5 2 12 2z"/>',
-    carrera: '<path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/>',
-    respaldo: '<path d="M4 7v12a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V7"/><path d="M2 4h20v3H2zM10 11h4"/>',
-    novedades: '<path d="M12 3l1.9 5.6L19.5 10l-5.6 1.9L12 17.5l-1.9-5.6L4.5 10l5.6-1.4z"/>',
-    comentarios: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>',
-    cafe: '<path d="M4 9h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM17 10h1.5a2.5 2.5 0 0 1 0 5H17M8 2v3M12 2v3"/>',
-    upd: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
-    ver: '<rect x="7" y="2" width="10" height="20" rx="3"/><path d="M11 18h2"/>'
-  };
-  var CHEV = '<svg class="chev" viewBox="0 0 8 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 1.5 6.5 6.5 1.5 11.5"/></svg>';
-  function fila(icono, texto, accion, valor, sinFlecha) {
-    return '<button type="button" class="row" data-a="' + accion + '"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true">' + SVG[icono] + '</svg></span><span>' + texto + '</span>' +
-      (valor != null ? '<span class="v">' + valor + '</span>' : '') + (sinFlecha ? '' : CHEV) + '</button>';
-  }
-  function temaTexto() { return H.getAttribute('data-theme') === 'light' ? 'Día' : 'Noche'; }
   function armarAjustes() {
-    var header = document.querySelector('header'); if (!header || $('app-gear')) return;
+    var header = document.querySelector('header'); if (!header || $('app-gear') || !A || typeof A.ajustes !== 'function') return;
     var g = document.createElement('button');
     g.id = 'app-gear'; g.type = 'button'; g.setAttribute('aria-label', 'Ajustes'); g.innerHTML = GEAR;
-    g.onclick = function () { if (A && typeof A.ajustes === 'function') A.ajustes(); else abrirAjustes(); };
+    g.onclick = function () { A.ajustes(); };
     var h1 = header.querySelector('h1');
     if (h1) h1.after(g); else header.appendChild(g);
-    var s = document.createElement('div');
-    s.id = 'app-set'; s.setAttribute('role', 'dialog'); s.setAttribute('aria-modal', 'true'); s.setAttribute('aria-label', 'Ajustes');
-    s.onclick = function (e) { if (e.target === s) cerrarAjustes(); };
-    document.body.appendChild(s);
-    s.addEventListener('click', function (e) {
-      var b = e.target.closest('[data-a]'); if (!b) return;
-      var a = b.getAttribute('data-a');
-      if (a === 'tema') { if (window.toggleTheme) toggleTheme(); setTimeout(pintarAjustes, 700); return; }
-      if (a === 'upd') { if (A) A.checkUpdate(); return; }
-      if (a === 'ver') return;
-      cerrarAjustes();
-      if (a === 'respaldo') { if (window.switchTab) switchTab('info'); setTimeout(function () { var r = document.querySelector('.respaldo'); if (r) r.scrollIntoView({ block: 'center' }); }, 120); return; }
-      var fn = { estilo: 'fxOpen', carrera: 'openProgramas', novedades: 'openNovedades', comentarios: 'openFeedback', cafe: 'openCoffeeModal' }[a];
-      if (fn && typeof window[fn] === 'function') setTimeout(function () { window[fn](); }, 60);
-    });
-  }
-  var LOGO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="6" r="2.2"/><circle cx="12" cy="18" r="2.2"/><circle cx="19" cy="6" r="2.2"/><path d="M6.4 7.8 10.6 16M13.4 16l4.2-8.2"/></svg>';
-  function pintarAjustes(abriendo) {
-    var s = $('app-set'); if (!s) return;
-    var v = A ? A.version() : '';
-    s.innerHTML = '<div class="s"><div class="grab"></div>' +
-      '<div class="top"><div class="logo">' + LOGO + '</div><div><span class="eb">Mallas' + (v ? ' ' + esc(v) : '') + ' · no oficial</span><h2>Ajustes</h2></div></div>' +
-      '<div class="lbl">Apariencia</div><div class="grp">' +
-        fila('tema', 'Modo día o noche', 'tema', temaTexto(), true) +
-        fila('estilo', 'Personalizar', 'estilo') + '</div>' +
-      '<div class="lbl">Tu carrera</div><div class="grp">' +
-        fila('carrera', 'Cambiar de carrera', 'carrera') +
-        fila('respaldo', 'Respaldo de tu avance', 'respaldo') + '</div>' +
-      '<div class="lbl">Mallas</div><div class="grp">' +
-        fila('novedades', 'Novedades', 'novedades') +
-        fila('comentarios', 'Comentarios', 'comentarios') +
-        fila('cafe', 'Invítame un café', 'cafe') + '</div>' +
-      (A ? '<div class="lbl">App</div><div class="grp">' +
-        fila('upd', 'Buscar actualizaciones', 'upd', '', true) +
-        fila('ver', 'Versión', 'ver', esc(v), true) + '</div>' : '') +
-      '<p class="note">Mallas no es oficial: la hace un estudiante para estudiantes. Es gratis e independiente e incluye un video opcional a cambio de un tema. No es un sitio de la Universidad Nacional de Colombia. Tu avance se guarda en este teléfono.</p></div>';
-    if (!abriendo) { var ps = s.querySelector('.s'); if (ps) ps.style.animation = 'none'; }
-  }
-  function abrirAjustes() { var s = $('app-set'); clearTimeout(cierreT); s.classList.remove('cerrando'); pintarAjustes(true); s.classList.add('on'); }
-  var cierreT;
-  function cerrarAjustes() {
-    var s = $('app-set'); if (!s || !s.classList.contains('on') || s.classList.contains('cerrando')) return;
-    // Sale desde donde la dejó el dedo, sin saltar.
-    var p = s.querySelector('.s');
-    if (p) { p.style.animation = 'none'; p.style.transition = 'transform .22s cubic-bezier(.23,1,.32,1)'; void p.offsetWidth; p.style.transform = 'translateX(100%)'; }
-    s.classList.add('cerrando');
-    clearTimeout(cierreT); cierreT = setTimeout(function () { s.classList.remove('on', 'cerrando'); }, 220);
-  }
-  // El panel de Ajustes se cierra deslizándolo hacia la derecha (un toque rápido basta).
-  function arrastreAjustes() {
-    var s = $('app-set'); if (!s) return;
-    var d = null;
-    s.addEventListener('pointerdown', function (e) {
-      var p = e.target.closest('.s'); if (!p || e.pointerType === 'mouse') return;
-      d = { p: p, x: e.clientX, y: e.clientY, t: Date.now(), dx: 0, on: false };
-    });
-    s.addEventListener('pointermove', function (e) {
-      if (!d) return;
-      var dx = e.clientX - d.x, dy = e.clientY - d.y;
-      if (!d.on) { if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { d = null; return; } if (dx < 8) return; d.on = true; d.p.style.transition = 'none'; }
-      d.dx = Math.max(0, dx); d.p.style.transform = 'translateX(' + d.dx + 'px)';
-    });
-    var soltar = function () {
-      if (!d) return; var x = d; d = null; if (!x.on) return;
-      var v = x.dx / Math.max(1, Date.now() - x.t);
-      if (x.dx > 90 || v > 0.5) { cerrarAjustes(); return; }
-      x.p.style.transition = 'transform .25s cubic-bezier(.23,1,.32,1)'; x.p.style.transform = '';
-    };
-    s.addEventListener('pointerup', soltar); s.addEventListener('pointercancel', soltar);
   }
 
   /* ---------- Si hay una ventana abierta, la barra de abajo se esconde (sin selectores pesados) ---------- */
   function vigilarVentanas() {
     var ultimo = null;
     var sync = function () {
-      var abierto = !!document.querySelector('.modal-overlay.active, #app-set.on, #app-hoja.on, #fx-cmd.on');
+      var abierto = !!document.querySelector('.modal-overlay.active, #app-hoja.on, #fx-cmd.on');
       H.classList.toggle('app-modal', abierto);
       if (NAT && abierto !== ultimo) { ultimo = abierto; try { A.capa(abierto); } catch (e) {} }
     };
     new MutationObserver(function (recs) {
       for (var i = 0; i < recs.length; i++) {
         var t = recs[i].target;
-        if (t.id === 'app-set' || t.id === 'app-hoja' || t.id === 'fx-cmd' || (t.classList && t.classList.contains('modal-overlay'))) { sync(); return; }
+        if (t.id === 'app-hoja' || t.id === 'fx-cmd' || (t.classList && t.classList.contains('modal-overlay'))) { sync(); return; }
       }
     }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'] });
     new MutationObserver(vestirFoco).observe(document.body, { childList: true });
     sync();
   }
 
-  /* ---------- Materias: toque = acción principal de la página; dejar presionado = hoja con requisitos y lo que abre ---------- */
+  /* ---------- Materias de la página (modo plan): en el celular, sin efectos de cursor ni menú del sistema ---------- */
   var tactil = false;
   document.addEventListener('pointerdown', function (e) { tactil = e.pointerType !== 'mouse'; }, true);
   // En el celular, el "pasar el cursor" de la página (que oscurece la malla) no se dispara al tocar.
   document.addEventListener('mouseover', function (e) { if (tactil && e.target.closest && e.target.closest('#grid')) e.stopImmediatePropagation(); }, true);
-  var lp = null, tragarClic = 0;
-  document.addEventListener('pointerdown', function (e) {
-    if (e.pointerType === 'mouse' && e.button > 0) return;
-    var c = e.target.closest && e.target.closest('#grid .materia[data-id]');
-    if (!c || e.target.closest('button') || $('grid').classList.contains('plan')) return;
-    lp = { c: c, x: e.clientX, y: e.clientY, t: setTimeout(function () {
-      if (!lp) return; var id = lp.c.dataset.id; lp = null; tragarClic = Date.now();
-      if (A) try { A.vibrate(14); } catch (x) {}
-      hojaMateria(id);
-    }, 360) };
-  }, true);
-  var cancelarLp = function () { if (lp) { clearTimeout(lp.t); lp = null; } };
-  document.addEventListener('pointermove', function (e) { if (lp && Math.hypot(e.clientX - lp.x, e.clientY - lp.y) > 9) cancelarLp(); }, true);
-  ['pointerup', 'pointercancel'].forEach(function (ev) { document.addEventListener(ev, cancelarLp, true); });
-  addEventListener('scroll', cancelarLp, { passive: true, capture: true });
-  // El toque que soltaste después de dejarla presionada no marca la materia.
-  document.addEventListener('click', function (e) {
-    // (cualquier clic justo al soltar: así tampoco cierra la hoja que acaba de abrirse)
-    if (tragarClic && Date.now() - tragarClic < 700) { e.preventDefault(); e.stopImmediatePropagation(); }
-    tragarClic = 0;
-  }, true);
   document.addEventListener('contextmenu', function (e) { if (e.target.closest && e.target.closest('#grid .materia')) e.preventDefault(); }, true);
 
   function fn(n) { return typeof window[n] === 'function' ? window[n] : null; }
-  // Dejar presionada una materia = lo mismo que la malla web al enfocar una materia: se oscurece el resto
-  // y se ven las líneas de lo que necesita y lo que abre (aunque las líneas estén apagadas). Abajo, una hoja con el resumen.
-  function hojaMateria(id) {
-    var pf = fn('pinFocus'); if (!pf) return;
-    if (!H.classList.contains('t-malla') && window.switchTab) switchTab('malla');
-    pf(id);
-    var c = document.querySelector('#grid .materia[data-id="' + (window.CSS && CSS.escape ? CSS.escape(id) : id) + '"]');
-    if (c) {
-      var r = c.getBoundingClientRect(), meta = innerHeight * 0.36;
-      scrollTo({ top: Math.max(0, scrollY + r.top + r.height / 2 - meta), behavior: 'smooth' });
-    }
-  }
   // La hoja del foco (la crea la página): cuenta lo que necesita y lo que abre, y se puede bajar con el dedo.
   function contarFoco() {
     var f = $('focus-chip'); if (!f) return;
@@ -514,7 +304,7 @@
   window.mallasUpdate = function (u) {
     u = u || {};
     var cab = function (t, sub) { return '<div class="upd-ic">' + ICON_UPD + '</div><h3>' + t + '</h3>' + (sub ? '<p class="msg">' + sub + '</p>' : ''); };
-    var setRow = function (txt) { var r = document.querySelector('#app-set [data-a="upd"] .v'); if (r) r.textContent = txt; };
+    var setRow = function () {};   // el estado («Nueva», «45 %») lo muestra la fila nativa de Ajustes
     var marcarUpd = function () { var h = $('app-hoja'); if (h) h.setAttribute('data-kind', 'upd'); };
     switch (u.state) {
       case 'buscando': setRow('Buscando…'); break;
@@ -574,7 +364,6 @@
   window.mallasKeyboard = function (abierto) { H.classList.toggle('kb', !!abierto); };
   window.mallasBack = function () {
     if (cerrarHoja(true)) return true;
-    var s = $('app-set'); if (s && s.classList.contains('on')) { cerrarAjustes(); return true; }
     if ($('materia-menu') && window.closeMateriaMenu) { closeMateriaMenu(); return true; }
     var cmd = $('fx-cmd'); if (cmd && cmd.classList.contains('on')) { cmd.classList.remove('on'); return true; }
     var abiertos = document.querySelectorAll('.modal-overlay.active');
@@ -648,16 +437,32 @@
       var v = String(lienzo.fillStyle); return /^#[0-9a-f]{6}$/i.test(v) ? v : '';
     } catch (e) { return ''; }
   }
+  // Leer estilos calculados cuesta: solo se recalcula si cambió el color elegido o el modo día/noche
+  var temaMemo = null, temaClave = null;
   function temaNativo() {
-    var cs = getComputedStyle(H), c = H.classList;
+    var c = H.classList, u = $('fx-user');
+    var clave = (H.getAttribute('data-theme') || '') + '|' + c.contains('fx-p') + c.contains('fx-a') + '|' + (u ? u.textContent : '');
+    if (temaMemo && clave === temaClave) return temaMemo;
+    var cs = getComputedStyle(H);
     var val = function (n) { return cs.getPropertyValue(n).trim(); };
-    return {
+    temaClave = clave;
+    temaMemo = {
       ok: c.contains('fx-p') ? hexDe(val('--primary')) : '',
       okOn: c.contains('fx-p') ? hexDe(val('--on-primary')) : '',
-      req: c.contains('fx-a') ? hexDe(val('--accent')) : '',
-      radio: c.contains('fx-r') ? (parseFloat(val('--radius')) || 0) : 0,
-      escala: c.contains('fx-s') ? ((parseFloat(cs.fontSize) || 15) / 15) : 1
+      req: c.contains('fx-a') ? hexDe(val('--accent')) : ''
     };
+    return temaMemo;
+  }
+  // Apariencia elegida en la app (viaja con el respaldo): modo noche, día o automático y el color
+  function aparNativo() {
+    var modo = ''; try { modo = localStorage.getItem('mallas_modo') || ''; } catch (e) {}
+    if (modo !== 'noche' && modo !== 'dia' && modo !== 'auto') modo = H.getAttribute('data-theme') === 'light' ? 'dia' : 'noche';
+    var color = ''; try { color = typeof window.fxColorActual === 'function' ? fxColorActual() : ''; } catch (e) {}
+    return { modo: modo, color: color || 'Blanco y negro' };
+  }
+  function ponerTema(t) {
+    if (typeof window.applyTheme === 'function') applyTheme(t); else H.setAttribute('data-theme', t);
+    try { localStorage.setItem('theme_iq', t); } catch (e) {}
   }
   function proximaInfo() {
     var p = proxima(); if (!p) return null;
@@ -898,7 +703,7 @@
       prog: texto($('prog-nombre')), hint: texto(document.querySelector('#malla-view .hint')),
       plan: !!(window.MallaPlan && MallaPlan.on), links: !g.classList.contains('links-off'),
       landing: H.classList.contains('landing'), tab: (document.querySelector('.tab-btn.active') || { id: 'tab-malla' }).id.replace('tab-', ''),
-      prox: proximaInfo(), dark: H.getAttribute('data-theme') !== 'light', tema: temaNativo(), calc: (tabAct === 'calc' || !calcYa) ? (calcYa = true, calcNativo()) : null, agr: (tabAct === 'agrupaciones' || !agrYa) ? (agrYa = true, agrNativo()) : null, info: ($('info-view') && $('info-view').classList.contains('active')) ? infoNativo() : null, lib: ($('libre-view') && $('libre-view').classList.contains('active')) ? libNativo() : null, hor: H.classList.contains('t-horario') || ($('horario-view') && $('horario-view').classList.contains('active')) ? horNativo() : null, version: A ? String(A.version()) : ''
+      prox: proximaInfo(), dark: H.getAttribute('data-theme') !== 'light', tema: temaNativo(), apar: aparNativo(), calc: (tabAct === 'calc' || !calcYa) ? (calcYa = true, calcNativo()) : null, agr: (tabAct === 'agrupaciones' || !agrYa) ? (agrYa = true, agrNativo()) : null, info: ($('info-view') && $('info-view').classList.contains('active')) ? infoNativo() : null, lib: ($('libre-view') && $('libre-view').classList.contains('active')) ? libNativo() : null, hor: H.classList.contains('t-horario') || ($('horario-view') && $('horario-view').classList.contains('active')) ? horNativo() : null, version: A ? String(A.version()) : ''
     };
   }
   var envT = 0;
@@ -939,7 +744,7 @@
       fuente: function (v) { var sel = $('libre-fuente'); if (sel) { sel.value = v; libLim = 60; libreLoad(); } enviarEstado(); },
       q: function (t) { var qi = $('libre-q'); if (qi) { qi.value = t; libLim = 60; libreRender(true); } enviarEstado(); },
       ocultar: function (on) { var oc = $('libre-solo-prog'); if (oc) { oc.checked = !!on; libLim = 60; libreRender(true); } enviarEstado(); },
-      mas: function () { libLim += 60; enviarEstado(); },
+      mas: function () { libLim = Math.min(180, libLim + 60); enviarEstado(); },
       actualizar: function () { libreLoad(true); enviarEstado(); },
       abrir: function (i, codigo) {
         var a = libreView[i];
@@ -1000,11 +805,21 @@
       var c = H.classList.contains('fxo-cmdk'); if (!c) H.classList.add('fxo-cmdk');
       try { if (window.fxCmd) fxCmd(true); } finally { if (!c) H.classList.remove('fxo-cmdk'); }
     },
+    // Apariencia nativa: modo (noche, dia, auto; en auto la app dice si el sistema está oscuro) y color
+    aparModo: function (m, sistemaOscuro) {
+      if (m !== 'noche' && m !== 'dia' && m !== 'auto') return;
+      try { localStorage.setItem('mallas_modo', m); } catch (e) {}
+      var t = m === 'auto' ? (sistemaOscuro ? 'dark' : 'light') : (m === 'noche' ? 'dark' : 'light');
+      if (H.getAttribute('data-theme') !== t) ponerTema(t);
+      enviarEstado();
+    },
+    aparColor: function (n) { if (typeof window.fxColor === 'function') fxColor(String(n || '')); enviarEstado(); },
     ajuste: function (a) {
-      if (a === 'tema') { if (window.toggleTheme) toggleTheme(); return; }
+      // Alternar día/noche desde la búsqueda: queda elegido a mano (deja el modo automático)
+      if (a === 'tema') { window.mallasNativo.aparModo(H.getAttribute('data-theme') === 'light' ? 'noche' : 'dia'); return; }
       if (a === 'novedades') nvManual = true;
       if (a === 'respaldo') { if (window.switchTab) switchTab('info'); setTimeout(function () { var r = document.querySelector('.respaldo'); if (r) r.scrollIntoView({ block: 'center' }); }, 160); return; }
-      var f = { estilo: 'fxOpen', carrera: 'openProgramas', novedades: 'openNovedades', comentarios: 'openFeedback', cafe: 'openCoffeeModal' }[a];
+      var f = { carrera: 'openProgramas', novedades: 'openNovedades', comentarios: 'openFeedback', cafe: 'openCoffeeModal' }[a];
       if (f && typeof window[f] === 'function') window[f]();
     }
   };
@@ -1035,9 +850,10 @@
       var f = window[n]; if (typeof f === 'function') window[n] = function () { var r = f.apply(this, arguments); enviarEstado(); return r; };
     });
     ['cal-card', 'com-card', 'dt-card', 'grado-card', 'info-links', 'ln-msg', 'sem-hero'].forEach(function (id) { var el = $(id); if (el) new MutationObserver(function () { enviarEstado(); }).observe(el, { childList: true }); });
-    ['libre-status', 'libre-body'].forEach(function (id) { var el = $(id); if (el) new MutationObserver(function () { enviarEstado(); }).observe(el, { childList: true, characterData: true, subtree: true }); });
+    // Solo cambios de contenido (no cada segundo del reloj de carga)
+    ['libre-status', 'libre-body'].forEach(function (id) { var el = $(id); if (el) new MutationObserver(function () { enviarEstado(); }).observe(el, { childList: true }); });
     var hEst = $('hor-estado');
-    if (hEst) new MutationObserver(function () { enviarEstado(); }).observe(hEst, { childList: true, characterData: true, subtree: true });
+    if (hEst) new MutationObserver(function () { enviarEstado(); }).observe(hEst, { childList: true });
     var rmN = window.renderMalla;
     if (typeof rmN === 'function') window.renderMalla = function () { var r = rmN.apply(this, arguments); enviarEstado(); return r; };
     var landingN = null, fxN = '';
@@ -1054,6 +870,8 @@
     if (typeof nfN === 'function') window.nfSet = function (id, v, pre, suf, fmt) {
       var el = document.getElementById(id);
       if (el) { try { el.dataset.v = fmt ? new Intl.NumberFormat('es-CO', fmt).format(v) : String(v); } catch (e) { el.dataset.v = String(v); } }
+      // Con la Malla nativa encima nadie ve la animación: texto plano (al volver a la página se rearma solo)
+      if (el && H.classList.contains('nativo')) { el.textContent = (pre || '') + el.dataset.v + (suf || ''); el.dataset.nf = ''; return true; }
       return nfN.apply(this, arguments);
     };
     // Buscar una materia en la paleta: en la Malla nativa la enfoca la app.
@@ -1074,7 +892,7 @@
   }
 
   function iniciar() {
-    armarPestanas(); armarAjustes(); arrastreAjustes(); vigilarVentanas(); envolverLineas(); pintarFecha(); vigilarPersonalizar(); medirCabecera();
+    armarPestanas(); armarAjustes(); vigilarVentanas(); envolverLineas(); pintarFecha(); vigilarPersonalizar(); medirCabecera();
     // Un repintado al empezar para que las cifras animadas ya traigan su valor escrito (y la app lo reciba).
     if (NAT) { try { if (typeof window.renderMalla === 'function' && $('grid')) window.renderMalla(); else enviarEstado(); } catch (e) { enviarEstado(); } }
   }
