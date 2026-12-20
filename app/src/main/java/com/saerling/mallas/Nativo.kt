@@ -31,6 +31,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -681,8 +683,8 @@ fun Tarjeta(m0: Mat, pal: Pal, foco: Int, modifier: Modifier, onTap: () -> Unit,
         .semantics { contentDescription = "${m.n}, ${m.c} créditos, " + when (m.st) { "ok" -> "aprobada"; "failed" -> "reprobada"; "ready" -> "disponible"; "partial" -> "parcial"; else -> "bloqueada" } }
         .pointerInput(Unit) {
             // Solo mira dónde cae el dedo (no consume nada): de ahí sale la tinta al aprobar
-            androidx.compose.foundation.gestures.awaitEachGesture {
-                val d = androidx.compose.foundation.gestures.awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+            awaitEachGesture {
+                val d = awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial)
                 dedo.p = d.position; dedo.t = android.os.SystemClock.uptimeMillis()
             }
         }
