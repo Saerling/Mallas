@@ -446,9 +446,10 @@ private fun CuerpoRecorrido(pal: Pal, a: Acciones, i: Int) {
 // ---------- A / B: dos cajitas con la presión larga en miniatura ----------
 @Composable
 fun CajasAB(pal: Pal, sel: String?, onSel: (String) -> Unit) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        CajaAB("A", "Como antes: en la malla", sel == "A", pal, Modifier.weight(1f)) { onSel("A") }
-        CajaAB("B", "Como ahora: tarjeta flotante", sel == "B", pal, Modifier.weight(1f)) { onSel("B") }
+    // Las dos del mismo alto aunque una línea se parta en dos
+    Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        CajaAB("A", "Como antes: en la malla", sel == "A", pal, Modifier.weight(1f).fillMaxHeight()) { onSel("A") }
+        CajaAB("B", "Como ahora: tarjeta flotante", sel == "B", pal, Modifier.weight(1f).fillMaxHeight()) { onSel("B") }
     }
 }
 

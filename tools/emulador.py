@@ -90,8 +90,8 @@ if esperar(r'Qu[ée] estudias', 12):
         # Las dos cajitas animadas en bucle (A: la malla se atenúa y se trazan las líneas; B: sube la tarjeta flotante)
         rafaga('b06-ab', ['input', 'keyevent', '0'], [0.3, 0.9, 1.5, 2.1, 2.7, 3.3])
         open(f'{OUT}/recorrido-ab.txt', 'w').write('\n'.join(t for t, _ in nodos()))
-        if tocar(r'Opci[óo]n A'): time.sleep(0.5); foto('b07-elegida-a')
-        time.sleep(1.5); foto('b08-paso3')
+        if tocar(r'Opci[óo]n A'): time.sleep(0.35); subprocess.run(f'adb exec-out screencap -p > {OUT}/b07-elegida-a.png', shell=True)
+        time.sleep(0.6); foto('b08-paso3')
         for n in ['b09-paso4', 'b10-paso5', 'b11-paso6']:
             tocar(r'^Siguiente'); time.sleep(1.2); foto(n)
         tocar(r'^Empezar'); time.sleep(1.5)
