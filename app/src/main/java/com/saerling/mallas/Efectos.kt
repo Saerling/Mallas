@@ -1,6 +1,15 @@
 package com.saerling.mallas
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.height
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.flow.first
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Spring
@@ -106,3 +115,67 @@ fun FraseRueda(antes: String, valor: String, despues: String, size: Int, c: Colo
     BasicText(texto, modifier.clearAndSetSemantics { contentDescription = antes + valor + despues }, base,
         inlineContent = mapOf("cifra" to InlineTextContent(hueco) { Rueda(valor, cifra, Modifier.wrapContentWidth(Alignment.Start, unbounded = true)) }))
 }
+
+// =================================================================================================
+// Pulido (fase 19): lo mismo de siempre, con más cuidado. Nada nuevo a la vista.
+// =================================================================================================
+/** Filo de 1 px en oscuro: más claro arriba (como luz que cae) y casi nada abajo. */
+private val FILO_OSCURO = androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.085f), Color.White.copy(alpha = 0.03f), Color.White.copy(alpha = 0.015f)))
+/** Lo mismo para lo que flota (barra, búsqueda, hojas): un poco más de brillo arriba. */
+private val FILO_DOCK = androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.17f), Color.White.copy(alpha = 0.07f), Color.White.copy(alpha = 0.045f)))
+
+/** Borde de las tarjetas: en oscuro el filo con brillo arriba; en claro, el borde de siempre. */
+fun Modifier.filo(forma: androidx.compose.ui.graphics.Shape, pal: Pal): Modifier =
+    if (Est.dark) border(1.dp, FILO_OSCURO, forma) else border(1.dp, pal.border, forma)
+
+/** Borde de lo que flota encima (barra, búsqueda, hojas): en oscuro con un poco más de brillo arriba. */
+fun Modifier.filoDock(forma: androidx.compose.ui.graphics.Shape, pal: Pal): Modifier =
+    if (Est.dark) border(1.dp, FILO_DOCK, forma) else border(1.dp, pal.dockEdge, forma)
+
+/** Sombra muy suave para lo que flota, solo en claro (en negro no se vería). Va antes del recorte. */
+fun Modifier.sombra(forma: androidx.compose.ui.graphics.Shape): Modifier =
+    if (Est.dark) this else shadow(16.dp, forma, clip = false, ambientColor = Color.Black.copy(alpha = 0.10f), spotColor = Color.Black.copy(alpha = 0.16f))
+
+/** Lo que ya apareció una vez (cada pestaña escalona su contenido solo la primera vez que se abre). */
+val VISTOS = HashSet<String>()
+
+/**
+ * Aparición escalonada: la primera vez que se ve, sube 8 dp y se aclara, [orden] × 45 ms después de los anteriores.
+ * Solo opacidad y traslación en la capa (nunca bloquea el toque ni recompone); en el arranque espera a que la entrada se abra.
+ */
+@Composable
+fun Modifier.aparece(clave: String, orden: Int): Modifier {
+    val k = "$clave#$orden"
+    val primera = remember(k) { k !in VISTOS && !Est.reducido }
+    if (!primera) return this
+    val p = remember(k) { androidx.compose.animation.core.Animatable(0f) }
+    androidx.compose.runtime.LaunchedEffect(k) {
+        androidx.compose.runtime.snapshotFlow { Est.entradaFin }.first { it }
+        kotlinx.coroutines.delay(orden * 45L)
+        p.animateTo(1f, tween(460, easing = SALIDA))
+        VISTOS += k
+    }
+    return graphicsLayer { val v = p.value; alpha = v; translationY = (1f - v) * 8.dp.toPx() }
+}
+
+/**
+ * Cambio de tema sin salto: al cambiar el fondo, encima queda un velo del color anterior que se desvanece en 320 ms.
+ * Se lee al dibujar; con las animaciones quitadas, el cambio es directo.
+ */
+@Composable
+fun Modifier.veloTema(bg: Color): Modifier {
+    var antes by remember { androidx.compose.runtime.mutableStateOf(bg) }
+    val v = remember { androidx.compose.animation.core.Animatable(0f) }
+    var color by remember { androidx.compose.runtime.mutableStateOf(bg) }
+    androidx.compose.runtime.LaunchedEffect(bg) {
+        if (bg == antes) return@LaunchedEffect
+        color = antes; antes = bg
+        if (Est.reducido) return@LaunchedEffect
+        v.snapTo(1f); v.animateTo(0f, tween(340, easing = SALIDA))
+    }
+    return drawWithContent { drawContent(); val a = v.value; if (a > 0.001f) drawRect(color, alpha = a) }
+}
+
+/** Degradado del fondo hacia transparente: lo que pasa por debajo de una barra se desvanece en vez de cortarse. */
+fun Modifier.desvanece(bg: Color, alto: androidx.compose.ui.unit.Dp): Modifier =
+    height(alto).background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(bg, bg.copy(alpha = 0.6f * bg.alpha), Color.Transparent)))

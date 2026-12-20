@@ -277,9 +277,10 @@ val GeistMono = FontFamily(mono(400), mono(500), mono(600))
 val Serif = FontFamily(Font(R.font.instrument_serif, FontWeight.Normal, androidx.compose.ui.text.font.FontStyle.Normal),
     Font(R.font.instrument_serif_italic, FontWeight.Normal, androidx.compose.ui.text.font.FontStyle.Italic))
 
-fun ts(size: Int, w: Int = 400, c: Color, ls: Float = 0f, mono: Boolean = false, lh: Float = 0f, tnum: Boolean = false) = TextStyle(
+fun ts(size: Int, w: Int = 400, c: Color, ls: Float = 0f, mono: Boolean = false, lh: Float = 0f, tnum: Boolean = true) = TextStyle(
     fontFamily = if (mono) GeistMono else Geist, fontWeight = FontWeight(w), fontSize = size.sp, color = c,
     letterSpacing = ls.sp, lineHeight = if (lh > 0) lh.sp else androidx.compose.ui.unit.TextUnit.Unspecified,
+    // Cifras tabulares por defecto: los números no bailan al cambiar; en Geist además el 1 y el 0 se ven más limpios
     fontFeatureSettings = if (tnum) "tnum" else null)
 
 /** Título en serif; lo que va entre *asteriscos* sale en cursiva («Semestre *3*»). */
@@ -287,7 +288,8 @@ fun ts(size: Int, w: Int = 400, c: Color, ls: Float = 0f, mono: Boolean = false,
     val a = remember(text, md) { if (!md) androidx.compose.ui.text.AnnotatedString(text) else androidx.compose.ui.text.buildAnnotatedString {
         text.split('*').forEachIndexed { i, p -> if (i % 2 == 1) withStyle(androidx.compose.ui.text.SpanStyle(fontStyle = androidx.compose.ui.text.font.FontStyle.Italic)) { append(p) } else append(p) }
     } }
-    val st = TextStyle(fontFamily = Serif, fontSize = size.sp, color = c, letterSpacing = (-0.01f * size).sp,
+    // Los títulos grandes van un poco más juntos (la serif se ve más fina); los chicos casi sin cambio
+    val st = TextStyle(fontFamily = Serif, fontSize = size.sp, color = c, letterSpacing = ((if (size >= 28) -0.014f else -0.008f) * size).sp,
         lineHeight = if (lh > 0) lh.sp else (size * 1.15f).sp, textAlign = align ?: TextAlign.Unspecified)
     BasicText(a, modifier, st, maxLines = max, overflow = TextOverflow.Ellipsis)
 }
@@ -297,11 +299,14 @@ fun cursivaFinal(t: String): String { val s = t.replace("*", "").trim(); val i =
 @Composable fun T(text: String, style: TextStyle, modifier: Modifier = Modifier, max: Int = Int.MAX_VALUE, align: TextAlign? = null) =
     BasicText(text, modifier, style.let { if (align != null) it.copy(textAlign = align) else it }, maxLines = max, overflow = TextOverflow.Ellipsis)
 
-@Composable fun Eyebrow(text: String, c: Color, modifier: Modifier = Modifier) = T(text.uppercase(), ts(10, 500, c, 1.6f, mono = true), modifier, 1)
+@Composable fun Eyebrow(text: String, c: Color, modifier: Modifier = Modifier) = T(text.uppercase(), ts(10, 500, c, 1.2f, mono = true), modifier, 1)
 
 // Resortes con un poco de rebote, como en iOS
 val resorte = spring<Float>(dampingRatio = 0.82f, stiffness = 420f)
-val resortePop = spring<Float>(dampingRatio = 0.6f, stiffness = 700f)
+val resortePop = spring<Float>(dampingRatio = 0.7f, stiffness = 700f)
+
+private val SUELTA = spring<Float>(dampingRatio = 0.72f, stiffness = 620f)
+private val SUELTA2 = spring<Float>(dampingRatio = 0.75f, stiffness = 500f)
 
 // ---------- Iconos (trazos de 24×24) ----------
 private val iconCache = HashMap<String, ImageVector>()
@@ -337,10 +342,11 @@ object P {
 }
 
 /** Toque con respuesta: baja al presionar y vuelve con un pequeño rebote. */
-@Composable fun Modifier.toque(key: Any = Unit, enabled: Boolean = true, onLong: (() -> Unit)? = null, onTap: () -> Unit): Modifier {
+@Composable fun Modifier.toque(key: Any = Unit, enabled: Boolean = true, escala: Float = 0.97f, onLong: (() -> Unit)? = null, onTap: () -> Unit): Modifier {
     var down by remember { mutableStateOf(false) }
     // La escala se lee al dibujar (no al componer): presionar no recompone la tarjeta
-    val s = animateFloatAsState(if (down) 0.96f else 1f, if (down) tween(110) else resortePop, label = "toque")
+    // Baja rápido con curva de salida fuerte y vuelve con un resorte casi sin rebote
+    val s = animateFloatAsState(if (down) escala else 1f, if (down) tween(130, easing = SALIDA) else SUELTA, label = "toque")
     val hap = LocalHapticFeedback.current
     // Siempre la acción más reciente (si el mismo hueco pasa a mostrar otra materia, el toque va a la nueva)
     val tap by rememberUpdatedState(onTap)
@@ -376,7 +382,8 @@ fun Pantalla(a: Acciones) {
     val asentar by animateFloatAsState(if (Est.entradaFin || Est.reducido) 1f else 1.04f, spring(dampingRatio = 1f, stiffness = 300f), label = "asentar")
     // Cambio de pestaña con fundido de paso: la anterior se va rápido y la nueva entra con un leve ascenso (sin doble imagen)
     // Fondo del tema detrás del cambio de pestaña: sin destello de otro color (p. ej. con Nord)
-    Box(Modifier.fillMaxSize().background(paleta().bg)) {
+    val fondo = paleta().bg
+    Box(Modifier.fillMaxSize().background(fondo).veloTema(fondo)) {
     androidx.compose.animation.AnimatedContent(tab, Modifier.fillMaxSize().graphicsLayer { scaleX = asentar; scaleY = asentar }, transitionSpec = {
         (fadeIn(tween(220, delayMillis = 70)) + androidx.compose.animation.slideInVertically(tween(260, delayMillis = 70, easing = androidx.compose.animation.core.CubicBezierEasing(0.22f, 1f, 0.36f, 1f))) { it / 40 })
             .togetherWith(fadeOut(tween(90)))
@@ -395,7 +402,7 @@ fun Pantalla(a: Acciones) {
 
 /** Marco común: cabecera grande (fecha, título, carrera) que se encoge al bajar y barra compacta arriba. */
 @Composable
-fun Marco(m: Malla, a: Acciones, titulo: String, scroll: ScrollState = remember(titulo) { DESPLAZAMIENTOS.getOrPut(titulo) { ScrollState(0) } }, content: @Composable (ScrollState) -> Unit) {
+fun Marco(m: Malla, a: Acciones, titulo: String, scroll: ScrollState = remember(titulo) { DESPLAZAMIENTOS.getOrPut(titulo) { ScrollState(0) } }, escalonar: Boolean = true, content: @Composable (ScrollState) -> Unit) {
     val pal = paleta()
     val density = LocalDensity.current
     val yf = { scroll.value / density.density }
@@ -403,7 +410,7 @@ fun Marco(m: Malla, a: Acciones, titulo: String, scroll: ScrollState = remember(
     Box(Modifier.fillMaxSize().background(pal.bg)) {
         Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
             Spacer(Modifier.height(Est.top + 12.dp))
-            Column(Modifier.padding(horizontal = 18.dp)) {
+            Column(Modifier.padding(horizontal = 18.dp).aparece(titulo, 0)) {
                 Eyebrow(fecha(), pal.faint, Modifier.graphicsLayer { alpha = (1f - yf() / 40f).coerceIn(0f, 1f) })
                 Spacer(Modifier.height(6.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -439,16 +446,22 @@ fun Marco(m: Malla, a: Acciones, titulo: String, scroll: ScrollState = remember(
                 }
             }
             Spacer(Modifier.height(18.dp))
-            content(scroll)
+            if (escalonar) Column(Modifier.aparece(titulo, 1)) { content(scroll) } else content(scroll)
             Spacer(Modifier.height(Est.bottom + 150.dp))
         }
         // Barra superior compacta (aparece al bajar)
-        Box(Modifier.fillMaxWidth().height(Est.top + 50.dp).graphicsLayer { alpha = ((yf() - 56f) / 30f).coerceIn(0f, 1f) }.background(pal.bg.copy(alpha = 0.96f)).padding(top = Est.top)) {
-            T(titulo, ts(17, 600, pal.text, -0.4f), Modifier.align(Alignment.Center))
-            Box(Modifier.align(Alignment.CenterEnd).padding(end = 12.dp)) { if (compactaOn) Redondo(P.gear, pal, 46.dp, "Ajustes") { Est.drawer = true } }
-            Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(1.dp).background(pal.border))
+        // Lo que pasa por debajo se desvanece en un degradado (sin línea dura)
+        Column(Modifier.fillMaxWidth().graphicsLayer { alpha = ((yf() - 56f) / 30f).coerceIn(0f, 1f) }) {
+            Box(Modifier.fillMaxWidth().height(Est.top + 50.dp).background(pal.bg.copy(alpha = 0.96f)).padding(top = Est.top)) {
+                T(titulo, ts(17, 600, pal.text, -0.4f), Modifier.align(Alignment.Center))
+                Box(Modifier.align(Alignment.CenterEnd).padding(end = 12.dp)) { if (compactaOn) Redondo(P.gear, pal, 46.dp, "Ajustes") { Est.drawer = true } }
+            }
+            Box(Modifier.fillMaxWidth().desvanece(pal.bg.copy(alpha = 0.96f), 18.dp))
         }
-        if (!compactaOn) Box(Modifier.fillMaxWidth().height(Est.top).background(pal.bg))
+        if (!compactaOn) Column(Modifier.fillMaxWidth().graphicsLayer { alpha = (yf() / 12f).coerceIn(0f, 1f) }) {
+            Box(Modifier.fillMaxWidth().height(Est.top).background(pal.bg))
+            Box(Modifier.fillMaxWidth().desvanece(pal.bg, 14.dp))
+        }
     }
 }
 
@@ -457,25 +470,25 @@ fun PantallaMalla(m: Malla, a: Acciones) {
     val pal = paleta()
     // La malla de fondo no se oscurece: la vista de conexiones va en la tarjeta que sube desde abajo
     val sinFoco = remember(m) { relaciones(m, null) }
-    Marco(m, a, "Mallas") { scroll ->
+    Marco(m, a, "Mallas", escalonar = false) { scroll ->
         // Una frase en serif arriba, como «Hoy puedes gastar» en Plata
         val pctTxt = String.format(java.util.Locale("es", "CO"), "%.1f %%", m.pct.toDouble())
-        val fm = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 14.dp)
+        val fm = Modifier.aparece("Mallas", 1).padding(start = 20.dp, end = 20.dp, bottom = 16.dp)
         if (m.pct <= 0f) TS("Tu carrera *empieza* aquí", 30, pal.text, fm)
         else FraseRueda("Llevas ", pctTxt, " de tu carrera", 30, pal.text, fm)   // el porcentaje rueda al aprobar
         Column(Modifier.padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            m.kpis.chunked(2).forEach { fila ->
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            m.kpis.chunked(2).forEachIndexed { i, fila ->
+                Row(Modifier.aparece("Mallas", 2 + i), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     fila.forEach { k -> KpiCard(k, pal, Modifier.weight(1f)) }
                     if (fila.size == 1) Spacer(Modifier.weight(1f))
                 }
             }
-            Avance(m, pal, a)
+            Box(Modifier.aparece("Mallas", 4)) { Avance(m, pal, a) }
         }
         Spacer(Modifier.height(14.dp))
-        if (m.hint.isNotBlank() && Est.pista) T("Toca = aprobada · mantén presionado = conexiones · ⋮ = más opciones".uppercase(), ts(10, 500, pal.faint, 0.8f, true, 15f), Modifier.fillMaxWidth().padding(horizontal = 24.dp), align = TextAlign.Center)
+        if (m.hint.isNotBlank() && Est.pista) T("Toca = aprobada · mantén presionado = conexiones · ⋮ = más opciones".uppercase(), ts(10, 500, pal.faint, 0.8f, true, 16f), Modifier.aparece("Mallas", 5).fillMaxWidth().padding(horizontal = 24.dp), align = TextAlign.Center)
         Spacer(Modifier.height(10.dp))
-        Cuadricula(m, pal, sinFoco, a, scroll, irA = Est.foco)
+        Box(Modifier.aparece("Mallas", 5)) { Cuadricula(m, pal, sinFoco, a, scroll, irA = Est.foco) }
     }
 }
 
@@ -485,8 +498,8 @@ fun PantallaMalla(m: Malla, a: Acciones) {
 }
 
 @Composable fun KpiCard(k: Kpi, pal: Pal, modifier: Modifier) {
-    Column(modifier.clip(RoundedCornerShape(22.dp)).background(pal.surface).border(1.dp, if (Est.dark) Color.Transparent else pal.border, RoundedCornerShape(22.dp))
-        .padding(horizontal = 15.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(modifier.clip(FORMA_PANEL).background(pal.surface).filo(FORMA_PANEL, pal)
+        .padding(horizontal = 16.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Eyebrow(k.l, pal.faint)
         Rueda(k.v, ts(34, 600, pal.text, -1.6f, tnum = true))
         if (k.s.isNotBlank()) T(k.s.replace("Calculadora", "Promedio"), ts(12, 400, pal.dim, lh = 16f), max = 2)
@@ -494,8 +507,8 @@ fun PantallaMalla(m: Malla, a: Acciones) {
 }
 
 @Composable fun Avance(m: Malla, pal: Pal, a: Acciones) {
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(pal.surface)
-        .border(1.dp, if (Est.dark) Color.Transparent else pal.border, RoundedCornerShape(22.dp)).padding(15.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.fillMaxWidth().clip(FORMA_PANEL).background(pal.surface)
+        .filo(FORMA_PANEL, pal).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         T(m.total.uppercase(), ts(11, 500, pal.dim, 0.9f, true))
         T(m.perc.uppercase(), ts(11, 500, pal.text, 0.9f, true))
         val p by animateFloatAsState((m.pct / 100f).coerceIn(0f, 1f), spring(dampingRatio = 0.9f, stiffness = 120f), label = "avance")
@@ -698,7 +711,7 @@ fun Tarjeta(m0: Mat, pal: Pal, foco: Int, modifier: Modifier, onTap: () -> Unit,
         .clip(forma).drawBehind {
             drawRect(fondo)
             if (tinta.value >= 0.999f) drawRect(pal.ink)
-        }.border(if (foco > 0) 1.5.dp else 1.dp, borde, forma)) {
+        }.then(if (borde == Color.Transparent && Est.dark && !lleno) Modifier.filo(forma, pal) else Modifier.border(if (foco > 0) 1.5.dp else 1.dp, borde, forma))) {
         CuerpoTarjeta(m, k, pal, lleno)
         // Mientras la tinta crece, encima va la tarjeta ya aprobada recortada al círculo: cada letra se lee sobre su propio fondo
         if (animando) Box(Modifier.matchParentSize().clearAndSetSemantics { }.drawWithContent {
@@ -734,7 +747,7 @@ private fun CuerpoTarjeta(m: Mat, k: Color, pal: Pal, okC: Boolean) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(6.dp).clip(CircleShape).background(punto))
             Spacer(Modifier.width(6.dp))
-            T("${m.c} CRÉDITOS" + if (m.st == "failed") " · REPROBADA" else "", ts(10, 500, if (okC) texto.copy(alpha = 0.72f) else if (m.st == "failed") pal.alert else pal.dim, 1.2f, true), max = 1)
+            T("${m.c} CRÉDITOS" + if (m.st == "failed") " · REPROBADA" else "", ts(10, 500, if (okC) texto.copy(alpha = 0.72f) else if (m.st == "failed") pal.alert else pal.dim, 1.0f, true), max = 1)
         }
         if (m.lib.isNotBlank()) Box(Modifier.clip(RoundedCornerShape(10.dp)).background(if (okC) texto.copy(alpha = 0.14f) else pal.chip).padding(horizontal = 8.dp, vertical = 5.dp)) {
             T(m.lib, ts(11, 500, if (okC) texto else pal.dim), max = 2)
@@ -747,6 +760,10 @@ private fun CuerpoTarjeta(m: Mat, k: Color, pal: Pal, okC: Boolean) {
 }
 
 val FORMA_TARJETA = RoundedCornerShape(18.dp)
+val FORMA_HOJA = RoundedCornerShape(30.dp)
+val FORMA_GRUPO = RoundedCornerShape(20.dp)
+/** Paneles de 22 dp: con 16 dp de margen, lo de adentro (chips de 13 dp de alto medio) queda concéntrico. */
+val FORMA_PANEL = RoundedCornerShape(22.dp)
 /** Dónde y cuándo cayó el último dedo en una tarjeta (no es estado: no recompone). */
 class UltimoToque { var p = Offset.Unspecified; var t = 0L }
 /** Un solo manejador del hilo principal para los pequeños retrasos (no uno nuevo en cada toque). */
@@ -793,7 +810,7 @@ fun Capa(a: Acciones) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     BarraTabs(pal, Modifier.weight(1f)) { a.ir(it) }
                     Spacer(Modifier.width(8.dp))
-                    Box(Modifier.size(62.dp).clip(CircleShape).background(pal.dock).border(1.dp, pal.dockEdge, CircleShape)
+                    Box(Modifier.size(62.dp).sombra(CircleShape).clip(CircleShape).background(pal.dock).filoDock(CircleShape, pal)
                         .semantics { contentDescription = "Buscar materia, pestaña o acción"; role = Role.Button }
                         .toque { a.vibrar(8); a.js("mallasNativo.buscar()") }, contentAlignment = Alignment.Center) { Ico(P.buscar, pal.text, 22.dp, 2f) }
                 }
@@ -810,7 +827,7 @@ fun Capa(a: Acciones) {
             var ver by remember { mutableStateOf(false) }
             LaunchedEffect(Unit) { kotlinx.coroutines.delay(250); ver = true }
             AnimatedVisibility(ver, Modifier.align(Alignment.Center), enter = fadeIn(tween(200)) + androidx.compose.animation.scaleIn(tween(220), initialScale = 0.94f)) {
-                Row(Modifier.clip(CircleShape).background(pal.dock).border(1.dp, pal.dockEdge, CircleShape).padding(horizontal = 18.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.sombra(CircleShape).clip(CircleShape).background(pal.dock).filoDock(CircleShape, pal).padding(horizontal = 18.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(8.dp).clip(CircleShape).background(pal.live)); Spacer(Modifier.width(10.dp))
                     T("Cambiando de malla…", ts(13, 600, pal.text))
                 }
@@ -834,9 +851,11 @@ fun BarraTabs(pal: Pal, modifier: Modifier, ir: (String) -> Unit) {
     val base = LocalDensity.current
     val dens = remember(base) { androidx.compose.ui.unit.Density(base.density, min(base.fontScale, 1.15f)) }
     androidx.compose.runtime.CompositionLocalProvider(LocalDensity provides dens) {
-    androidx.compose.foundation.layout.BoxWithConstraints(modifier.height(62.dp).clip(CircleShape).background(pal.dock).border(1.dp, pal.dockEdge, CircleShape).padding(5.dp)) {
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier.height(62.dp).sombra(CircleShape).clip(CircleShape).background(pal.dock).filoDock(CircleShape, pal).padding(5.dp)) {
         val ancho = maxWidth / TABS.size
-        Box(Modifier.offset { IntOffset((ancho.toPx() * pos.value).roundToInt(), 0) }.width(ancho).fillMaxHeight().graphicsLayer { scaleX = estira.value }.clip(CircleShape).background(pal.text.copy(alpha = 0.1f)))
+        // La píldora lleva un brillo de 1 px arriba, como un vidrio con luz
+        val brillo = remember(pal.text) { androidx.compose.ui.graphics.Brush.verticalGradient(listOf(pal.text.copy(alpha = 0.16f), pal.text.copy(alpha = 0.02f))) }
+        Box(Modifier.offset { IntOffset((ancho.toPx() * pos.value).roundToInt(), 0) }.width(ancho).fillMaxHeight().graphicsLayer { scaleX = estira.value }.clip(CircleShape).background(pal.text.copy(alpha = 0.1f)).border(1.dp, brillo, CircleShape))
         Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
             TABS.forEach { (id, nombre) ->
                 val on = id == actual
@@ -856,7 +875,7 @@ fun BarraTabs(pal: Pal, modifier: Modifier, ir: (String) -> Unit) {
 
 @Composable
 fun MiniBarra(p: Prox, pal: Pal, onTap: () -> Unit) {
-    Row(Modifier.fillMaxWidth().height(58.dp).clip(RoundedCornerShape(22.dp)).background(pal.dock).border(1.dp, pal.dockEdge, RoundedCornerShape(22.dp))
+    Row(Modifier.fillMaxWidth().height(58.dp).sombra(FORMA_PANEL).clip(FORMA_PANEL).background(pal.dock).filoDock(FORMA_PANEL, pal)
         .semantics { contentDescription = "Próxima clase: ${p.nombre}, ${p.cuando}, ${p.hora}. Abre el horario"; role = Role.Button }
         .toque(onTap = onTap).padding(start = 8.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.width(50.dp).height(42.dp).clip(RoundedCornerShape(14.dp)).background(pal.ink), contentAlignment = Alignment.Center) { T(p.hora, ts(12, 600, pal.inkOn, mono = true)) }
@@ -897,12 +916,12 @@ fun HojaBase(visible: Boolean, pal: Pal, onCerrar: () -> Unit, conFondo: Boolean
     // La hoja nunca pasa del alto disponible: con letra grande o pantalla baja, lo de adentro se desplaza
     val altoMax = ((LocalView.current.height / LocalDensity.current.density).dp - Est.top - Est.bottom - 24.dp).coerceAtLeast(200.dp)
     Box(Modifier.fillMaxSize()) {
-        if (conFondo) AnimatedVisibility(visible, enter = fadeIn(tween(220)), exit = fadeOut(tween(200))) {
+        if (conFondo) AnimatedVisibility(visible, enter = fadeIn(tween(240, easing = SALIDA)), exit = fadeOut(tween(180))) {
             Box(Modifier.fillMaxSize().background(pal.scrim).pointerInput(Unit) { detectTapGestures { onCerrar() } })
         }
         AnimatedVisibility(visible, Modifier.align(Alignment.BottomCenter),
             enter = slideInVertically(spring(dampingRatio = 0.82f, stiffness = 360f)) { it } ,
-            exit = slideOutVertically(tween(200)) { it }) {
+            exit = slideOutVertically(tween(200, easing = androidx.compose.animation.core.FastOutLinearInEasing)) { it } + fadeOut(tween(200, delayMillis = 60))) {
             Box(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = Est.bottom + 8.dp).offset { IntOffset(0, dy.value.roundToInt()) }
                 .nestedScroll(anidado)
                 .pointerInput(Unit) {
@@ -915,7 +934,7 @@ fun HojaBase(visible: Boolean, pal: Pal, onCerrar: () -> Unit, conFondo: Boolean
                     }
                 }
                 .heightIn(max = altoMax)
-                .clip(RoundedCornerShape(30.dp)).background(pal.sheet).border(1.dp, pal.dockEdge, RoundedCornerShape(30.dp))) {
+                .sombra(FORMA_HOJA).clip(FORMA_HOJA).background(pal.sheet).filoDock(FORMA_HOJA, pal)) {
                 Column(Modifier.fillMaxWidth().padding(top = 10.dp)) {
                     Box(Modifier.align(Alignment.CenterHorizontally).width(38.dp).height(5.dp).clip(CircleShape).background(pal.border))
                     Spacer(Modifier.height(12.dp))
@@ -1120,7 +1139,7 @@ fun Ajustes(pal: Pal, a: Acciones) {
                             scope.launch { dx.snapTo((dx.value + d).coerceAtLeast(0f)) }
                         }
                     }
-                    .clip(RoundedCornerShape(topStart = 28.dp, bottomStart = 28.dp)).background(pal.sheet)
+                    .clip(RoundedCornerShape(topStart = 28.dp, bottomStart = 28.dp)).background(pal.sheet).veloTema(pal.sheet)
                     .verticalScroll(rememberScrollState()).padding(start = 18.dp, end = 18.dp, top = Est.top + 18.dp, bottom = Est.bottom + 22.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(48.dp).clip(RoundedCornerShape(15.dp)).background(pal.ink), contentAlignment = Alignment.Center) { Logo(pal.inkOn, 30.dp) }
@@ -1189,13 +1208,20 @@ fun Apariencia(pal: Pal, a: Acciones) {
 }
 
 @Composable fun Segmentos(ops: List<Pair<String, String>>, sel: String, pal: Pal, onSel: (String) -> Unit) {
-    Row(Modifier.fillMaxWidth().clip(CircleShape).background(pal.chip).padding(4.dp)) {
+    // Una sola píldora que se desliza a la opción elegida (se dibuja, no recompone); el texto cambia de color con ella
+    val i = ops.indexOfFirst { it.first == sel }.coerceAtLeast(0)
+    val pos = animateFloatAsState(i.toFloat(), spring(dampingRatio = 0.86f, stiffness = 480f), label = "seg")
+    val tinta = pal.ink
+    Row(Modifier.fillMaxWidth().clip(CircleShape).background(pal.chip).drawBehind {
+        val m = 4.dp.toPx(); val w = (size.width - 2 * m) / ops.size; val h = size.height - 2 * m
+        drawRoundRect(tinta, Offset(m + w * pos.value, m), androidx.compose.ui.geometry.Size(w, h), androidx.compose.ui.geometry.CornerRadius(h / 2))
+    }.padding(4.dp)) {
         ops.forEach { (id, t) ->
             val on = id == sel
-            val fondo by animateColorAsState(if (on) pal.ink else Color.Transparent, tween(180), label = "seg")
-            Box(Modifier.weight(1f).heightIn(min = 44.dp).clip(CircleShape).background(fondo)
+            val col by animateColorAsState(if (on) pal.inkOn else pal.dim, tween(200, easing = SALIDA), label = "segt")
+            Box(Modifier.weight(1f).heightIn(min = 44.dp).clip(CircleShape)
                 .semantics { role = Role.RadioButton; selected = on }.toque(id) { onSel(id) }, contentAlignment = Alignment.Center) {
-                T(t, ts(13, if (on) 600 else 500, if (on) pal.inkOn else pal.dim), max = 1)
+                T(t, ts(13, if (on) 600 else 500, col), max = 1)
             }
         }
     }
@@ -1204,7 +1230,9 @@ fun Apariencia(pal: Pal, a: Acciones) {
 @Composable fun Muestra(c: Color, nombre: String, on: Boolean, pal: Pal, bloqueada: Boolean, onTap: () -> Unit) {
     Column(Modifier.width(62.dp).semantics { contentDescription = nombre + if (bloqueada) ", se obtiene con un video" else ""; role = Role.RadioButton; selected = on }
         .toque(nombre, onTap = onTap).padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.size(44.dp).clip(CircleShape).border(if (on) 2.dp else 1.dp, if (on) pal.text else pal.border, CircleShape).padding(5.dp).clip(CircleShape).background(c),
+        val aro by animateColorAsState(if (on) pal.text else pal.border, tween(220, easing = SALIDA), label = "aro")
+        val dentro by animateFloatAsState(if (on) 0.92f else 1f, SUELTA2, label = "dentro")
+        Box(Modifier.size(44.dp).clip(CircleShape).border(if (on) 2.dp else 1.dp, aro, CircleShape).padding(5.dp).graphicsLayer { scaleX = dentro; scaleY = dentro }.clip(CircleShape).background(c),
             contentAlignment = Alignment.Center) {
             val marca = if (c.luminance() > 0.5f) Color(0xFF111111) else Color.White
             if (on) Ico(P.check, marca, 18.dp, 2.4f) else if (bloqueada) Ico("M9 7.5v9l7.5-4.5z", marca, 16.dp, 2f)
@@ -1218,11 +1246,12 @@ fun Apariencia(pal: Pal, a: Acciones) {
     Spacer(Modifier.height(22.dp))
     Eyebrow(t, pal.faint, Modifier.padding(start = 6.dp))
     Spacer(Modifier.height(8.dp))
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(pal.surface2)) { content() }
+    Column(Modifier.fillMaxWidth().clip(FORMA_GRUPO).background(pal.surface2).filo(FORMA_GRUPO, pal)) { content() }
 }
 
 @Composable fun Fila(ic: String, t: String, valor: String?, pal: Pal, flecha: Boolean = true, activa: Boolean = true, onTap: () -> Unit) {
-    Row(Modifier.fillMaxWidth().height(52.dp).then(if (activa) Modifier.semantics { role = Role.Button }.toque(t, onTap = onTap) else Modifier).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+    // Una fila de lado a lado apenas baja (0,985): se siente el toque sin que la lista entera parezca moverse
+    Row(Modifier.fillMaxWidth().height(52.dp).then(if (activa) Modifier.semantics { role = Role.Button }.toque(t, escala = 0.985f, onTap = onTap) else Modifier).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(30.dp).clip(RoundedCornerShape(10.dp)).background(pal.chip), contentAlignment = Alignment.Center) { Ico(ic, pal.text, 17.dp, 1.9f) }
         Spacer(Modifier.width(12.dp))
         T(t, ts(15, 500, pal.text, -0.15f), Modifier.weight(1f), max = 1)

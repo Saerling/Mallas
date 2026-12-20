@@ -147,8 +147,7 @@ fun sinTildes(s: String) = java.text.Normalizer.normalize(s, java.text.Normalize
 private const val BORRAR = "M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"
 
 @Composable fun Tarjeta2(pal: Pal, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(pal.surface)
-        .border(1.dp, if (Est.dark) Color.Transparent else pal.border, RoundedCornerShape(22.dp)).padding(16.dp)) { content() }
+    Column(modifier.fillMaxWidth().clip(FORMA_PANEL).background(pal.surface).filo(FORMA_PANEL, pal).padding(16.dp)) { content() }
 }
 
 /** Campo de texto con el estilo de la app; mientras escribes no lo pisa lo que vuelve de la página. */

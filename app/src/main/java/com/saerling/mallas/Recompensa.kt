@@ -136,8 +136,8 @@ fun VentanaRecompensa(pal: Pal, a: Acciones) {
             val n = if (Est.dark) NordOscuro else NordClaro
             // Con letra grande o pantalla baja, la ventana no se sale: se desplaza por dentro
             val altoMax = (androidx.compose.ui.platform.LocalView.current.height / androidx.compose.ui.platform.LocalDensity.current.density).dp - Est.top - Est.bottom - 24.dp
-            Column(Modifier.padding(horizontal = 18.dp).fillMaxWidth().heightIn(max = altoMax.coerceAtLeast(240.dp)).clip(RoundedCornerShape(32.dp)).background(pal.sheet)
-                .border(1.dp, pal.dockEdge, RoundedCornerShape(32.dp)).pointerInput(Unit) { detectTapGestures { } }
+            Column(Modifier.padding(horizontal = 18.dp).fillMaxWidth().heightIn(max = altoMax.coerceAtLeast(240.dp)).sombra(RoundedCornerShape(32.dp)).clip(RoundedCornerShape(32.dp)).background(pal.sheet)
+                .filoDock(RoundedCornerShape(32.dp), pal).pointerInput(Unit) { detectTapGestures { } }
                 .verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(20.dp)) {
                 // Vista previa del tema: así se vería tu malla
                 Box(Modifier.fillMaxWidth().height(150.dp).clip(RoundedCornerShape(22.dp)).background(n.bg).padding(14.dp)) {

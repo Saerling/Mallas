@@ -234,8 +234,8 @@ fun TarjetaInfo(tj: ITarjeta, pal: Pal, a: Acciones) {
             }
         } })
     }
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(if (tj.emerg) pal.alert.copy(alpha = 0.08f) else pal.surface)
-        .border(1.dp, if (tj.emerg) pal.alert.copy(alpha = 0.35f) else if (Est.dark) Color.Transparent else pal.border, RoundedCornerShape(22.dp)).padding(16.dp),
+    Column(Modifier.fillMaxWidth().clip(FORMA_PANEL).background(if (tj.emerg) pal.alert.copy(alpha = 0.08f) else pal.surface)
+        .then(if (tj.emerg) Modifier.border(1.dp, pal.alert.copy(alpha = 0.35f), FORMA_PANEL) else Modifier.filo(FORMA_PANEL, pal)).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
         tj.b.forEachIndexed { i, b -> key(i, b.k, b.id) {
             when (b.k) {
@@ -283,8 +283,9 @@ fun TarjetaInfo(tj: ITarjeta, pal: Pal, a: Acciones) {
 @Composable
 fun Esqueleto(pal: Pal) {
     val inf = androidx.compose.animation.core.rememberInfiniteTransition(label = "esq")
-    val a by inf.animateFloat(0.45f, 0.9f, androidx.compose.animation.core.infiniteRepeatable(tween(700), androidx.compose.animation.core.RepeatMode.Reverse), label = "esqa")
-    Column(Modifier.padding(horizontal = 14.dp).graphicsLayer { alpha = a }, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        listOf(210.dp, 300.dp, 160.dp).forEach { h -> Box(Modifier.fillMaxWidth().height(h).clip(RoundedCornerShape(24.dp)).background(pal.surface)) }
+    // Respira lento y sin golpes (curva senoidal), con la misma forma y filo que las tarjetas que vienen
+    val a = inf.animateFloat(0.5f, 0.9f, androidx.compose.animation.core.infiniteRepeatable(tween(900, easing = androidx.compose.animation.core.CubicBezierEasing(0.37f, 0f, 0.63f, 1f)), androidx.compose.animation.core.RepeatMode.Reverse), label = "esqa")
+    Column(Modifier.padding(horizontal = 14.dp).graphicsLayer { alpha = a.value }, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        listOf(210.dp, 300.dp, 160.dp).forEach { h -> Box(Modifier.fillMaxWidth().height(h).clip(FORMA_PANEL).background(pal.surface).filo(FORMA_PANEL, pal)) }
     }
 }
