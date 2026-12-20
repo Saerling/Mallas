@@ -193,8 +193,9 @@ private fun CuerpoBienvenida(pal: Pal, a: Acciones, lista: List<Carrera>) {
     LaunchedEffect(eligiendo) { if (eligiendo != null) { delay(9000); eligiendo = null } }
     val filtradas = remember(lista, q) { val t = sinTildes(q.trim()); if (t.isEmpty()) lista else lista.filter { sinTildes(it.n).contains(t) } }
     val nombre = { k: String? -> lista.firstOrNull { it.k == k }?.corto ?: "" }
-    // Atrás deshace lo último (la búsqueda, la segunda, la principal, el modo doble); sin nada que deshacer, cierra como siempre
-    androidx.activity.compose.BackHandler(enabled = eligiendo == null && (q.isNotEmpty() || doble)) {
+    // Atrás deshace lo último (la búsqueda, la segunda, la principal, el modo doble); sin nada que deshacer, cierra como siempre.
+    // Con el teclado abierto no se mete: el primer atrás solo lo esconde, como en cualquier app
+    androidx.activity.compose.BackHandler(enabled = eligiendo == null && !Est.kb && (q.isNotEmpty() || doble)) {
         when { q.isNotEmpty() -> q = ""; segunda != null -> segunda = null; principal != null -> principal = null; else -> modo = "una" }
     }
     Box(Modifier.fillMaxSize().background(pal.bg).grano(Est.dark).pointerInput(Unit) { detectTapGestures { } }) {
