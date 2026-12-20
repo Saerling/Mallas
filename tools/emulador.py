@@ -51,14 +51,19 @@ for rx in [r'Promedio,|\| Promedio [0-9]', r'Bloqueada', r'Plan', r'Lista']:
     if tocar(rx): time.sleep(1); foto('06x-' + re.sub(r'[^a-z]', '', rx.lower())[:10]); sh('shell', 'input', 'keyevent', '4'); time.sleep(1)
 sh('shell', 'input', 'swipe', '540', '700', '540', '1900', '300'); time.sleep(1)
 time.sleep(1.5); tocar(r'\| Ajustes$'); foto('07-ajustes')
+# Apariencia nativa: modo día, automático, un color, restablecer y de vuelta a noche
+tocar(r'^D[ií]a \|'); time.sleep(1.5); foto('07a-dia')
+tocar(r'^Autom[áa]tico \|'); time.sleep(1.5)
+tocar(r'^Azul \|'); time.sleep(1.5); foto('07a2-azul')
+tocar(r'^Restablecer colores'); time.sleep(1)
+tocar(r'^Noche \|'); time.sleep(1.5)
 tocar(r'Buscar actualizaciones'); time.sleep(0.6); foto('07b-buscando'); time.sleep(4); foto('07c-buscado')
-tocar(r'Versión'); time.sleep(0.5)
 tocar(r'Respaldo de tu avance'); foto('07d-respaldo')
 sh('shell', 'input', 'keyevent', '4'); time.sleep(1)
 tocar(r'\| Ajustes$'); time.sleep(1); tocar(r'Novedades'); time.sleep(2); foto('07e-novedades')
 sh('shell', 'input', 'keyevent', '4'); time.sleep(1.5)
 # Ventana con recompensa: tema Nord a cambio del video de prueba de Google
-asegurar(); esperar(r'\| Ajustes$'); tocar(r'\| Ajustes$'); time.sleep(1.5); tocar(r'Tema Nord'); foto('07f-ventana')
+asegurar(); esperar(r'\| Ajustes$'); tocar(r'\| Ajustes$'); time.sleep(1.5); tocar(r'\| Nord'); foto('07f-ventana')
 open(f'{OUT}/ventana.txt', 'w').write('\n'.join(t for t, _ in nodos()))
 if tocar(r'Ver video'):
     time.sleep(10); foto('07g-video'); time.sleep(32)

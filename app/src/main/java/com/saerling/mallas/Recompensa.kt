@@ -116,10 +116,10 @@ import kotlin.math.roundToInt
 // ---------- Ventana con recompensa: un tema extra a cambio de ver un video (anuncio opcional) ----------
 
 val NordOscuro = Pal(Color(0xFF2E3440), Color(0xFF3B4252), Color(0xFF434C5E), Color(0x14ECEFF4), Color(0x1AECEFF4), Color(0xFFECEFF4), Color(0xFFB7C0CF),
-    Color(0xFF8F9AAE), Color(0xFF88C0D0), Color(0xFF2E3440), Color(0xFFA3BE8C), Color(0xFFEBCB8B), Color(0xFFBF616A), Color(0xFF4C566A),
+    Color(0xFF9DA8BB), Color(0xFF88C0D0), Color(0xFF2E3440), Color(0xFFA3BE8C), Color(0xFFEBCB8B), Color(0xFFBF616A), Color(0xFF4C566A),
     Color(0xFF81A1C1), Color(0xFFBF616A), Color(0xFFEBCB8B), Color(0xFF8FBCBB), Color(0xF53B4252), Color(0x1AECEFF4), Color(0x8C1F232B), Color(0xFF3B4252))
 val NordClaro = Pal(Color(0xFFECEFF4), Color(0xFFF8F9FB), Color(0xFFE5E9F0), Color(0xFFE5E9F0), Color(0xFFD8DEE9), Color(0xFF2E3440), Color(0xFF4C566A),
-    Color(0xFF616E88), Color(0xFF5E81AC), Color(0xFFFFFFFF), Color(0xFF7E9C67), Color(0xFFD08770), Color(0xFFBF616A), Color(0xFFB4BCCB),
+    Color(0xFF616E88), Color(0xFF4C6E99), Color(0xFFFFFFFF), Color(0xFF7E9C67), Color(0xFFD08770), Color(0xFFBF616A), Color(0xFFB4BCCB),
     Color(0xFF5E81AC), Color(0xFFBF616A), Color(0xFFC9A24E), Color(0xFF6F9F9E), Color(0xF5ECEFF4), Color(0x142E3440), Color(0x472E3440), Color(0xFFECEFF4))
 
 /** Ventana grande y clara, con las dos opciones abajo del mismo tamaño. Sale sola una vez como mucho, y desde Ajustes cuando quieras. */
