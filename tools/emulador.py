@@ -32,8 +32,14 @@ def atras_si_hace_falta():
     # Atrás solo si algo quedó abierto encima (sin la barra de pestañas): en la Malla sola, atrás cierra la app
     if not buscar(r'\| Malla$'): sh('shell', 'input', 'keyevent', '4'); time.sleep(1)
 def asegurar():
+    # Si el sistema del emulador muestra «X isn't responding» (el launcher, no la app), se elige «Wait» y se sigue
+    foco = sh('shell', 'dumpsys', 'window', 'windows').split('mCurrentFocus', 1)[-1][:200]
+    if 'Not Responding' in foco or 'Application Error' in foco:
+        p = buscar(r'^Wait|^Esperar')
+        if p: print('aviso del sistema cerrado:', foco.strip()[:80]); sh('shell', 'input', 'tap', str(p[0]), str(p[1])); time.sleep(1.5)
+        foco = sh('shell', 'dumpsys', 'window', 'windows').split('mCurrentFocus', 1)[-1][:200]
     # Si la app quedó atrás (un «atrás» de más), se vuelve a abrir sin perder el recorrido
-    if 'com.saerling.mallas' not in sh('shell', 'dumpsys', 'window', 'windows').split('mCurrentFocus', 1)[-1][:200]:
+    if 'com.saerling.mallas' not in foco:
         sh('shell', 'am', 'start', '-n', 'com.saerling.mallas/.MainActivity'); time.sleep(5)
 def esperar(rx, t=15):
     for _ in range(t):
@@ -72,7 +78,7 @@ foto('01-arranque')
 # Portada del lab: elegir Ingeniería Química si aparece
 for _ in range(3):
     if buscar(r'créditos,'): break
-    entrar_quimica() or tocar(r'Ingenier[ií]a Qu[ií]mica') or tocar(r'Empezar|Comenzar|Continuar'); time.sleep(3)
+    asegurar(); entrar_quimica() or tocar(r'Ingenier[ií]a Qu[ií]mica') or tocar(r'Empezar|Comenzar|Continuar'); time.sleep(3)
 esperar(r'créditos,', 10)
 if tocar(r'Entrar a la malla'): time.sleep(2)
 foto('02-malla')
