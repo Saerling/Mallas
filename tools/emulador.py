@@ -123,7 +123,8 @@ asegurar(); esperar(r'(^|\| )Ajustes( \|)?\s*$'); tocar(r'(^|\| )Ajustes( \|)?\s
 # (el panel puede estar terminando de abrir y un solo deslizamiento a veces se queda corto)
 esperar(r'^Azul|\| Azul', 6)
 for _ in range(5):
-    if buscar(r'^Nord|\| Nord'): break
+    n = buscar(r'^Nord|\| Nord')
+    if n and 60 < n[0] < 1000: break   # de verdad en pantalla (fuera de ella también sale en el árbol)
     p = buscar(r'\| (Blanco|Azul|Esmeralda|Coral|[ÁA]mbar|Cian|Grafito)')
     if p: sh('shell', 'input', 'swipe', '900', str(p[1]), '150', str(p[1]), '500')
     time.sleep(1)
