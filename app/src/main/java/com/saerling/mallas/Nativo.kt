@@ -21,6 +21,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalView
@@ -612,6 +613,19 @@ fun PantallaMalla(m: Malla, a: Acciones) {
     }
 }
 
+/** De [a] a [b] pasando por la vertical [xm] (el hueco entre dos columnas), con codos redondeados de radio [rMax] como mucho. */
+fun codo(a: Offset, b: Offset, xm: Float, rMax: Float): Path {
+    val dy = b.y - a.y
+    if (abs(dy) < 1f) return Path().apply { moveTo(a.x, a.y); lineTo(b.x, b.y) }
+    val r = minOf(rMax, abs(dy) / 2f, abs(xm - a.x), abs(b.x - xm))
+    val sy = if (dy > 0f) 1f else -1f
+    val sa = if (xm >= a.x) 1f else -1f; val sb = if (b.x >= xm) 1f else -1f
+    return Path().apply {
+        moveTo(a.x, a.y); lineTo(xm - sa * r, a.y); cubicTo(xm, a.y, xm, a.y, xm, a.y + sy * r)
+        lineTo(xm, b.y - sy * r); cubicTo(xm, b.y, xm, b.y, xm + sb * r, b.y); lineTo(b.x, b.y)
+    }
+}
+
 /** Una línea de requisito ya armada (trazo, color, si es válida por otra vía y sus dos extremos). */
 class Linea(val path: Path, val col: Color, val dash: Boolean, val a: Offset, val b: Offset)
 
@@ -654,23 +668,62 @@ fun Cuadricula(m: Malla, pal: Pal, rel: Rel, a: Acciones, vs: ScrollState, irA: 
         if (Est.reducido) avanceA.snapTo(1f) else { avanceA.snapTo(0f); avanceA.animateTo(1f, tween(TRAZO_MS.toInt(), easing = androidx.compose.animation.core.LinearEasing)) }
     }
     val guiaId = if (Est.recorrido >= 0) materiaGuia(m) else null
+    // El recorrido no debe apuntar a un rectángulo viejo: al dejar de señalar (o al salir de la Malla) se olvida
+    androidx.compose.runtime.DisposableEffect(guiaId) { onDispose { Guia.r.remove("materia") } }
+    // Y si la materia de ejemplo queda fuera de la vista de lado (quien repite el recorrido con avance), se trae
+    LaunchedEffect(guiaId) {
+        val g = guiaId ?: return@LaunchedEffect
+        var b: Rect? = null
+        for (k in 0 until 20) { b = cajas[g]; if (b != null && hs.viewportSize > 0) break; kotlinx.coroutines.delay(50) }
+        val bb = b ?: return@LaunchedEffect
+        val pad = 14f * vista.resources.displayMetrics.density
+        if (bb.left < hs.value || bb.right > hs.value + hs.viewportSize)
+            hs.animateScrollTo((bb.left - pad).roundToInt().coerceIn(0, hs.maxValue), spring(dampingRatio = 0.92f, stiffness = 240f))
+    }
+    // Modo A: espacio extra a los lados para que la materia enfocada quede al centro aunque esté en la primera o la última columna
+    val lado0 = remember { Animatable(0f) }
+    val lado1 = remember { Animatable(0f) }
     // Al enfocar, la columna de la materia se trae al centro
     LaunchedEffect(irA) {
-        val f = irA ?: return@LaunchedEffect
-        val b = cajas[f] ?: return@LaunchedEffect
-        launch { hs.animateScrollTo((b.center.x - hs.viewportSize / 2f).roundToInt().coerceIn(0, hs.maxValue), spring(dampingRatio = 0.9f, stiffness = 200f)) }
+        val f = irA
+        if (f == null || Est.focoA != f) {
+            launch { lado0.animateTo(0f, spring(dampingRatio = 0.9f, stiffness = 200f)) }
+            launch { lado1.animateTo(0f, spring(dampingRatio = 0.9f, stiffness = 200f)) }
+        }
+        if (f == null) return@LaunchedEffect
+        // Si vienes de otra pestaña (la búsqueda, «Ver requisitos»), la malla recién se está midiendo: se espera un momento
+        var b0 = cajas[f]; var n = 0
+        while ((b0 == null || hs.viewportSize == 0) && n++ < 15) { kotlinx.coroutines.delay(40); b0 = cajas[f] }
+        val b = b0 ?: return@LaunchedEffect
+        if (Est.focoA == f && hs.viewportSize > 0) {
+            val vp = hs.viewportSize.toFloat(); val ancho = tamRaiz.width.toFloat()
+            val izq = max(0f, vp / 2f - b.center.x); val der = max(0f, b.center.x + vp / 2f - ancho)
+            // A la derecha crece de una (fuera de la vista, no mueve nada); a la izquierda se desliza
+            if (der >= lado1.value) lado1.snapTo(der) else launch { lado1.animateTo(der, spring(dampingRatio = 0.9f, stiffness = 200f)) }
+            launch { lado0.animateTo(izq, spring(dampingRatio = 0.9f, stiffness = 200f)) }
+            if (der > 0f) androidx.compose.runtime.withFrameNanos { }
+            launch { hs.animateScrollTo(if (izq > 0f) 0 else (b.center.x - vp / 2f).roundToInt().coerceIn(0, hs.maxValue), spring(dampingRatio = 0.9f, stiffness = 200f)) }
+        } else launch { hs.animateScrollTo((b.center.x - hs.viewportSize / 2f).roundToInt().coerceIn(0, hs.maxValue), spring(dampingRatio = 0.9f, stiffness = 200f)) }
         // En vertical, la tarjeta queda arriba de la hoja de foco (que tapa la mitad de abajo)
         val c = coords[f]
         if (c != null && c.isAttached) {
             val w = c.boundsInWindow(); val alto = vista.height.toFloat()
-            val arriba = alto * 0.14f; val abajo = alto * 0.36f
+            // En el modo A solo la barra «Listo» tapa abajo: basta con que la tarjeta quede a la vista
+            val arriba = alto * 0.14f; val abajo = alto * (if (Est.focoA == f) 0.7f else 0.36f)
             val d = when { w.top < arriba -> w.top - arriba; w.bottom > abajo -> min(w.bottom - abajo, w.top - arriba); else -> 0f }
             if (d != 0f) vs.animateScrollBy(d, spring(dampingRatio = 0.9f, stiffness = 200f))
         }
     }
     // La capa hace que desplazar de lado solo mueva la imagen ya dibujada (las líneas no se rehacen)
     // En el modo A, tocar un espacio vacío de la malla la devuelve a la normalidad
-    Row(Modifier.pointerInput(enFoco) { if (enFoco) detectTapGestures { Est.focoA = null } }.horizontalScroll(hs).graphicsLayer { }.onPlaced { r ->
+    Row(Modifier.pointerInput(enFoco) { if (enFoco) detectTapGestures { Est.focoA = null } }.horizontalScroll(hs)
+        .layout { me, c ->
+            // Los márgenes del modo A se leen solo al acomodar (no recomponen la malla en cada cuadro)
+            val l = lado0.value.roundToInt(); val r = lado1.value.roundToInt()
+            val p = me.measure(c)
+            layout(p.width + l + r, p.height) { p.place(l, 0) }
+        }
+        .graphicsLayer { }.onPlaced { r ->
             // Se vuelve a medir todo solo si la cuadrícula cambió de tamaño o es otra (cada tarjeta se mide sola)
             if (raiz !== r || r.size != tamRaiz) {
                 raiz = r; tamRaiz = r.size
@@ -696,9 +749,16 @@ fun Cuadricula(m: Malla, pal: Pal, rel: Rel, a: Acciones, vs: ScrollState, irA: 
                         val x1 = s.right; val y1 = s.center.y; val x2 = d.left; val y2 = d.center.y
                         val dx = max(50f, abs(x2 - x1) * 0.45f)
                         if (enFoco) {
-                            // Siempre desde la materia: hacia atrás a su requisito, hacia adelante a lo que abre (como la tarjeta flotante)
-                            val path = if (esIn) Path().apply { moveTo(x2, y2); cubicTo(x2 - dx, y2, x1 + dx, y1, x1, y1) }
-                                       else Path().apply { moveTo(x1, y1); cubicTo(x1 + dx, y1, x2 - dx, y2, x2, y2) }
+                            // Siempre desde la materia: hacia atrás a su requisito, hacia adelante a lo que abre (como la tarjeta flotante).
+                            // Entre columnas vecinas el hueco es de 12 dp: la línea baja por el medio del hueco con codos redondeados
+                            // (como un mapa de metro) en vez de una curva que se esconde detrás de las tarjetas.
+                            val vecina = x2 > x1 && abs((colDe[if (esIn) rid else t.id] ?: fc) - fc) == 1
+                            val path = when {
+                                vecina && esIn -> codo(Offset(x2, y2), Offset(x1, y1), (x1 + x2) / 2f, 6.dp.toPx())
+                                vecina -> codo(Offset(x1, y1), Offset(x2, y2), (x1 + x2) / 2f, 6.dp.toPx())
+                                esIn -> Path().apply { moveTo(x2, y2); cubicTo(x2 - dx, y2, x1 + dx, y1, x1, y1) }
+                                else -> Path().apply { moveTo(x1, y1); cubicTo(x1 + dx, y1, x2 - dx, y2, x2, y2) }
+                            }
                             val pm = androidx.compose.ui.graphics.PathMeasure().apply { setPath(path, false) }
                             val otra = if (esIn) rid else t.id
                             val ret = min(((abs((colDe[otra] ?: fc) - fc)).coerceAtLeast(1) - 1) * 55f, 200f)

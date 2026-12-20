@@ -193,6 +193,10 @@ private fun CuerpoBienvenida(pal: Pal, a: Acciones, lista: List<Carrera>) {
     LaunchedEffect(eligiendo) { if (eligiendo != null) { delay(9000); eligiendo = null } }
     val filtradas = remember(lista, q) { val t = sinTildes(q.trim()); if (t.isEmpty()) lista else lista.filter { sinTildes(it.n).contains(t) } }
     val nombre = { k: String? -> lista.firstOrNull { it.k == k }?.corto ?: "" }
+    // Atrás deshace lo último (la búsqueda, la segunda, la principal, el modo doble); sin nada que deshacer, cierra como siempre
+    androidx.activity.compose.BackHandler(enabled = eligiendo == null && (q.isNotEmpty() || doble)) {
+        when { q.isNotEmpty() -> q = ""; segunda != null -> segunda = null; principal != null -> principal = null; else -> modo = "una" }
+    }
     Box(Modifier.fillMaxSize().background(pal.bg).grano(Est.dark).pointerInput(Unit) { detectTapGestures { } }) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).reticula(pal).padding(horizontal = 18.dp)) {
             Spacer(Modifier.height(Est.top + 26.dp))
@@ -362,7 +366,9 @@ private fun CuerpoRecorrido(pal: Pal, a: Acciones, i: Int) {
         val b = p.bajar
         if (b == null) { if (sc.value != 0) sc.animateScrollTo(0, spring(dampingRatio = 0.92f, stiffness = 240f)); return@LaunchedEffect }
         var r: Rect? = null
-        for (k in 0 until 30) { r = Guia.r["materia"]; if (r != null) break; delay(60) }
+        // Espera a que la materia de ejemplo esté medida y a que el velo sepa su propio tamaño (si no, bajaría de más)
+        for (k in 0 until 30) { r = Guia.r["materia"]; if (r != null && tam.height > 0) break; delay(60) }
+        if (tam.height <= 0) return@LaunchedEffect
         val rr = r ?: return@LaunchedEffect
         val d = rr.top - origen.y - tam.height * b
         if (abs(d) > 4f) sc.animateScrollBy(d, spring(dampingRatio = 0.92f, stiffness = 240f))
@@ -460,7 +466,10 @@ private fun CajaAB(letra: String, linea: String, on: Boolean, pal: Pal, modifier
     Column(modifier.clip(FORMA_PANEL).background(pal.surface).border(grosor, borde, FORMA_PANEL)
         .semantics { contentDescription = "Opción $letra: $linea"; role = Role.RadioButton; selected = on }
         .toque("ab$letra", escala = 0.97f, onTap = onTap).padding(8.dp)) {
-        Box(Modifier.fillMaxWidth().height(120.dp).clip(RoundedCornerShape(15.dp)).background(pal.bg)) { if (letra == "A") MiniA(pal) else MiniB(pal) }
+        // En pantallas bajas o con letra grande las miniaturas encogen, para que la tarjeta no tape la materia señalada
+        val cfg = androidx.compose.ui.platform.LocalConfiguration.current
+        val altoMini = if (cfg.screenHeightDp < 720 || cfg.fontScale > 1.15f) 92.dp else 120.dp
+        Box(Modifier.fillMaxWidth().height(altoMini).clip(RoundedCornerShape(15.dp)).background(pal.bg)) { if (letra == "A") MiniA(pal) else MiniB(pal) }
         Spacer(Modifier.height(8.dp))
         Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             TS("*$letra*", 26, pal.text)
@@ -517,6 +526,8 @@ private fun MiniA(pal: Pal) {
                 val esc = if (esFoco) 1f - 0.06f * hund + 0.05f * pres else 1f
                 val rs = Rect(r.center - Offset(r.width * esc / 2, r.height * esc / 2), Size(r.width * esc, r.height * esc))
                 drawRoundRect(if (esFoco) pal.surface2 else pal.surface, rs.topLeft, rs.size, rr, alpha = alfa)
+                // En Día (y Nord claro) la tarjeta casi se confunde con el fondo: un filo tenue la dibuja
+                if (pal.bg.luminance() > 0.5f) drawRoundRect(pal.text.copy(alpha = 0.13f), rs.topLeft, rs.size, rr, style = Stroke(1.dp.toPx()), alpha = alfa)
                 val bc = when { esReq -> pal.late; esAbre -> pal.text; esFoco -> pal.text.copy(alpha = 0.6f); else -> null }
                 if (bc != null) drawRoundRect(bc, rs.topLeft, rs.size, rr, style = borde, alpha = pres)
                 // Rayita de texto dentro de cada tarjeta
@@ -558,6 +569,7 @@ private fun MiniB(pal: Pal) {
                 val esc = if (esFoco) 1f - 0.06f * hund else 1f
                 val rs = Rect(r.center - Offset(r.width * esc / 2, r.height * esc / 2), Size(r.width * esc, r.height * esc))
                 drawRoundRect(pal.surface, rs.topLeft, rs.size, rr)
+                if (pal.bg.luminance() > 0.5f) drawRoundRect(pal.text.copy(alpha = 0.13f), rs.topLeft, rs.size, rr, style = Stroke(1.dp.toPx()))
                 drawRoundRect(pal.text.copy(alpha = 0.22f), Offset(rs.left + 5.dp.toPx(), rs.center.y - 1.5.dp.toPx()), Size(rs.width * 0.55f, 3.dp.toPx()), CornerRadius(2f))
             }
             val dedo = rampa(u, 0.1f, 0.16f) * (1f - rampa(u, 0.26f, 0.36f))

@@ -232,6 +232,7 @@ class MainActivity : ComponentActivity() {
             }
             override fun presion(m: String) {
                 val v = if (m == "A") "A" else "B"
+                presionHasta = SystemClock.uptimeMillis() + 2000   // un estado viejo que ya venía en camino no la devuelve
                 Est.presionModo = v; Est.foco = null; Est.focoA = null
                 getSharedPreferences("mallas", MODE_PRIVATE).edit().putString("presion_modo", v).apply()
                 // También en la página (clave mallas_*): así viaja con el respaldo
@@ -625,13 +626,14 @@ class MainActivity : ComponentActivity() {
     }
 
     private var recorridoProgramado = false
+    private var presionHasta = 0L
     /** Primera vez: «¿Qué estudias?» mientras la página está en su portada; al elegir, la Malla y luego el recorrido. */
     private fun primeraVez(m: Malla) {
         val p = getSharedPreferences("mallas", MODE_PRIVATE)
         // Presión larga: lo que diga la página (p. ej. un respaldo importado) manda; si no lo sabe, se le cuenta
         val pm = m.presion
         if (pm == "A" || pm == "B") {
-            if (pm != Est.presionModo) { Est.presionModo = pm; Est.foco = null; Est.focoA = null; p.edit().putString("presion_modo", pm).apply() }
+            if (pm != Est.presionModo && SystemClock.uptimeMillis() > presionHasta) { Est.presionModo = pm; Est.foco = null; Est.focoA = null; p.edit().putString("presion_modo", pm).apply() }
         } else if (p.contains("presion_modo"))
             web.evaluateJavascript("window.mallasNativo && mallasNativo.pref && mallasNativo.pref('mallas_presion', ${JSONObject.quote(Est.presionModo)})", null)
         if (Est.recargando) return
