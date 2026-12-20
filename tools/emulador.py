@@ -72,6 +72,8 @@ def entrar_quimica():
         elif y0 is not None and re.search(r'Entrar', t) and b[1] > y0 and b[2] > b[0]:
             sh('shell', 'input', 'tap', str((b[0] + b[2]) // 2), str((b[1] + b[3]) // 2)); return True
     return False
+# El emulador a veces muestra «Pixel Launcher isn't responding» y tapa todo (el árbol sale vacío): se ocultan esos avisos del sistema
+sh('shell', 'settings', 'put', 'global', 'hide_error_dialogs', '1')
 sh('shell', 'am', 'start', '-n', 'com.saerling.mallas/.MainActivity')
 ensenar('00-entrada'); time.sleep(5)
 foto('01-arranque')
