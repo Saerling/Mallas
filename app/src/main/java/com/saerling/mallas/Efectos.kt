@@ -36,6 +36,9 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -169,13 +172,33 @@ fun Modifier.veloTema(bg: Color): Modifier {
     var antes by remember { androidx.compose.runtime.mutableStateOf(bg) }
     val v = remember { androidx.compose.animation.core.Animatable(0f) }
     var color by remember { androidx.compose.runtime.mutableStateOf(bg) }
+    // Fase 21: si el cambio vino de tocar Noche o Día, el tema nuevo se abre en un círculo desde el dedo (de ArsNova)
+    val enVentana = remember { floatArrayOf(0f, 0f) }
+    var centro by remember { androidx.compose.runtime.mutableStateOf(androidx.compose.ui.geometry.Offset.Unspecified) }
+    val vista = androidx.compose.ui.platform.LocalView.current
     androidx.compose.runtime.LaunchedEffect(bg) {
         if (bg == antes) return@LaunchedEffect
         color = antes; antes = bg
         if (Est.reducido) return@LaunchedEffect
-        v.snapTo(1f); v.animateTo(0f, tween(340, easing = SALIDA))
+        val o = OrigenTema.p
+        val reciente = android.os.SystemClock.uptimeMillis() - OrigenTema.t < 4000
+        centro = if (reciente && o != androidx.compose.ui.geometry.Offset.Unspecified) androidx.compose.ui.geometry.Offset(o.x - enVentana[0], o.y - enVentana[1]) else androidx.compose.ui.geometry.Offset.Unspecified
+        Frecuencia.pulso(vista, 650)
+        v.snapTo(1f)
+        if (centro != androidx.compose.ui.geometry.Offset.Unspecified) v.animateTo(0f, tween(520, easing = SALIDA)) else v.animateTo(0f, tween(340, easing = SALIDA))
     }
-    return drawWithContent { drawContent(); val a = v.value; if (a > 0.001f) drawRect(color, alpha = a) }
+    return this.onGloballyPositioned { val q = it.positionInWindow(); enVentana[0] = q.x; enVentana[1] = q.y }.drawWithContent {
+        drawContent(); val a = v.value
+        if (a <= 0.001f) return@drawWithContent
+        val c = centro
+        if (c == androidx.compose.ui.geometry.Offset.Unspecified) { drawRect(color, alpha = a); return@drawWithContent }
+        // El color anterior queda fuera de un círculo que crece hasta la esquina más lejana
+        val lejos = maxOf(c.getDistance(), (c - androidx.compose.ui.geometry.Offset(size.width, 0f)).getDistance(),
+            (c - androidx.compose.ui.geometry.Offset(0f, size.height)).getDistance(), (c - androidx.compose.ui.geometry.Offset(size.width, size.height)).getDistance())
+        val r = lejos * (1f - a)
+        val agujero = androidx.compose.ui.graphics.Path().apply { addOval(androidx.compose.ui.geometry.Rect(c, r)) }
+        clipPath(agujero, androidx.compose.ui.graphics.ClipOp.Difference) { this@drawWithContent.drawRect(color) }
+    }
 }
 
 /** Degradado del fondo hacia transparente: lo que pasa por debajo de una barra se desvanece en vez de cortarse.

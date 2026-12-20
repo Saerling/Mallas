@@ -223,7 +223,7 @@ fun PantallaHorario(m: Malla, a: Acciones) {
                     }
                 } else if (h.busq.isEmpty()) T("Nada con ese nombre en la malla, las agrupaciones o la libre elección que ya cargaste.", ts(13, 400, pal.dim, lh = 18f))
                 h.busq.forEach { b ->
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).toque(b.id) { foco.clearFocus(); busca = ""; a.vibrar(8); a.js("mallasNativo.hor.agregar(${q(b.id)})") }
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).toque(b.id) { foco.clearFocus(); busca = ""; Tacto.tic(); a.js("mallasNativo.hor.agregar(${q(b.id)})") }
                         .padding(vertical = 11.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             T(b.nombre, ts(14, 500, pal.text), max = 2)
@@ -325,13 +325,13 @@ fun MateriaHorario(mt: HorMat, h: Hor, pal: Pal, a: Acciones) {
                 }
                 when {
                     mt.err.isNotBlank() && mt.grupos.isEmpty() -> Column {
+                        LaunchedEffect(mt.err) { Tacto.rechazar() }   // la háptica de error, una vez por fallo
                         T("No pude consultar el SIA: ${mt.err}", ts(13, 500, pal.alert, lh = 18f))
                         Spacer(Modifier.height(8.dp)); Chip("Reintentar", pal) { a.js("mallasNativo.hor.reintentar(${q(mt.codigo)})") }
                     }
                     mt.cargando -> Row(verticalAlignment = Alignment.CenterVertically) {
-                        val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "carga")
-                        val al by t.animateFloat(0.3f, 1f, androidx.compose.animation.core.infiniteRepeatable(tween(700), androidx.compose.animation.core.RepeatMode.Reverse), label = "al")
-                        Box(Modifier.size(8.dp).graphicsLayer { alpha = al }.clip(CircleShape).background(pal.text))
+                        // Doce radios de iOS (de Rutas) en el mismo sitio: la caja sigue midiendo 8 dp y el texto no se corre
+                        Cargador12(pal.text, Modifier.size(8.dp))
                         Spacer(Modifier.width(10.dp))
                         T("Consultando el SIA… la primera vez puede tardar hasta 45 s.", ts(13, 400, pal.dim, lh = 18f))
                     }
@@ -355,7 +355,7 @@ fun MateriaHorario(mt: HorMat, h: Hor, pal: Pal, a: Acciones) {
 fun GrupoFila(code: String, g: HorGrupo, pal: Pal, a: Acciones) {
     val lleno = g.cupos == 0
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (g.enHor) pal.ink else pal.surface2)
-        .toque(g.key + g.enHor, enabled = !g.sinHorario) { a.vibrar(8); a.js("mallasNativo.hor.grupo(${q(code)}, ${g.i}, ${q(g.key)})") }.padding(12.dp), verticalAlignment = Alignment.Top) {
+        .toque(g.key + g.enHor, enabled = !g.sinHorario) { Tacto.tic(); a.js("mallasNativo.hor.grupo(${q(code)}, ${g.i}, ${q(g.key)})") }.padding(12.dp), verticalAlignment = Alignment.Top) {
         val tc = if (g.enHor) pal.inkOn else pal.text
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -457,9 +457,7 @@ fun PantallaLibre(m: Malla, a: Acciones) {
             }
             if (l.estado.isNotBlank() && !l.cargando) T(l.estado, ts(12, 400, pal.faint, lh = 17f), Modifier.padding(horizontal = 4.dp))
             if (l.cargando) Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "lib")
-                val al by t.animateFloat(0.3f, 1f, androidx.compose.animation.core.infiniteRepeatable(tween(700), androidx.compose.animation.core.RepeatMode.Reverse), label = "al")
-                Box(Modifier.size(8.dp).graphicsLayer { alpha = al }.clip(CircleShape).background(pal.text))
+                Cargador12(pal.text, Modifier.size(8.dp))
                 Spacer(Modifier.width(10.dp))
                 T("Consultando el catálogo del SIA… la primera vez puede tardar.", ts(13, 400, pal.dim))
             }

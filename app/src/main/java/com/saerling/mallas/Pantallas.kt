@@ -180,18 +180,25 @@ private const val BORRAR = "M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2
 }
 
 @Composable fun Interruptor(on: Boolean, pal: Pal, desc: String, onTap: () -> Unit) {
-    val x by animateDpAsState(if (on) 22.dp else 2.dp, spring(dampingRatio = 0.7f, stiffness = 500f), label = "int")
+    val x = animateFloatAsState(if (on) 1f else 0f, Mov.seleccionar, label = "int")
+    // Al poner el dedo, la bolita se estira 1,25× hacia el lado al que va (como en iOS) y al soltar se desliza y recupera su forma
+    var pr by remember { mutableStateOf(false) }
+    val estira = animateFloatAsState(if (pr && !Est.reducido) 1f else 0f, spring(dampingRatio = 0.8f, stiffness = 700f), label = "intest")
     val bg by animateColorAsState(if (on) pal.live else pal.surface2, tween(180), label = "intbg")
     // Zona de toque de 48 dp alrededor del interruptor de 50 × 30
-    Box(Modifier.size(width = 56.dp, height = 48.dp).semantics { contentDescription = desc; role = Role.Switch }.toque(onTap = onTap), contentAlignment = Alignment.Center) {
-        Box(Modifier.size(width = 50.dp, height = 30.dp).clip(CircleShape).background(bg)) {
-            Box(Modifier.offset { IntOffset(x.roundToPx(), 2.dp.roundToPx()) }.size(26.dp).clip(CircleShape).background(Color.White))
-        }
+    Box(Modifier.size(width = 56.dp, height = 48.dp).semantics { contentDescription = desc; role = Role.Switch }
+        .toque(alPresionar = { pr = it }) { Tacto.alternar(!on); onTap() }, contentAlignment = Alignment.Center) {
+        Box(Modifier.size(width = 50.dp, height = 30.dp).clip(CircleShape).background(bg).drawBehind {
+            val m = 2.dp.toPx(); val d = 26.dp.toPx(); val extra = d * 0.25f * estira.value
+            val v = x.value; val viaje = size.width - 2 * m - d
+            val izq = m + viaje * v - extra * v
+            drawRoundRect(Color.White, androidx.compose.ui.geometry.Offset(izq, m), androidx.compose.ui.geometry.Size(d + extra, d), androidx.compose.ui.geometry.CornerRadius(d / 2f))
+        })
     }
 }
 
 @Composable fun Chip(t: String, pal: Pal, on: Boolean = false, modifier: Modifier = Modifier, onTap: () -> Unit) {
-    Box(modifier.heightIn(min = 46.dp).clip(CircleShape).background(if (on) pal.ink else pal.chip).toque(t, onTap = onTap).padding(horizontal = 14.dp, vertical = 12.dp),
+    Box(modifier.heightIn(min = 46.dp).clip(CircleShape).background(if (on) pal.ink else pal.chip).toque(t) { Tacto.tic(); onTap() }.padding(horizontal = 14.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center) { T(t, ts(13, 500, if (on) pal.inkOn else pal.text), max = 1) }
 }
 
@@ -253,7 +260,7 @@ fun PantallaPromedio(m: Malla, a: Acciones) {
             }
             // Semestres
             c.sems.forEachIndexed { i, s -> key(s.id) { SemestreCalc(i, s, pal, a) } }
-            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(pal.ink).toque { a.vibrar(8); a.js("mallasNativo.calc.addSem()") }.padding(vertical = 17.dp),
+            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(pal.ink).toque { Tacto.tic(); a.js("mallasNativo.calc.addSem()") }.padding(vertical = 17.dp),
                 contentAlignment = Alignment.Center) { T("Añadir semestre", ts(15, 600, pal.inkOn)) }
             if (c.sems.isEmpty()) T("Agrega tus semestres y sus notas: el PAPA se calcula solo y las materias con nota aprobatoria quedan aprobadas en la malla.",
                 ts(13, 400, pal.dim, lh = 19f), Modifier.padding(horizontal = 6.dp, vertical = 4.dp), align = TextAlign.Center)

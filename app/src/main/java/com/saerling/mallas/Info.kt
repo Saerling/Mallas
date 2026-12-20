@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableLongStateOf
@@ -93,7 +94,10 @@ private fun col(hex: String, def: Color) = colorDe(hex) ?: def
 fun PantallaInfo(m: Malla, a: Acciones) {
     val pal = paleta(); val inf = m.info
     Marco(m, a, "Info") {
-        if (inf == null) { Esqueleto(pal); return@Marco }
+        // El esqueleto se disuelve mientras las tarjetas reales aparecen en el mismo sitio (doble fundido, como el Placeholder de Lawnchair)
+        androidx.compose.animation.Crossfade(inf == null, animationSpec = tween(320, easing = SALIDA), label = "esqueleto") { cargando ->
+        val inf = m.info
+        if (cargando || inf == null) { Esqueleto(pal); return@Crossfade }
         // Si la tarjeta pedida no existe, el pedido se olvida para no desplazar luego por sorpresa
         LaunchedEffect(Est.anclaN) { kotlinx.coroutines.delay(1500); Est.ancla = null }
         Column(Modifier.padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -106,6 +110,7 @@ fun PantallaInfo(m: Malla, a: Acciones) {
                 LaunchedEffect(Est.anclaN) { if (Est.ancla == tj.id) { kotlinx.coroutines.delay(320); req.bringIntoView(androidx.compose.ui.geometry.Rect(0f, -120f, 1f, alto + 600f)); Est.ancla = null } }
                 Box(Modifier.bringIntoViewRequester(req).onSizeChanged { alto = it.height }) { TarjetaInfo(tj, pal, a) }
             } }
+        }
         }
     }
 }
@@ -124,7 +129,7 @@ fun Semestre(h: IHero, pal: Pal) {
         Row { T("SEM 1", ts(9, 500, pal.faint, 0.8f, true)); Spacer(Modifier.weight(1f)); T("SEM ${h.wk.size}", ts(9, 500, pal.faint, 0.8f, true)) }
         Spacer(Modifier.height(8.dp))
         val p by animateFloatAsState(h.pct / 100f, spring(dampingRatio = 0.9f, stiffness = 120f), label = "sem")
-        Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(pal.surface2)) { Box(Modifier.fillMaxWidth(p.coerceIn(0.01f, 1f)).fillMaxHeight().clip(CircleShape).background(pal.late)) }
+        Box(Modifier.fillMaxWidth().height(6.dp).haloPunta(pal.late) { p }) { Box(Modifier.fillMaxSize().clip(CircleShape).background(pal.surface2)) { Box(Modifier.fillMaxWidth(p.coerceIn(0.01f, 1f)).fillMaxHeight().clip(CircleShape).background(pal.late)) } }
         T("${"%.1f".format(h.pct).replace('.', ',')} % del semestre transcurrido", ts(11, 500, pal.dim), Modifier.padding(top = 6.dp))
         Spacer(Modifier.height(16.dp))
         Eyebrow(h.lbl, pal.late)
@@ -282,10 +287,10 @@ fun TarjetaInfo(tj: ITarjeta, pal: Pal, a: Acciones) {
 /** Mientras llega Info: bloques con la forma de las tarjetas que respiran (en vez de «Cargando…»). */
 @Composable
 fun Esqueleto(pal: Pal) {
-    val inf = androidx.compose.animation.core.rememberInfiniteTransition(label = "esq")
-    // Respira lento y sin golpes (curva senoidal), con la misma forma y filo que las tarjetas que vienen
-    val a = inf.animateFloat(0.5f, 0.9f, androidx.compose.animation.core.infiniteRepeatable(tween(900, easing = androidx.compose.animation.core.CubicBezierEasing(0.37f, 0f, 0.63f, 1f)), androidx.compose.animation.core.RepeatMode.Reverse), label = "esqa")
-    Column(Modifier.padding(horizontal = 14.dp).graphicsLayer { alpha = a.value }, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    // Respira lento y sin golpes (senoidal, 1,8 s ida y vuelta), con la misma forma y filo que las tarjetas que vienen.
+    // Con una hoja o Ajustes encima, o con las animaciones quitadas, se queda quieto
+    val t = bucle(Est.vivo, 1800)
+    Column(Modifier.padding(horizontal = 14.dp).graphicsLayer { alpha = if (Est.reducido) 0.7f else 0.7f - 0.2f * kotlin.math.cos(t.floatValue * 2f * kotlin.math.PI.toFloat()) }, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         listOf(210.dp, 300.dp, 160.dp).forEach { h -> Box(Modifier.fillMaxWidth().height(h).clip(FORMA_PANEL).background(pal.surface).filo(FORMA_PANEL, pal)) }
     }
 }
