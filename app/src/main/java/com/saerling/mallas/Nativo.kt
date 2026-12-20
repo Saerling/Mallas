@@ -996,13 +996,15 @@ fun HojaBase(visible: Boolean, pal: Pal, onCerrar: () -> Unit, conFondo: Boolean
     val dy = remember { Animatable(0f) }
     // Gesto atrás predictivo: 0 = quieta, 1 = el dedo llegó al final del gesto
     val atras = remember { Animatable(0f) }
-    LaunchedEffect(visible) { if (visible) { dy.snapTo(0f); atras.snapTo(0f) } }
+    val cerrando = remember { booleanArrayOf(false) }
+    LaunchedEffect(visible) { if (visible) { cerrando[0] = false; dy.snapTo(0f); atras.snapTo(0f) } }
     PideFrecuencia(visible, 800)
     val cerrar by androidx.compose.runtime.rememberUpdatedState(onCerrar)
     val dens = LocalDensity.current.density
     val umbralPx = 120f
     // Al cerrar con el dedo, la hoja sale con la velocidad que traía (y la barra la «recibe»)
     fun soltarCerrando(v: Float) {
+        cerrando[0] = true
         Est.aterriza++
         scope.launch { dy.animateTo(dy.value + 900f * dens, Mov.salida, initialVelocity = v.coerceAtLeast(0f)) }
         cerrar()
@@ -1036,7 +1038,7 @@ fun HojaBase(visible: Boolean, pal: Pal, onCerrar: () -> Unit, conFondo: Boolean
     val pasado by remember { derivedStateOf { dy.value > umbralPx } }
     val doblez = animateFloatAsState(if (pasado && !Est.reducido) 1f else 0f, spring(dampingRatio = 0.82f, stiffness = 420f), label = "asa")
     val visibleAhora by androidx.compose.runtime.rememberUpdatedState(visible)
-    LaunchedEffect(Unit) { androidx.compose.runtime.snapshotFlow { dy.value > umbralPx }.collect { if (it && visibleAhora) Tacto.umbral() } }
+    LaunchedEffect(Unit) { androidx.compose.runtime.snapshotFlow { dy.value > umbralPx }.collect { if (it && visibleAhora && !cerrando[0]) Tacto.umbral() } }
     // La hoja nunca pasa del alto disponible: con letra grande o pantalla baja, lo de adentro se desplaza
     val altoMax = ((LocalView.current.height / LocalDensity.current.density).dp - Est.top - Est.bottom - 24.dp).coerceAtLeast(200.dp)
     Box(Modifier.fillMaxSize()) {
