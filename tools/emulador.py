@@ -119,11 +119,14 @@ tocar(r'(^|\| )Ajustes( \|)?\s*$'); time.sleep(1); tocar(r'Novedades'); time.sle
 sh('shell', 'input', 'keyevent', '4'); time.sleep(1.5)
 # Ventana con recompensa: tema Nord a cambio del video de prueba de Google
 asegurar(); esperar(r'(^|\| )Ajustes( \|)?\s*$'); tocar(r'(^|\| )Ajustes( \|)?\s*$'); time.sleep(1.5)
-p = buscar(r'^Azul|\| Azul')   # Nord es la última muestra: se desliza la fila de colores
-# Se desliza hasta que Nord esté de verdad a la vista (un solo deslizamiento a veces se queda corto)
-for _ in range(3):
-    if not p or buscar(r'^Nord|\| Nord'): break
-    sh('shell', 'input', 'swipe', '900', str(p[1]), '150', str(p[1]), '300'); time.sleep(1)
+# Nord es la última muestra: se desliza la fila de colores hasta que Nord esté de verdad a la vista
+# (el panel puede estar terminando de abrir y un solo deslizamiento a veces se queda corto)
+esperar(r'^Azul|\| Azul', 6)
+for _ in range(5):
+    if buscar(r'^Nord|\| Nord'): break
+    p = buscar(r'\| (Blanco|Azul|Esmeralda|Coral|[ÁA]mbar|Cian|Grafito)')
+    if p: sh('shell', 'input', 'swipe', '900', str(p[1]), '150', str(p[1]), '500')
+    time.sleep(1)
 tocar(r'^Nord|\| Nord'); foto('07f-ventana')
 open(f'{OUT}/ventana.txt', 'w').write('\n'.join(t for t, _ in nodos()))
 if tocar(r'Ver video'):
