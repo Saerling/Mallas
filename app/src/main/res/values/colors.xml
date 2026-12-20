@@ -1,6 +1,6 @@
 <resources>
-    <color name="bg">#FDFCFC</color>
+    <color name="bg">#F4F2EC</color>
     <color name="bg_oscuro">#000000</color>
-    <color name="bg_claro">#FDFCFC</color>
+    <color name="bg_claro">#F4F2EC</color>
     <color name="logo_bg">#000000</color>
 </resources>

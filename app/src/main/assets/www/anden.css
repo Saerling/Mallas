@@ -28,16 +28,16 @@ html[data-app], html[data-app][data-theme="dark"] {
 }
 html[data-app]:not(.fx-s) { font-size: 15px; }
 html[data-app][data-theme="light"] {
-  --bg: #fdfcfc; --surface: #fff; --surface-2: #f5f3f1; --border: #ebe8e4; --line: #dedad5;
-  --text: #09090b; --text-dim: #59544f; --faint: #66625d; --ink: #09090b; --ink-on: #fff;
+  --bg: #f4f2ec; --surface: #fbfaf7; --surface-2: #eeece5; --border: #e4e1d8; --line: #d8d4ca;
+  --text: #151714; --text-dim: #57574f; --faint: #63625a; --ink: #151714; --ink-on: #fff;
   --success: #1f7a35; --warning: #9a6210; --danger: #c62f35;
   --live: #34c759; --late: #f2a33d; --alert: #e5484d; --off: #a9a39c;
   --danger-soft: rgba(229,72,77,.09); --warning-soft: rgba(242,163,61,.12);
-  --overlay: rgba(9,9,11,.28); --glass: rgba(253,252,252,.82); --glass-line: rgba(9,9,11,.07);
-  --sheet: #fdfcfc; --sheet-2: #f5f3f1; --chip: #f0edea;
+  --overlay: rgba(9,9,11,.28); --glass: rgba(244,242,236,.82); --glass-line: rgba(21,23,20,.07);
+  --sheet: #f4f2ec; --sheet-2: #eeece5; --chip: #ebe8e0;
   --shadow-lg: 0 24px 60px rgba(9,9,11,.16);
   --F: #3d63c9; --D: #c8323c; --L: #b8891f; --N: #2c8c84;
-  --dock: rgba(253,252,252,.96); --dock-edge: rgba(9,9,11,.08); --dock-hi: rgba(255,255,255,.95); --lens: rgba(9,9,11,.07);
+  --dock: rgba(244,242,236,.96); --dock-edge: rgba(9,9,11,.08); --dock-hi: rgba(255,255,255,.95); --lens: rgba(9,9,11,.07);
 }
 /* Colores propios de la página: si los cambias en Personalizar, ganan los tuyos */
 html[data-app]:not(.fx-p) { --primary: var(--ink); --on-primary: var(--ink-on); --primary-soft: color-mix(in srgb, var(--ink) 9%, transparent); --ring: 0 0 0 3px color-mix(in srgb, var(--ink) 22%, transparent); }

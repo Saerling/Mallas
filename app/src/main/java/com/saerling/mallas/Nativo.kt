@@ -192,7 +192,8 @@ fun paleta(): Pal {
     val b = if (Est.dark) Oscuro else Claro
     val t = Est.malla?.tema ?: return b
     val ok = t.ok
-    return b.copy(ink = ok ?: b.ink, inkOn = if (ok != null) (t.okOn ?: if (ok.luminance() > 0.45f) Color(0xFF0B1020) else Color.White) else b.inkOn, late = t.req ?: b.late)
+    return b.copy(ink = ok ?: b.ink, inkOn = if (ok != null) (t.okOn ?: if (ok.luminance() > 0.45f) Color(0xFF0B1020) else Color.White) else b.inkOn, late = t.req ?: b.late,
+        acc = if (ok == null || esGris(ok)) b.acc else legible(ok, Est.dark))
 }
 
 fun parseMenu(json: String): Menu? = runCatching {
@@ -260,14 +261,33 @@ interface Acciones {
 // ---------- Diseño «Andén» ----------
 @androidx.compose.runtime.Immutable data class Pal(val bg: Color, val surface: Color, val surface2: Color, val chip: Color, val border: Color, val text: Color, val dim: Color,
                val faint: Color, val ink: Color, val inkOn: Color, val live: Color, val late: Color, val alert: Color, val off: Color,
-               val F: Color, val D: Color, val L: Color, val N: Color, val dock: Color, val dockEdge: Color, val scrim: Color, val sheet: Color)
+               val F: Color, val D: Color, val L: Color, val N: Color, val dock: Color, val dockEdge: Color, val scrim: Color, val sheet: Color,
+               /** Acento de la cursiva de los títulos y del puntito de las etiquetas (como el verde de Semilleros UNAL). Sin definir = ink. */
+               val acc: Color = Color.Unspecified)
+/** El acento que se usa de verdad: el propio de la paleta o, en Nord, su ink (azul escarcha). */
+val Pal.acento: Color get() = if (acc != Color.Unspecified) acc else ink
+
+/** Lleva un color elegido en Apariencia a un tono que se lea como texto: más claro sobre negro, más hondo sobre crema. */
+fun legible(c: Color, dark: Boolean): Color {
+    var x = c
+    repeat(12) {
+        val l = x.luminance()
+        x = when { dark && l < 0.30f -> androidx.compose.ui.graphics.lerp(x, Color.White, 0.12f); !dark && l > 0.15f -> androidx.compose.ui.graphics.lerp(x, Color.Black, 0.12f); else -> return x }
+    }
+    return x
+}
+/** Un color casi gris (lo que manda «Blanco y negro») no sirve de acento. */
+fun esGris(c: Color): Boolean = maxOf(c.red, c.green, c.blue) - minOf(c.red, c.green, c.blue) < 0.08f
 
 val Oscuro = Pal(Color(0xFF000000), Color(0xFF141416), Color(0xFF1C1C1F), Color(0x14FFFFFF), Color(0x14FFFFFF), Color(0xFFF5F5F7), Color(0xFF9A9AA1),
     Color(0xFF86868D), Color(0xFFF5F5F7), Color(0xFF000000), Color(0xFF34C759), Color(0xFFF2A33D), Color(0xFFFF6369), Color(0xFF4A4A50),
-    Color(0xFF6E8FE6), Color(0xFFE8636C), Color(0xFFD9B04A), Color(0xFF4DB3AA), Color(0xF51A1A1D), Color(0x1AFFFFFF), Color(0x8C000000), Color(0xFF141416))
-val Claro = Pal(Color(0xFFFDFCFC), Color(0xFFFFFFFF), Color(0xFFF5F3F1), Color(0xFFF0EDEA), Color(0xFFEBE8E4), Color(0xFF09090B), Color(0xFF59544F),
-    Color(0xFF66625D), Color(0xFF09090B), Color(0xFFFFFFFF), Color(0xFF34C759), Color(0xFFF2A33D), Color(0xFFE5484D), Color(0xFFA9A39C),
-    Color(0xFF3D63C9), Color(0xFFC8323C), Color(0xFFB8891F), Color(0xFF2C8C84), Color(0xF5FDFCFC), Color(0x14090909), Color(0x47090909), Color(0xFFFDFCFC))
+    Color(0xFF6E8FE6), Color(0xFFE8636C), Color(0xFFD9B04A), Color(0xFF4DB3AA), Color(0xF51A1A1D), Color(0x1AFFFFFF), Color(0x8C000000), Color(0xFF141416),
+    Color(0xFFD8C8A2))
+// Día: el crema cálido de Semilleros UNAL (#F3F1EA) con tarjetas un tono más claras y tinta verdinegra
+val Claro = Pal(Color(0xFFF4F2EC), Color(0xFFFBFAF7), Color(0xFFEEECE5), Color(0xFFEBE8E0), Color(0xFFE4E1D8), Color(0xFF151714), Color(0xFF57574F),
+    Color(0xFF63625A), Color(0xFF151714), Color(0xFFFFFFFF), Color(0xFF34C759), Color(0xFFF2A33D), Color(0xFFE5484D), Color(0xFFA9A59B),
+    Color(0xFF3D63C9), Color(0xFFC8323C), Color(0xFFB8891F), Color(0xFF2C8C84), Color(0xF5F4F2EC), Color(0x14151714), Color(0x47151714), Color(0xFFF4F2EC),
+    Color(0xFF85652F))
 
 private fun geist(w: Int) = Font(R.font.geist, FontWeight(w), variationSettings = FontVariation.Settings(FontVariation.weight(w)))
 private fun mono(w: Int) = Font(R.font.geist_mono, FontWeight(w), variationSettings = FontVariation.Settings(FontVariation.weight(w)))
@@ -284,9 +304,11 @@ fun ts(size: Int, w: Int = 400, c: Color, ls: Float = 0f, mono: Boolean = false,
     fontFeatureSettings = if (tnum) "tnum" else null)
 
 /** Título en serif; lo que va entre *asteriscos* sale en cursiva («Semestre *3*»). */
-@Composable fun TS(text: String, size: Int, c: Color, modifier: Modifier = Modifier, max: Int = Int.MAX_VALUE, align: TextAlign? = null, lh: Float = 0f, md: Boolean = true) {
-    val a = remember(text, md) { if (!md) androidx.compose.ui.text.AnnotatedString(text) else androidx.compose.ui.text.buildAnnotatedString {
-        text.split('*').forEachIndexed { i, p -> if (i % 2 == 1) withStyle(androidx.compose.ui.text.SpanStyle(fontStyle = androidx.compose.ui.text.font.FontStyle.Italic)) { append(p) } else append(p) }
+@Composable fun TS(text: String, size: Int, c: Color, modifier: Modifier = Modifier, max: Int = Int.MAX_VALUE, align: TextAlign? = null, lh: Float = 0f, md: Boolean = true, acento: Boolean = true) {
+    // La parte en cursiva lleva el acento (como «Grupos *en acción*» en Semilleros UNAL); el resto, la tinta normal
+    val ac = if (acento) paleta().acento else Color.Unspecified
+    val a = remember(text, md, ac) { if (!md) androidx.compose.ui.text.AnnotatedString(text) else androidx.compose.ui.text.buildAnnotatedString {
+        text.split('*').forEachIndexed { i, p -> if (i % 2 == 1) withStyle(androidx.compose.ui.text.SpanStyle(fontStyle = androidx.compose.ui.text.font.FontStyle.Italic, color = ac)) { append(p) } else append(p) }
     } }
     // Los títulos grandes van un poco más juntos (la serif se ve más fina); los chicos casi sin cambio
     val st = TextStyle(fontFamily = Serif, fontSize = size.sp, color = c, letterSpacing = ((if (size >= 28) -0.014f else -0.008f) * size).sp,
@@ -342,8 +364,10 @@ object P {
 }
 
 /** Toque con respuesta: baja al presionar y vuelve con un pequeño rebote. */
-@Composable fun Modifier.toque(key: Any = Unit, enabled: Boolean = true, escala: Float = 0.97f, onLong: (() -> Unit)? = null, onTap: () -> Unit): Modifier {
+@Composable fun Modifier.toque(key: Any = Unit, enabled: Boolean = true, escala: Float = 0.97f, onLong: (() -> Unit)? = null, alPresionar: ((Boolean) -> Unit)? = null, onTap: () -> Unit): Modifier {
     var down by remember { mutableStateOf(false) }
+    val aviso by rememberUpdatedState(alPresionar)
+    if (alPresionar != null) androidx.compose.runtime.LaunchedEffect(down) { aviso?.invoke(down) }
     // La escala se lee al dibujar (no al componer): presionar no recompone la tarjeta
     // Baja rápido con curva de salida fuerte y vuelve con un resorte casi sin rebote
     val s = animateFloatAsState(if (down) escala else 1f, if (down) tween(130, easing = SALIDA) else SUELTA, label = "toque")
@@ -407,16 +431,16 @@ fun Marco(m: Malla, a: Acciones, titulo: String, scroll: ScrollState = remember(
     val density = LocalDensity.current
     val yf = { scroll.value / density.density }
     val compactaOn by remember(density) { derivedStateOf { (scroll.value / density.density - 56f) / 30f > 0.5f } }
-    Box(Modifier.fillMaxSize().background(pal.bg)) {
+    Box(Modifier.fillMaxSize().background(pal.bg).reticula(pal, scroll)) {
         Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
             Spacer(Modifier.height(Est.top + 12.dp))
             Column(Modifier.padding(horizontal = 18.dp).aparece(titulo, 0)) {
-                Eyebrow(fecha(), pal.faint, Modifier.graphicsLayer { alpha = (1f - yf() / 40f).coerceIn(0f, 1f) })
+                Eyebrow(fecha(), pal.faint, Modifier.graphicsLayer { alpha = (1f - yf() / 40f).coerceIn(0f, 1f) }.puntoColgado(pal.acento))
                 Spacer(Modifier.height(6.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     // Con letra grande, el título se corta antes de empujar el engranaje fuera de la pantalla
                     Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                        TS(titulo, 42, pal.text, Modifier.weight(1f, fill = false).graphicsLayer { val sc = 1f - 0.38f * (yf() / 64f).coerceIn(0f, 1f); scaleX = sc; scaleY = sc; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f) }, max = 1)
+                        TS(titulo, 42, pal.text, Modifier.weight(1f, fill = false).revela(titulo).graphicsLayer { val sc = 1f - 0.38f * (yf() / 64f).coerceIn(0f, 1f); scaleX = sc; scaleY = sc; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f) }, max = 1)
                         Spacer(Modifier.width(9.dp))
                         Box(Modifier.clip(CircleShape).background(pal.chip).padding(horizontal = 8.dp, vertical = 5.dp)) { T("NO OFICIAL", ts(9, 500, pal.dim, 1.2f, true), max = 1) }
                     }
@@ -473,9 +497,9 @@ fun PantallaMalla(m: Malla, a: Acciones) {
     Marco(m, a, "Mallas", escalonar = false) { scroll ->
         // Una frase en serif arriba, como «Hoy puedes gastar» en Plata
         val pctTxt = String.format(java.util.Locale("es", "CO"), "%.1f %%", m.pct.toDouble())
-        val fm = Modifier.aparece("Mallas", 1).padding(start = 20.dp, end = 20.dp, bottom = 16.dp)
+        val fm = Modifier.aparece("Mallas", 1).padding(start = 20.dp, end = 20.dp, bottom = 16.dp).revela("Mallas", 1)
         if (m.pct <= 0f) TS("Tu carrera *empieza* aquí", 30, pal.text, fm)
-        else FraseRueda("Llevas ", pctTxt, " de tu carrera", 30, pal.text, fm)   // el porcentaje rueda al aprobar
+        else FraseRueda("Llevas ", pctTxt, " de tu carrera", 30, pal.text, fm, acc = pal.acento)   // el porcentaje rueda al aprobar
         Column(Modifier.padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             m.kpis.chunked(2).forEachIndexed { i, fila ->
                 Row(Modifier.aparece("Mallas", 2 + i), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -501,7 +525,7 @@ fun PantallaMalla(m: Malla, a: Acciones) {
     Column(modifier.clip(FORMA_PANEL).background(pal.surface).filo(FORMA_PANEL, pal)
         .padding(horizontal = 16.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Eyebrow(k.l, pal.faint)
-        Rueda(k.v, ts(34, 600, pal.text, -1.6f, tnum = true))
+        Rueda(k.v, ts(34, 540, pal.text, -1.7f, tnum = true))   // un poco menos de peso, como las cifras de Semilleros
         if (k.s.isNotBlank()) T(k.s.replace("Calculadora", "Promedio"), ts(12, 400, pal.dim, lh = 16f), max = 2)
     }
 }
@@ -875,9 +899,10 @@ fun BarraTabs(pal: Pal, modifier: Modifier, ir: (String) -> Unit) {
 
 @Composable
 fun MiniBarra(p: Prox, pal: Pal, onTap: () -> Unit) {
+    var pr by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().height(58.dp).sombra(FORMA_PANEL).clip(FORMA_PANEL).background(pal.dock).filoDock(FORMA_PANEL, pal)
         .semantics { contentDescription = "Próxima clase: ${p.nombre}, ${p.cuando}, ${p.hora}. Abre el horario"; role = Role.Button }
-        .toque(onTap = onTap).padding(start = 8.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        .toque(alPresionar = { pr = it }, onTap = onTap).padding(start = 8.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.width(50.dp).height(42.dp).clip(RoundedCornerShape(14.dp)).background(pal.ink), contentAlignment = Alignment.Center) { T(p.hora, ts(12, 600, pal.inkOn, mono = true)) }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -887,8 +912,14 @@ fun MiniBarra(p: Prox, pal: Pal, onTap: () -> Unit) {
             }
             T(p.nombre, ts(14, 600, pal.text, -0.25f), max = 1)
         }
-        Ico(P.chev, pal.faint, 18.dp)
+        FlechaQueAvanza(pr) { Ico(P.chev, pal.faint, 18.dp) }
     }
+}
+
+/** La flecha se corre 3 dp hacia adelante mientras presionas (como «Ver todo el catálogo →» en Semilleros); se lee al dibujar. */
+@Composable fun FlechaQueAvanza(presionado: Boolean, content: @Composable () -> Unit) {
+    val dx = animateFloatAsState(if (presionado && !Est.reducido) 1f else 0f, if (presionado) tween(130, easing = SALIDA) else SUELTA, label = "flecha")
+    Box(Modifier.graphicsLayer { translationX = dx.value * 3.dp.toPx() }) { content() }
 }
 
 /** Hoja que se baja con el dedo (con impulso) y vuelve con resorte. */
@@ -1251,12 +1282,13 @@ fun Apariencia(pal: Pal, a: Acciones) {
 
 @Composable fun Fila(ic: String, t: String, valor: String?, pal: Pal, flecha: Boolean = true, activa: Boolean = true, onTap: () -> Unit) {
     // Una fila de lado a lado apenas baja (0,985): se siente el toque sin que la lista entera parezca moverse
-    Row(Modifier.fillMaxWidth().height(52.dp).then(if (activa) Modifier.semantics { role = Role.Button }.toque(t, escala = 0.985f, onTap = onTap) else Modifier).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+    var pr by remember { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth().height(52.dp).then(if (activa) Modifier.semantics { role = Role.Button }.toque(t, escala = 0.985f, alPresionar = { pr = it }, onTap = onTap) else Modifier).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(30.dp).clip(RoundedCornerShape(10.dp)).background(pal.chip), contentAlignment = Alignment.Center) { Ico(ic, pal.text, 17.dp, 1.9f) }
         Spacer(Modifier.width(12.dp))
         T(t, ts(15, 500, pal.text, -0.15f), Modifier.weight(1f), max = 1)
         if (!valor.isNullOrBlank()) T(valor, ts(12, 500, pal.dim, 0.4f, true), max = 1)
-        if (flecha) { Spacer(Modifier.width(6.dp)); Ico(P.chev, pal.faint, 16.dp) }
+        if (flecha) { Spacer(Modifier.width(6.dp)); FlechaQueAvanza(pr) { Ico(P.chev, pal.faint, 16.dp) } }
     }
 }
 
@@ -1415,7 +1447,7 @@ fun Entrada(pal: Pal) {
             }
             Column(Modifier.align(Alignment.Center).padding(top = 300.dp).graphicsLayer { alpha = txt.value * (1f - sal.value); translationY = (1f - txt.value) * 12.dp.toPx() },
                 horizontalAlignment = Alignment.CenterHorizontally) {
-                TS("*Mallas*", 40, Color.White)
+                TS("*Mallas*", 40, Color.White, acento = false)
                 Spacer(Modifier.height(6.dp))
                 T("NO OFICIAL · DE ESTUDIANTES PARA ESTUDIANTES", ts(9, 500, Color.White, 1.4f, true), Modifier.graphicsLayer { alpha = 0.55f * lema.value })
             }

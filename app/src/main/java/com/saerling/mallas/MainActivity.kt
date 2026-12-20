@@ -358,7 +358,7 @@ class MainActivity : ComponentActivity() {
         Est.nord && dark -> Color.parseColor("#2E3440")
         Est.nord -> Color.parseColor("#ECEFF4")
         dark -> Color.BLACK
-        else -> Color.parseColor("#FDFCFC")
+        else -> Color.parseColor("#F4F2EC")
     }
 
     fun vibrate(ms: Long) {

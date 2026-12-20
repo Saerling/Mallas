@@ -32,6 +32,9 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.platform.LocalDensity
@@ -95,11 +98,11 @@ fun Rueda(valor: String, style: TextStyle, modifier: Modifier = Modifier) {
 
 /** Frase en serif con una cifra que rueda en medio, en cursiva: «Llevas *42,3 %* de tu carrera». Se parte en líneas como un texto normal. */
 @Composable
-fun FraseRueda(antes: String, valor: String, despues: String, size: Int, c: Color, modifier: Modifier = Modifier) {
+fun FraseRueda(antes: String, valor: String, despues: String, size: Int, c: Color, modifier: Modifier = Modifier, acc: Color = c) {
     val base = TextStyle(fontFamily = Serif, fontSize = size.sp, color = c, letterSpacing = (-0.01f * size).sp, lineHeight = (size * 1.15f).sp)
-    val cifra = base.copy(fontStyle = FontStyle.Italic, lineHeight = androidx.compose.ui.unit.TextUnit.Unspecified)
+    val cifra = base.copy(fontStyle = FontStyle.Italic, color = acc, lineHeight = androidx.compose.ui.unit.TextUnit.Unspecified)
     if (Est.reducido) {
-        BasicText(buildAnnotatedString { append(antes); withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { append(valor) }; append(despues) }, modifier, base)
+        BasicText(buildAnnotatedString { append(antes); withStyle(SpanStyle(fontStyle = FontStyle.Italic, color = acc)) { append(valor) }; append(despues) }, modifier, base)
         return
     }
     val medidor = rememberTextMeasurer()
@@ -180,3 +183,59 @@ fun Modifier.veloTema(bg: Color): Modifier {
  * Termina en el mismo color con alfa 0 (no en Color.Transparent, que es negro): en claro no deja una franja gris. */
 fun Modifier.desvanece(bg: Color, alto: androidx.compose.ui.unit.Dp): Modifier =
     height(alto).background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(bg, bg.copy(alpha = 0.6f * bg.alpha), bg.copy(alpha = 0f))))
+
+// =================================================================================================
+// Fase 20: lo que da carácter a Semilleros UNAL, sin mover nada de sitio
+// =================================================================================================
+/**
+ * Retícula muy tenue detrás de la cabecera (líneas de 1 px cada 44 dp), como el fondo del héroe de Semilleros:
+ * se desvanece hacia abajo y hacia los lados y sube con el desplazamiento. Todo se arma una vez y solo se traslada al dibujar.
+ */
+fun Modifier.reticula(pal: Pal, scroll: androidx.compose.foundation.ScrollState): Modifier = drawWithCache {
+    val celda = 44.dp.toPx(); val grosor = (0.6f * density).coerceAtLeast(1f)
+    val arriba = Est.top.toPx(); val alto = arriba + 300.dp.toPx()
+    val tinta = pal.text.copy(alpha = if (Est.dark) 0.075f else 0.065f)
+    val cx = size.width / 2f
+    // Columnas simétricas desde el centro; cada una se apaga hacia abajo y pesa menos cerca de los bordes
+    val xs = ArrayList<Float>(); var x = cx % celda; while (x < size.width) { xs += x; x += celda }
+    val cols = xs.map { cx0 -> val borde = 1f - ((cx0 - cx) / cx).let { it * it } * 0.85f
+        cx0 to androidx.compose.ui.graphics.Brush.verticalGradient(0f to tinta.copy(alpha = tinta.alpha * borde), 1f to Color.Transparent, startY = arriba, endY = alto) }
+    val filas = ArrayList<Pair<Float, androidx.compose.ui.graphics.Brush>>(); var y = arriba
+    while (y < alto) { val f = (1f - (y - arriba) / (alto - arriba)).coerceIn(0f, 1f); val c = tinta.copy(alpha = tinta.alpha * f * f)
+        filas += y to androidx.compose.ui.graphics.Brush.horizontalGradient(0f to Color.Transparent, 0.5f to c, 1f to Color.Transparent); y += celda }
+    onDrawBehind {
+        val d = scroll.value.toFloat()
+        if (d >= alto) return@onDrawBehind
+        translate(top = -d) {
+            cols.forEach { (cx0, b) -> drawLine(b, androidx.compose.ui.geometry.Offset(cx0, arriba), androidx.compose.ui.geometry.Offset(cx0, alto), grosor) }
+            filas.forEach { (y0, b) -> drawLine(b, androidx.compose.ui.geometry.Offset(0f, y0), androidx.compose.ui.geometry.Offset(size.width, y0), grosor) }
+        }
+    }
+}
+
+/** El puntito de color delante de la etiqueta mono («• DIRECTORIO DE INVESTIGACIÓN»), colgado en el margen: el texto no se corre. */
+fun Modifier.puntoColgado(c: Color): Modifier = drawBehind {
+    drawCircle(c, 2.5.dp.toPx(), androidx.compose.ui.geometry.Offset(-9.dp.toPx(), size.height / 2f))
+}
+
+/**
+ * Titular que sube por su línea, como en Semilleros: la primera vez que se ve, el texto entra desde abajo dentro de su propio
+ * renglón (recortado arriba y abajo solo mientras dura). Con las animaciones quitadas, no hace nada.
+ */
+@Composable
+fun Modifier.revela(clave: String, orden: Int = 0): Modifier {
+    val k = "$clave#linea$orden"
+    val primera = remember(k) { k !in VISTOS && !Est.reducido }
+    if (!primera) return this
+    val p = remember(k) { androidx.compose.animation.core.Animatable(0f) }
+    androidx.compose.runtime.LaunchedEffect(k) {
+        androidx.compose.runtime.snapshotFlow { Est.entradaFin }.first { it }
+        kotlinx.coroutines.delay(40L + orden * 110L)
+        p.animateTo(1f, tween(640, easing = SALIDA))
+        VISTOS += k
+    }
+    return drawWithContent {
+        if (p.value >= 1f) drawContent()
+        else clipRect(left = -size.width, top = -size.height * 0.1f, right = size.width * 2f, bottom = size.height * 1.02f) { this@drawWithContent.drawContent() }
+    }.graphicsLayer { translationY = (1f - p.value) * size.height * 1.1f }
+}

@@ -24,7 +24,7 @@ object Hoja {
     fun mostrar(ctx: Context, dark: Boolean, mensaje: String, conCampo: Boolean, valor: String, alResponder: (Boolean, String?) -> Unit) {
         val d = ctx.resources.displayMetrics.density
         fun dp(v: Int) = (v * d).toInt()
-        val bg = if (dark) Color.parseColor("#161618") else Color.WHITE
+        val bg = if (dark) Color.parseColor("#161618") else Color.parseColor("#F4F2EC")
         val bg2 = if (dark) Color.parseColor("#222225") else Color.parseColor("#F2F2F5")
         val ink = if (dark) Color.parseColor("#F5F5F7") else Color.parseColor("#1D1D1F")
         val dim = if (dark) Color.parseColor("#9A9AA1") else Color.parseColor("#6E6E73")
