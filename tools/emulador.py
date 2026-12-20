@@ -63,11 +63,13 @@ sh('shell', 'input', 'keyevent', '4'); time.sleep(1)
 tocar(r'Más opciones de'); foto('06-menu')
 sh('shell', 'input', 'keyevent', '4'); time.sleep(1)
 # Toques sueltos: leyenda, KPI, botones de la cabecera (incluso los que «no hacen nada»)
-for rx in [r'Promedio,|\| Promedio [0-9]', r'Bloqueada', r'Plan', r'Lista']:
+for rx in [r'Promedio,|\| Promedio [0-9]', r'Bloqueada', r'Lista']:
     if tocar(rx): time.sleep(1); foto('06x-' + re.sub(r'[^a-z]', '', rx.lower())[:10]); atras_si_hace_falta()
+# Modo plan (la página entera con la barra nativa encima) y de vuelta a la Malla nativa
+if tocar(r'Planificar'): time.sleep(2); foto('06y-plan'); tocar(r'Salir de planificar'); time.sleep(2)
 sh('shell', 'input', 'swipe', '540', '700', '540', '1900', '300'); time.sleep(1)
-asegurar(); esperar(r'\| Ajustes$')
-time.sleep(1.5); tocar(r'\| Ajustes$'); esperar(r'Restablecer colores', 6); foto('07-ajustes')
+asegurar(); esperar(r'(^|\| )Ajustes( \|)?\s*$')
+time.sleep(1.5); tocar(r'(^|\| )Ajustes( \|)?\s*$'); esperar(r'Restablecer colores', 6); foto('07-ajustes')
 open(f'{OUT}/ajustes.txt', 'w').write('\n'.join(t for t, _ in nodos()))
 # Apariencia nativa: modo día, un color, restablecer, automático y de vuelta a noche
 tocar(r'^D[ií]a(\s|\|)'); time.sleep(2); foto('07a-dia')
@@ -78,10 +80,10 @@ tocar(r'^Noche(\s|\|)'); time.sleep(2)
 tocar(r'Buscar actualizaciones'); time.sleep(0.6); foto('07b-buscando'); time.sleep(4); foto('07c-buscado')
 tocar(r'Respaldo de tu avance'); foto('07d-respaldo')
 sh('shell', 'input', 'keyevent', '4'); time.sleep(1)
-tocar(r'\| Ajustes$'); time.sleep(1); tocar(r'Novedades'); time.sleep(2); foto('07e-novedades')
+tocar(r'(^|\| )Ajustes( \|)?\s*$'); time.sleep(1); tocar(r'Novedades'); time.sleep(2); foto('07e-novedades')
 sh('shell', 'input', 'keyevent', '4'); time.sleep(1.5)
 # Ventana con recompensa: tema Nord a cambio del video de prueba de Google
-asegurar(); esperar(r'\| Ajustes$'); tocar(r'\| Ajustes$'); time.sleep(1.5)
+asegurar(); esperar(r'(^|\| )Ajustes( \|)?\s*$'); tocar(r'(^|\| )Ajustes( \|)?\s*$'); time.sleep(1.5)
 p = buscar(r'^Azul|\| Azul')   # Nord es la última muestra: se desliza la fila de colores
 if p: sh('shell', 'input', 'swipe', '900', str(p[1]), '150', str(p[1]), '300'); time.sleep(1)
 tocar(r'^Nord|\| Nord'); foto('07f-ventana')
