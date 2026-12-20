@@ -122,12 +122,17 @@ asegurar(); esperar(r'(^|\| )Ajustes( \|)?\s*$'); tocar(r'(^|\| )Ajustes( \|)?\s
 # Nord es la última muestra: se desliza la fila de colores hasta que Nord esté de verdad a la vista
 # (el panel puede estar terminando de abrir y un solo deslizamiento a veces se queda corto)
 esperar(r'^Azul|\| Azul', 6)
-for _ in range(5):
-    n = buscar(r'^Nord|\| Nord')
-    if n and 60 < n[0] < 1000: break   # de verdad en pantalla (fuera de ella también sale en el árbol)
-    p = buscar(r'\| (Blanco|Azul|Esmeralda|Coral|[ÁA]mbar|Cian|Grafito)')
-    if p: sh('shell', 'input', 'swipe', '900', str(p[1]), '150', str(p[1]), '500')
-    time.sleep(1)
+def muestras():
+    return [(t, b) for t, b in nodos() if re.search(r'\| (Blanco|Azul|Esmeralda|Coral|[ÁA]mbar|Cian|Grafito|Nord)', t)]
+for k in range(4):
+    ms = muestras(); print('muestras', k, [(t.split('|')[1].strip()[:12], b) for t, b in ms])
+    nord = [b for t, b in ms if '| Nord' in t and b[2] - b[0] > 40 and b[0] >= 0 and b[2] <= 1080]
+    if nord: break
+    vis = [b for t, b in ms if b[2] - b[0] > 40 and b[2] <= 1080]
+    if vis:
+        y = (vis[0][1] + vis[0][3]) // 2
+        sh('shell', 'input', 'swipe', '880', str(y), '200', str(y), '400')
+    time.sleep(1.2)
 tocar(r'^Nord|\| Nord'); foto('07f-ventana')
 open(f'{OUT}/ventana.txt', 'w').write('\n'.join(t for t, _ in nodos()))
 if tocar(r'Ver video'):
