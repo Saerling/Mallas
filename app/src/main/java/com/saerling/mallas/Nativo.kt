@@ -68,6 +68,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.animation.togetherWith
@@ -226,6 +227,7 @@ object Est {
     var anuncioEstado by mutableStateOf("")                // "", "cargando" o "error"
     var nordOk by mutableStateOf(false)                    // tema Nord ganado
     var nord by mutableStateOf(false)                      // tema Nord puesto
+    var reducido = false                                   // el sistema tiene las animaciones quitadas
     var pista by mutableStateOf(true)                      // mostrar la pista de la Malla (hasta el primer toque largo)                    // cuántas veces empezó a cargar la página   // estado que se muestra antes de que la página confirme   // elegir materia en Promedio: (semestre, fila)
     /** Al recrear la pantalla no quedan hojas ni paneles abiertos de antes. */
     fun reiniciar() { drawer = false; menu = null; foco = null; capa = false; malla = null; upd = ""; picker = null; horDet = null; listo = false; respaldo = false; ancla = null; opt.clear(); anuncio = false; anuncioEstado = ""; recargando = false }
@@ -365,7 +367,7 @@ fun Pantalla(a: Acciones) {
     val m = Est.malla ?: return
     val tab = if (Est.tab in NATIVAS) Est.tab else "malla"
     // Al terminar la entrada, la app se asienta (de un poco más grande a su tamaño), como al abrir una app en iOS
-    val asentar by animateFloatAsState(if (Est.entradaFin) 1f else 1.05f, tween(520, easing = androidx.compose.animation.core.CubicBezierEasing(0.22f, 1f, 0.36f, 1f)), label = "asentar")
+    val asentar by animateFloatAsState(if (Est.entradaFin || Est.reducido) 1f else 1.04f, spring(dampingRatio = 1f, stiffness = 300f), label = "asentar")
     // Cambio de pestaña con fundido de paso: la anterior se va rápido y la nueva entra con un leve ascenso (sin doble imagen)
     // Fondo del tema detrás del cambio de pestaña: sin destello de otro color (p. ej. con Nord)
     Box(Modifier.fillMaxSize().background(paleta().bg)) {
@@ -1015,9 +1017,7 @@ fun Ajustes(pal: Pal, a: Acciones) {
                     .clip(RoundedCornerShape(topStart = 28.dp, bottomStart = 28.dp)).background(pal.sheet)
                     .verticalScroll(rememberScrollState()).padding(start = 18.dp, end = 18.dp, top = Est.top + 18.dp, bottom = Est.bottom + 22.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(48.dp).clip(RoundedCornerShape(15.dp)).background(pal.ink), contentAlignment = Alignment.Center) {
-                            Ico("M7.2 6a2.2 2.2 0 1 1-4.4 0a2.2 2.2 0 1 1 4.4 0zM14.2 18a2.2 2.2 0 1 1-4.4 0a2.2 2.2 0 1 1 4.4 0zM21.2 6a2.2 2.2 0 1 1-4.4 0a2.2 2.2 0 1 1 4.4 0zM6.4 7.8 10.6 16M13.4 16l4.2-8.2", pal.inkOn, 26.dp, 2f)
-                        }
+                        Box(Modifier.size(48.dp).clip(RoundedCornerShape(15.dp)).background(pal.ink), contentAlignment = Alignment.Center) { Logo(pal.inkOn, 30.dp) }
                         Spacer(Modifier.width(12.dp))
                         Column { Eyebrow("Mallas ${Est.version} · no oficial", pal.faint); Spacer(Modifier.height(5.dp)); TS("Ajustes", 36, pal.text) }
                     }
@@ -1166,65 +1166,123 @@ fun HojaRespaldo(pal: Pal, a: Acciones) {
     }
 }
 
+/** Geometría del ícono «dos aprobadas abren una» (lienzo de 108, todo dentro de r33 desde el centro 54,54). */
+object Icono {
+    val A = Offset(38f, 38f); val B = Offset(70f, 38f); val C = Offset(54f, 68f)
+    val LA = Offset(49.29f, 59.18f); val LB = Offset(58.71f, 59.18f)
+}
+
+/** El ícono de la app dibujado (Ajustes): dos puntos llenos que se unen en un anillo. */
+@Composable fun Logo(c: Color, size: Dp) {
+    Canvas(Modifier.size(size)) {
+        val u = this.size.minDimension / 66f
+        fun pt(o: Offset) = Offset(center.x + (o.x - 54f) * u, center.y + (o.y - 54f) * u)
+        drawLine(c, pt(Icono.A), pt(Icono.LA), 5f * u, StrokeCap.Round); drawLine(c, pt(Icono.B), pt(Icono.LB), 5f * u, StrokeCap.Round)
+        drawCircle(c, 8f * u, pt(Icono.A)); drawCircle(c, 8f * u, pt(Icono.B))
+        drawCircle(c, 7.5f * u, pt(Icono.C), style = Stroke(5f * u))
+    }
+}
+
 /**
- * Entrada al abrir la app, continua desde el ícono (como en Rutas y Shiori): el primer cuadro es idéntico a la pantalla
- * de inicio del sistema (fondo negro y los tres puntos del ícono, del mismo tamaño y en el mismo sitio). Luego los
- * puntos se unen con líneas (la malla), aparece «Mallas» y todo se abre hacia la app.
+ * Entrada al abrir la app, continua desde el ícono: el primer cuadro es idéntico a la pantalla de inicio del sistema
+ * (fondo negro y el ícono a 288 dp en el centro). Las dos materias aprobadas toman impulso, mandan una bolita por su
+ * línea, el anillo se llena (la materia queda aprobada, con un toque háptico), aparece «Mallas» y un círculo se abre
+ * desde el anillo para descubrir la Malla. Con «quitar animaciones» del sistema: solo un fundido corto.
  */
 @Composable
 fun Entrada(pal: Pal) {
     var visible by remember { mutableStateOf(true) }
-    var inicio by remember { mutableLongStateOf(System.currentTimeMillis()) }
     val listo = Est.listo
-    val p = remember { Animatable(0f) }
+    val reducido = Est.reducido
+    val vista = LocalView.current
+    val ab = remember { Animatable(1f) }        // escala de los dos puntos (A y B)
+    val bola = remember { Animatable(0f) }      // recorrido de las bolitas por las líneas
+    val hueco = remember { Animatable(5f) }     // radio interior del anillo (5 = vacío, 0 = lleno)
+    val cEsc = remember { Animatable(1f) }      // escala del anillo
+    val txt = remember { Animatable(0f) }       // «Mallas»
+    val lema = remember { Animatable(0f) }
+    val sal = remember { Animatable(0f) }       // el texto se va
+    val abre = remember { Animatable(0f) }      // círculo que se abre (o fundido, sin animaciones)
+    var introLista by remember { mutableStateOf(false) }
     LaunchedEffect(Est.cargas) {
-        inicio = System.currentTimeMillis(); p.snapTo(0f)
-        p.animateTo(1f, tween(820, delayMillis = 90, easing = androidx.compose.animation.core.CubicBezierEasing(0.22f, 1f, 0.36f, 1f)))
+        introLista = false
+        ab.snapTo(1f); bola.snapTo(0f); cEsc.snapTo(1f); sal.snapTo(0f); abre.snapTo(0f)
+        if (reducido) { hueco.snapTo(0f); txt.snapTo(1f); lema.snapTo(1f); introLista = true; return@LaunchedEffect }
+        hueco.snapTo(5f); txt.snapTo(0f); lema.snapTo(0f)
+        launch { kotlinx.coroutines.delay(60); ab.animateTo(0.90f, tween(130, easing = androidx.compose.animation.core.CubicBezierEasing(0.4f, 0f, 0.6f, 1f))); ab.animateTo(1f, spring(dampingRatio = 0.5f, stiffness = 600f)) }
+        launch { kotlinx.coroutines.delay(200); bola.animateTo(1f, tween(240, easing = androidx.compose.animation.core.CubicBezierEasing(0.4f, 0f, 0.2f, 1f))) }
+        launch {
+            kotlinx.coroutines.delay(440)
+            runCatching { vista.performHapticFeedback(if (android.os.Build.VERSION.SDK_INT >= 30) android.view.HapticFeedbackConstants.CONFIRM else android.view.HapticFeedbackConstants.CONTEXT_CLICK) }
+            launch { hueco.animateTo(0f, spring(dampingRatio = 0.6f, stiffness = 700f)) }
+            cEsc.animateTo(1.10f, tween(90, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+            cEsc.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = 500f))
+        }
+        launch { kotlinx.coroutines.delay(380); txt.animateTo(1f, tween(320, easing = androidx.compose.animation.core.CubicBezierEasing(0.22f, 1f, 0.36f, 1f))) }
+        launch { kotlinx.coroutines.delay(480); lema.animateTo(1f, tween(280)) }
+        kotlinx.coroutines.delay(760)
+        introLista = true
     }
-    val sal = remember { Animatable(0f) }
-    LaunchedEffect(listo) {
-        if (listo) {
-            kotlinx.coroutines.delay((900 - (System.currentTimeMillis() - inicio)).coerceAtLeast(0))
-            Est.entradaFin = true
-            sal.animateTo(1f, tween(400, easing = androidx.compose.animation.core.FastOutSlowInEasing)); visible = false
-        } else { sal.snapTo(0f); visible = true; Est.entradaFin = false }
+    // Si la página aún no responde, el anillo respira hasta que esté lista
+    LaunchedEffect(introLista, listo) {
+        if (introLista && !listo && !reducido) while (true) {
+            cEsc.animateTo(1.05f, tween(700, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+            cEsc.animateTo(1f, tween(700, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+        }
+    }
+    LaunchedEffect(listo, introLista) {
+        if (listo && introLista) {
+            if (reducido) { Est.entradaFin = true; abre.animateTo(1f, tween(200)) }
+            else {
+                if (cEsc.value != 1f) launch { cEsc.animateTo(1f, tween(120)) }
+                sal.animateTo(1f, tween(120))
+                Est.entradaFin = true
+                abre.animateTo(1f, tween(400, easing = androidx.compose.animation.core.CubicBezierEasing(0.65f, 0f, 0.35f, 1f)))
+            }
+            visible = false
+        } else if (!listo) { visible = true; Est.entradaFin = false }
     }
     if (visible) {
-        // La salida: el logo crece un poco mientras todo se apaga y la app se asienta detrás (ver la escala en Pantalla)
-        val salida = sal.value
-        Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - salida }.background(Color.Black).pointerInput(Unit) { detectTapGestures { } }) {
-            Canvas(Modifier.fillMaxSize().graphicsLayer { val e = 1f + 0.12f * salida; scaleX = e; scaleY = e }) {
-                // Geometría del ícono en la pantalla de inicio del sistema: como su fondo es igual al de la pantalla, Android lo
-                // dibuja sin fondo, con el lienzo de 108 a 288 dp en el centro (medido en tu video: coincide)
-                val u = 288.dp.toPx() / 108f
-                val c = center
-                fun pt(x: Float, y: Float) = Offset(c.x + (x - 54f) * u, c.y + (y - 54f) * u)
-                val a = pt(44f, 40f); val b = pt(64f, 54f); val r = pt(44f, 70f)
-                val v = p.value
-                val blanco = Color.White
-                // Líneas de la malla: de borde a borde entre los puntos
-                fun linea(o: Offset, d: Offset, ro: Float, rd: Float, t: Float) {
-                    if (t <= 0f) return
-                    val dir = d - o; val len = dir.getDistance(); if (len <= 0f) return
-                    val n = Offset(dir.x / len, dir.y / len)
-                    val s0 = o + n * (ro * u + 3.dp.toPx()); val s1 = d - n * (rd * u + 3.dp.toPx())
-                    drawLine(blanco, s0, s0 + (s1 - s0) * t.coerceIn(0f, 1f), 3.dp.toPx(), StrokeCap.Round)
+        Box(Modifier.fillMaxSize()
+            .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen; alpha = if (reducido) 1f - abre.value else 1f }
+            .drawWithContent {
+                drawContent()
+                // El círculo que se abre desde el anillo borra la entrada y deja ver la Malla
+                val r = abre.value
+                if (!reducido && r > 0f) {
+                    val u = 288.dp.toPx() / 108f
+                    val cc = Offset(center.x + (Icono.C.x - 54f) * u, center.y + (Icono.C.y - 54f) * u)
+                    val lejos = listOf(Offset(0f, 0f), Offset(size.width, 0f), Offset(0f, size.height), Offset(size.width, size.height)).maxOf { (it - cc).getDistance() }
+                    drawCircle(Color.Black, lejos * r, cc, blendMode = androidx.compose.ui.graphics.BlendMode.Clear)
                 }
-                linea(a, b, 8f, 8f, ((v - 0.05f) / 0.45f))
-                linea(b, r, 8f, 9f, ((v - 0.3f) / 0.45f))
-                // Puntos: idénticos al ícono, con un latido leve cuando les llega la línea
-                val l1 = kotlin.math.sin(((v - 0.4f) / 0.25f).coerceIn(0f, 1f) * Math.PI.toFloat()) * 0.08f
-                val l2 = kotlin.math.sin(((v - 0.65f) / 0.25f).coerceIn(0f, 1f) * Math.PI.toFloat()) * 0.08f
-                drawCircle(blanco, 8f * u, a)
-                drawCircle(blanco, 8f * u * (1f + l1), b)
-                drawCircle(blanco, 7f * u * (1f + l2), r, style = Stroke(4f * u))
             }
-            val t = ((p.value - 0.45f) / 0.55f).coerceIn(0f, 1f)
-            Column(Modifier.align(Alignment.Center).padding(top = 300.dp).graphicsLayer { alpha = t * (1f - salida); translationY = (1f - t) * 18f },
+            .background(Color.Black).pointerInput(Unit) { detectTapGestures { } }) {
+            Canvas(Modifier.fillMaxSize()) {
+                // Geometría del ícono en la pantalla de inicio del sistema: el lienzo de 108 a 288 dp, en el centro
+                val u = 288.dp.toPx() / 108f
+                fun pt(o: Offset) = Offset(center.x + (o.x - 54f) * u, center.y + (o.y - 54f) * u)
+                val a = pt(Icono.A); val b = pt(Icono.B); val c = pt(Icono.C); val la = pt(Icono.LA); val lb = pt(Icono.LB)
+                val blanco = Color.White
+                drawLine(blanco, a, la, 5f * u, StrokeCap.Round)
+                drawLine(blanco, b, lb, 5f * u, StrokeCap.Round)
+                val e = ab.value
+                drawCircle(blanco, 8f * u * e, a)
+                drawCircle(blanco, 8f * u * e, b)
+                // Bolitas que bajan por cada línea hasta el anillo
+                val t = bola.value
+                if (t > 0f && t < 1f) {
+                    drawCircle(blanco, 3.5f * u, a + (la - a) * t)
+                    drawCircle(blanco, 3.5f * u, b + (lb - b) * t)
+                }
+                // Anillo que se llena: el hueco se cierra (materia aprobada)
+                val h = hueco.value.coerceIn(0f, 5f); val k = cEsc.value
+                drawCircle(blanco, (10f + h) / 2f * u * k, c, style = Stroke((10f - h) * u * k))
+            }
+            Column(Modifier.align(Alignment.Center).padding(top = 300.dp).graphicsLayer { alpha = txt.value * (1f - sal.value); translationY = (1f - txt.value) * 12.dp.toPx() },
                 horizontalAlignment = Alignment.CenterHorizontally) {
-                TS("Mallas", 40, Color.White)
+                TS("*Mallas*", 40, Color.White)
                 Spacer(Modifier.height(6.dp))
-                T("NO OFICIAL · DE ESTUDIANTES PARA ESTUDIANTES", ts(9, 500, Color.White.copy(alpha = 0.55f), 1.4f, true))
+                T("NO OFICIAL · DE ESTUDIANTES PARA ESTUDIANTES", ts(9, 500, Color.White, 1.4f, true), Modifier.graphicsLayer { alpha = 0.55f * lema.value })
             }
         }
     }

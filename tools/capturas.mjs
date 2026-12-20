@@ -28,22 +28,16 @@ for (const tema of ['dark', 'light']) {
   await p.evaluate(() => { switchTab('malla'); scrollTo(0, 520); }); await p.waitForTimeout(700);
   await p.screenshot({ path: `capturas/${tema}-12-malla-abajo.png` });
   await p.evaluate(() => scrollTo(0, 0)); await p.waitForTimeout(400);
-  await p.evaluate(() => document.getElementById('app-find').click()); await p.waitForTimeout(500);
+  // La lupa es nativa: aquí se abre la paleta de la página como lo hace la app
+  await p.evaluate(() => { const H = document.documentElement, c = H.classList.contains('fxo-cmdk'); H.classList.add('fxo-cmdk'); try { fxCmd(true); } finally { if (!c) H.classList.remove('fxo-cmdk'); } }); await p.waitForTimeout(500);
   await p.screenshot({ path: `capturas/${tema}-13-buscar.png` });
   await p.evaluate(() => mallasBack()); await p.waitForTimeout(300);
-  // Dejar presionada una materia: hoja con requisitos y lo que abre
-  await p.evaluate(() => scrollTo(0, 520)); await p.waitForTimeout(400);
-  const antes = await p.evaluate(() => document.querySelectorAll('.materia.approved').length);
-  const bx = await p.locator('.semestre-col[data-sem="2"] .materia').nth(1).boundingBox();
-  if (bx) { await p.mouse.move(bx.x + bx.width / 2, bx.y + bx.height / 2); await p.mouse.down(); await p.waitForTimeout(700); await p.mouse.up(); }
-  await p.waitForTimeout(600); await p.screenshot({ path: `capturas/${tema}-14-materia-hoja.png` });
-  const aprobadas = await p.evaluate(() => document.querySelectorAll('.materia.approved').length);
-  if (aprobadas !== antes) errores.push(tema + ': dejar presionada cambió el estado (' + aprobadas + ' aprobadas)');
+  // Dejar presionada una materia es nativo (hoja de conexiones en Compose): no se prueba aquí
   await p.evaluate(() => { mallasBack(); scrollTo(0, 0); }); await p.waitForTimeout(300);
   await p.evaluate(() => { const b = document.querySelector('.materia .dots-btn'); if (b) b.click(); }); await p.waitForTimeout(700);
   await p.screenshot({ path: `capturas/${tema}-7-materia.png` });
-  await p.evaluate(() => { mallasBack(); document.getElementById('app-gear').click(); }); await p.waitForTimeout(500);
-  await p.screenshot({ path: `capturas/${tema}-8-ajustes.png` });
+  // Ajustes es nativo (panel en Compose): no hay captura web
+  await p.evaluate(() => mallasBack()); await p.waitForTimeout(300);
   await p.evaluate(() => mallasUpdate({ state: 'disponible', name: '0.1.9', current: '0.1.8', notes: 'Barras del teléfono respetadas y menús nuevos.', mb: 0.4 }));
   await p.waitForTimeout(500); await p.screenshot({ path: `capturas/${tema}-9-actualizacion.png` });
   await p.evaluate(() => mallasUpdate({ state: 'descargando', name: '0.1.9', pct: 42 }));

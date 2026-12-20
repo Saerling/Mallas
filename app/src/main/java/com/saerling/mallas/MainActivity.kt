@@ -76,6 +76,7 @@ class MainActivity : ComponentActivity() {
         dark = oscuroGuardado; Est.dark = oscuroGuardado
         Est.nordOk = prefs.getBoolean("nord_ok", false); Est.nord = Est.nordOk && prefs.getBoolean("nord", false)
         Est.pista = !prefs.getBoolean("pista_vista", false)
+        Est.reducido = runCatching { android.provider.Settings.Global.getFloat(contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }.getOrDefault(false)
         // Cuántas veces se abrió y desde cuándo: la ventana con recompensa sale sola solo después de unos días de uso
         if (savedInstanceState == null) prefs.edit().putInt("aperturas", prefs.getInt("aperturas", 0) + 1)
             .apply { if (!prefs.contains("primera")) putLong("primera", System.currentTimeMillis()) }.apply()
