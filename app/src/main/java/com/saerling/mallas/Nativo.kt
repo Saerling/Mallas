@@ -446,7 +446,7 @@ fun Marco(m: Malla, a: Acciones, titulo: String, scroll: ScrollState = remember(
                 }
             }
             Spacer(Modifier.height(18.dp))
-            if (escalonar) Column(Modifier.aparece(titulo, 1)) { content(scroll) } else content(scroll)
+            if (escalonar) Column(Modifier.fillMaxWidth().aparece(titulo, 1)) { content(scroll) } else content(scroll)
             Spacer(Modifier.height(Est.bottom + 150.dp))
         }
         // Barra superior compacta (aparece al bajar)
@@ -853,9 +853,9 @@ fun BarraTabs(pal: Pal, modifier: Modifier, ir: (String) -> Unit) {
     androidx.compose.runtime.CompositionLocalProvider(LocalDensity provides dens) {
     androidx.compose.foundation.layout.BoxWithConstraints(modifier.height(62.dp).sombra(CircleShape).clip(CircleShape).background(pal.dock).filoDock(CircleShape, pal).padding(5.dp)) {
         val ancho = maxWidth / TABS.size
-        // La píldora lleva un brillo de 1 px arriba, como un vidrio con luz
+        // La píldora lleva un brillo de 1 px arriba, como un vidrio con luz (solo en oscuro: en claro sería una línea oscura)
         val brillo = remember(pal.text) { androidx.compose.ui.graphics.Brush.verticalGradient(listOf(pal.text.copy(alpha = 0.16f), pal.text.copy(alpha = 0.02f))) }
-        Box(Modifier.offset { IntOffset((ancho.toPx() * pos.value).roundToInt(), 0) }.width(ancho).fillMaxHeight().graphicsLayer { scaleX = estira.value }.clip(CircleShape).background(pal.text.copy(alpha = 0.1f)).border(1.dp, brillo, CircleShape))
+        Box(Modifier.offset { IntOffset((ancho.toPx() * pos.value).roundToInt(), 0) }.width(ancho).fillMaxHeight().graphicsLayer { scaleX = estira.value }.clip(CircleShape).background(pal.text.copy(alpha = 0.1f)).then(if (Est.dark) Modifier.border(1.dp, brillo, CircleShape) else Modifier))
         Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
             TABS.forEach { (id, nombre) ->
                 val on = id == actual

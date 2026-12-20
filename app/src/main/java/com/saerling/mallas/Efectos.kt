@@ -176,6 +176,7 @@ fun Modifier.veloTema(bg: Color): Modifier {
     return drawWithContent { drawContent(); val a = v.value; if (a > 0.001f) drawRect(color, alpha = a) }
 }
 
-/** Degradado del fondo hacia transparente: lo que pasa por debajo de una barra se desvanece en vez de cortarse. */
+/** Degradado del fondo hacia transparente: lo que pasa por debajo de una barra se desvanece en vez de cortarse.
+ * Termina en el mismo color con alfa 0 (no en Color.Transparent, que es negro): en claro no deja una franja gris. */
 fun Modifier.desvanece(bg: Color, alto: androidx.compose.ui.unit.Dp): Modifier =
-    height(alto).background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(bg, bg.copy(alpha = 0.6f * bg.alpha), Color.Transparent)))
+    height(alto).background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(bg, bg.copy(alpha = 0.6f * bg.alpha), bg.copy(alpha = 0f))))
