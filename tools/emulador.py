@@ -238,7 +238,10 @@ try:
     toque('aprobar', 1.0)   # se desmarca para dejar el avance como estaba
     sh('shell', 'input', 'swipe', '540', '700', '540', '1900', '300'); time.sleep(1.5)
     toque('ajustes', 1.6); toque('dia', 2.2); toque('noche', 2.2)
-    rec.terminate(); sh('shell', 'pkill', '-INT', 'screenrecord'); time.sleep(3); time.sleep(2)
+    sh('shell', 'pkill', '-INT', 'screenrecord')   # con SIGINT el mp4 se cierra bien
+    try: rec.wait(timeout=10)
+    except Exception: rec.terminate()
+    time.sleep(2); time.sleep(2)
     subprocess.run(['adb', 'pull', '/sdcard/recorrido.mp4', f'{OUT}/recorrido.mp4'])
     print('video:', os.path.getsize(f'{OUT}/recorrido.mp4') if os.path.exists(f'{OUT}/recorrido.mp4') else 'no se grabó')
 except Exception as e:
