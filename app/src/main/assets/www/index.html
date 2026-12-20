@@ -1454,7 +1454,7 @@ html.ld-desde-app .kpi, html.landing .kpi { animation: none; }
     if (!window.OrbEngine || !window.customElements) return;
     var E = OrbEngine, vivos = new Set(), memo = {}, raf = 0, quieto = matchMedia('(prefers-reduced-motion: reduce)');
     var oscuro = function () { return document.documentElement.getAttribute('data-theme') !== 'light'; };
-    function tick() { raf = 0; if (document.hidden || !vivos.size) return; if (document.documentElement.classList.contains('nativo') && !document.querySelector('.modal-overlay.active thinking-orb, #app-hoja.on thinking-orb')) return; var t = performance.now() / 1000, d = oscuro(); var ms = Date.now(); vivos.forEach(function (o) { if (o._vis) o._draw(t, d); if (memo[o._k]) memo[o._k].t = ms; }); raf = requestAnimationFrame(tick); }
+    function tick() { raf = 0; if (document.hidden || !vivos.size) return; if (document.documentElement.classList.contains('nativo') && !document.querySelector('.modal-overlay.active thinking-orb, #app-hoja.on thinking-orb')) { setTimeout(arrancar, 500); return; } var t = performance.now() / 1000, d = oscuro(); var ms = Date.now(); vivos.forEach(function (o) { if (o._vis) o._draw(t, d); if (memo[o._k]) memo[o._k].t = ms; }); raf = requestAnimationFrame(tick); }
     function arrancar() { if (!raf && vivos.size && !document.hidden && !quieto.matches) raf = requestAnimationFrame(tick); }
     document.addEventListener('visibilitychange', arrancar);
     new MutationObserver(function () { if (quieto.matches) vivos.forEach(function (o) { o._draw(0.6, oscuro()); }); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });

@@ -293,6 +293,7 @@ class MainActivity : ComponentActivity() {
     override fun onSaveInstanceState(outState: Bundle) { super.onSaveInstanceState(outState); if (!webMuerto) runCatching { web.saveState(outState) } }
 
     override fun onDestroy() {
+        if (iniciado) { iniciado = false; iniciadas-- }
         if (::web.isInitialized && !webMuerto) runCatching {
             tick?.let { web.removeCallbacks(it) }
             web.removeJavascriptInterface("MallasApp"); web.stopLoading()
@@ -307,8 +308,19 @@ class MainActivity : ComponentActivity() {
     private var webMuerto = false
 
     // En segundo plano la página descansa (relojes y animaciones), y al volver sigue donde estaba.
-    override fun onStop() { super.onStop(); if (!sinWeb) runCatching { web.onPause(); web.pauseTimers() } }
-    override fun onStart() { super.onStart(); if (!sinWeb) runCatching { web.resumeTimers(); web.onResume() } }
+    // pauseTimers vale para TODAS las páginas del proceso: si una actividad vieja se detiene después de que la nueva
+    // arrancó (cerrar con atrás y volver a abrir rápido, o rearmarse), no debe congelar la página nueva.
+    override fun onStop() {
+        super.onStop()
+        if (iniciado) { iniciado = false; iniciadas-- }
+        if (!sinWeb) runCatching { web.onPause(); if (iniciadas <= 0) web.pauseTimers() }
+    }
+    override fun onStart() {
+        super.onStart()
+        if (!iniciado) { iniciado = true; iniciadas++ }
+        if (!sinWeb) runCatching { web.resumeTimers(); web.onResume() }
+    }
+    private var iniciado = false
 
     override fun onResume() {
         super.onResume()
@@ -512,7 +524,7 @@ class MainActivity : ComponentActivity() {
         if (cambio) {
             val antes = modoNativo
             modoNativo = nativo
-            web.animate().cancel()
+            web.animate().cancel(); fundiendo = false
             // Pintar por adelantado solo sirve cuando la página se ve entera
             runCatching { web.settings.offscreenPreRaster = !nativo }
             if (nativo) {
@@ -522,7 +534,8 @@ class MainActivity : ComponentActivity() {
                 if (antes == false) {
                     // La Malla nativa ya está debajo, entera; la página se desvanece encima y luego queda transparente
                     pantalla.animate().cancel(); pantalla.alpha = 1f
-                    web.animate().alpha(0f).setDuration(200).withEndAction { if (modoNativo == true) pasarANativo() }.start()
+                    fundiendo = true
+                    web.animate().alpha(0f).setDuration(200).withEndAction { fundiendo = false; if (modoNativo == true) pasarANativo() }.start()
                 } else {
                     // La página se ve solo cuando ya quedó transparente: así nunca asoma por debajo
                     web.alpha = 0f; pasarANativo()
@@ -548,12 +561,14 @@ class MainActivity : ComponentActivity() {
         web.pasar = nativo && !Est.capa
         // En la Malla nativa, la página (transparente) se muestra solo mientras tiene una ventana abierta;
         // al cerrarse se espera a que termine su animación de salida
-        if (nativo && !cambio && !Est.recargando) {
+        // (si la página aún se desvanece hacia la parte nativa, al terminar ya mira si hay ventana abierta)
+        if (nativo && !cambio && !Est.recargando && !fundiendo) {
             if (Est.capa) { capaN++; if (web.alpha < 1f) { web.animate().cancel(); web.alpha = 1f } }
             else if (web.alpha > 0f) { val n = ++capaN; web.postDelayed({ if (capaN == n && modoNativo == true && !Est.capa && !sinWeb) web.alpha = 0f }, 320) }
         }
     }
     private var capaN = 0
+    private var fundiendo = false
 
     /** El estado llega ya leído (fuera del hilo de la pantalla). Las pestañas que no se están viendo conservan lo último que se supo. */
     fun recibirEstado(nuevo: Malla) {
@@ -594,6 +609,8 @@ class MainActivity : ComponentActivity() {
     }
 
     companion object {
+        /** Actividades en pantalla (para no pausar los relojes de la página de otra). */
+        @JvmStatic var iniciadas = 0
         const val HOST = "appassets.androidplatform.net"
         const val API = "https://proxy-sia.onrender.com/"
         val SAFE_HEADERS = setOf("content-type", "accept")

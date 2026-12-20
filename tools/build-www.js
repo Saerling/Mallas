@@ -44,7 +44,7 @@ rep('const paint = () => { if (seq === libreSeq) libreStatus(',
 rep('${Math.floor((Date.now() - t0) / 1000)}s</span>', '<span class="lib-seg">${Math.floor((Date.now() - t0) / 1000)}s</span></span>', 'libre: segundos');
 // 10. Los orbes de carga no se animan si la Malla nativa está encima y no hay una ventana abierta que los muestre.
 rep('function tick() { raf = 0; if (document.hidden || !vivos.size) return;',
-  "function tick() { raf = 0; if (document.hidden || !vivos.size) return; if (document.documentElement.classList.contains('nativo') && !document.querySelector('.modal-overlay.active thinking-orb, #app-hoja.on thinking-orb')) return;", 'orbes en nativo');
+  "function tick() { raf = 0; if (document.hidden || !vivos.size) return; if (document.documentElement.classList.contains('nativo') && !document.querySelector('.modal-overlay.active thinking-orb, #app-hoja.on thinking-orb')) { setTimeout(arrancar, 500); return; }", 'orbes en nativo');
 // 11. Apariencia nativa: la app elige el color de la página (y de la Malla) con las paletas del lab.
 rep("window.fxClose = function () { modal().classList.remove('active'); };",
   "window.fxClose = function () { modal().classList.remove('active'); };\n    window.fxColor = function (n) { const p = PRESETS.find(x => x[0] === n); S.preset = p ? n : 'Blanco y negro'; S.p1 = p ? p[1] : PRESETS[0][1]; S.p2 = p ? p[2] : PRESETS[0][2]; S.acc = p ? p[3] : PRESETS[0][3]; apply(); return S.preset; };\n    window.fxColorActual = function () { return S.preset || 'Blanco y negro'; };", 'color desde la app');

@@ -4,7 +4,11 @@ OUT = 'nativo'; os.makedirs(OUT, exist_ok=True)
 def sh(*a): return subprocess.run(['adb', *a], capture_output=True, text=True).stdout
 def foto(n): time.sleep(1.2); subprocess.run(f'adb exec-out screencap -p > {OUT}/{n}.png', shell=True)
 def nodos():
-    sh('shell', 'uiautomator', 'dump', '/sdcard/v.xml'); x = sh('shell', 'cat', '/sdcard/v.xml')
+    x = ''
+    for _ in range(3):   # con animaciones en curso el volcado a veces sale vacío: se reintenta
+        sh('shell', 'rm', '-f', '/sdcard/v.xml'); sh('shell', 'uiautomator', 'dump', '/sdcard/v.xml'); x = sh('shell', 'cat', '/sdcard/v.xml')
+        if '<node' in x: break
+        time.sleep(1)
     r = []
     for m in re.finditer(r'<node [^>]*>', x):
         t = m.group(0)
@@ -13,8 +17,20 @@ def nodos():
         if len(b) == 4: r.append((g('text') + ' | ' + g('content-desc'), [int(v) for v in b]))
     return r
 def buscar(rx):
+    # La interfaz nativa va encima de la página: si el texto está en las dos, se toca el último (el nativo)
+    r = None
     for t, b in nodos():
-        if re.search(rx, t, re.I): return ((b[0] + b[2]) // 2, (b[1] + b[3]) // 2)
+        if re.search(rx, t, re.I) and b[2] > b[0] and b[3] > b[1]: r = ((b[0] + b[2]) // 2, (b[1] + b[3]) // 2)
+    return r
+def ensenar(n):
+    # Ráfaga de capturas en el arranque en frío: la entrada animada (ícono, bolitas, anillo, «Mallas», círculo que abre)
+    t0 = time.time()
+    for i, t in enumerate([0.3, 0.7, 1.1, 1.5, 2.0, 2.6, 3.4, 4.5, 6.0, 8.0]):
+        time.sleep(max(0, t - (time.time() - t0)))
+        subprocess.run(f'adb exec-out screencap -p > {OUT}/{n}-{i:02d}.png', shell=True)
+def atras_si_hace_falta():
+    # Atrás solo si algo quedó abierto encima (sin la barra de pestañas): en la Malla sola, atrás cierra la app
+    if not buscar(r'\| Malla$'): sh('shell', 'input', 'keyevent', '4'); time.sleep(1)
 def asegurar():
     # Si la app quedó atrás (un «atrás» de más), se vuelve a abrir sin perder el recorrido
     if 'com.saerling.mallas' not in sh('shell', 'dumpsys', 'window', 'windows').split('mCurrentFocus', 1)[-1][:200]:
@@ -31,8 +47,8 @@ def tocar(rx, largo=False):
     if largo: sh('shell', 'input', 'swipe', str(p[0]), str(p[1]), str(p[0]), str(p[1]), '900')
     else: sh('shell', 'input', 'tap', str(p[0]), str(p[1]))
     return True
-sh('shell', 'am', 'start', '-n', 'com.saerling.mallas/.MainActivity'); time.sleep(0.4)
-subprocess.run(f'adb exec-out screencap -p > {OUT}/00-entrada.png', shell=True); time.sleep(13)
+sh('shell', 'am', 'start', '-n', 'com.saerling.mallas/.MainActivity')
+ensenar('00-entrada'); time.sleep(5)
 foto('01-arranque')
 # Portada del lab: elegir Ingeniería Química si aparece
 for _ in range(3):
@@ -48,22 +64,27 @@ tocar(r'Más opciones de'); foto('06-menu')
 sh('shell', 'input', 'keyevent', '4'); time.sleep(1)
 # Toques sueltos: leyenda, KPI, botones de la cabecera (incluso los que «no hacen nada»)
 for rx in [r'Promedio,|\| Promedio [0-9]', r'Bloqueada', r'Plan', r'Lista']:
-    if tocar(rx): time.sleep(1); foto('06x-' + re.sub(r'[^a-z]', '', rx.lower())[:10]); sh('shell', 'input', 'keyevent', '4'); time.sleep(1)
+    if tocar(rx): time.sleep(1); foto('06x-' + re.sub(r'[^a-z]', '', rx.lower())[:10]); atras_si_hace_falta()
 sh('shell', 'input', 'swipe', '540', '700', '540', '1900', '300'); time.sleep(1)
-time.sleep(1.5); tocar(r'\| Ajustes$'); foto('07-ajustes')
-# Apariencia nativa: modo día, automático, un color, restablecer y de vuelta a noche
-tocar(r'^D[ií]a \|'); time.sleep(1.5); foto('07a-dia')
-tocar(r'^Autom[áa]tico \|'); time.sleep(1.5)
-tocar(r'^Azul \|'); time.sleep(1.5); foto('07a2-azul')
-tocar(r'^Restablecer colores'); time.sleep(1)
-tocar(r'^Noche \|'); time.sleep(1.5)
+asegurar(); esperar(r'\| Ajustes$')
+time.sleep(1.5); tocar(r'\| Ajustes$'); esperar(r'Restablecer colores', 6); foto('07-ajustes')
+open(f'{OUT}/ajustes.txt', 'w').write('\n'.join(t for t, _ in nodos()))
+# Apariencia nativa: modo día, un color, restablecer, automático y de vuelta a noche
+tocar(r'^D[ií]a(\s|\|)'); time.sleep(2); foto('07a-dia')
+tocar(r'^Azul|\| Azul'); time.sleep(2); foto('07a2-azul')
+tocar(r'^Restablecer colores'); time.sleep(2); foto('07a3-restablecer')
+tocar(r'^Autom[áa]tico'); time.sleep(2); foto('07a4-automatico')
+tocar(r'^Noche(\s|\|)'); time.sleep(2)
 tocar(r'Buscar actualizaciones'); time.sleep(0.6); foto('07b-buscando'); time.sleep(4); foto('07c-buscado')
 tocar(r'Respaldo de tu avance'); foto('07d-respaldo')
 sh('shell', 'input', 'keyevent', '4'); time.sleep(1)
 tocar(r'\| Ajustes$'); time.sleep(1); tocar(r'Novedades'); time.sleep(2); foto('07e-novedades')
 sh('shell', 'input', 'keyevent', '4'); time.sleep(1.5)
 # Ventana con recompensa: tema Nord a cambio del video de prueba de Google
-asegurar(); esperar(r'\| Ajustes$'); tocar(r'\| Ajustes$'); time.sleep(1.5); tocar(r'\| Nord'); foto('07f-ventana')
+asegurar(); esperar(r'\| Ajustes$'); tocar(r'\| Ajustes$'); time.sleep(1.5)
+p = buscar(r'^Azul|\| Azul')   # Nord es la última muestra: se desliza la fila de colores
+if p: sh('shell', 'input', 'swipe', '900', str(p[1]), '150', str(p[1]), '300'); time.sleep(1)
+tocar(r'^Nord|\| Nord'); foto('07f-ventana')
 open(f'{OUT}/ventana.txt', 'w').write('\n'.join(t for t, _ in nodos()))
 if tocar(r'Ver video'):
     time.sleep(10); foto('07g-video'); time.sleep(32)
@@ -92,12 +113,16 @@ tocar(r'Ver modalidades|Copiar|Abrir'); time.sleep(1.5); foto('12d-info-boton');
 tocar(r'\| Malla$'); foto('13-vuelta')
 # Reapertura en frío: la entrada debe verse sin pantallazo blanco
 sh('shell', 'am', 'force-stop', 'com.saerling.mallas'); time.sleep(1)
-sh('shell', 'am', 'start', '-n', 'com.saerling.mallas/.MainActivity'); time.sleep(0.5)
-subprocess.run(f'adb exec-out screencap -p > {OUT}/13b-reentrada.png', shell=True); time.sleep(1)
-subprocess.run(f'adb exec-out screencap -p > {OUT}/13c-reentrada.png', shell=True); time.sleep(8)
+sh('shell', 'am', 'start', '-n', 'com.saerling.mallas/.MainActivity')
+ensenar('13b-reentrada'); time.sleep(2)
 tocar(r'\| Buscar materia'); time.sleep(1); foto('15-buscar')
 sh('shell', 'input', 'keyevent', '4'); time.sleep(1)
 sh('shell', 'cmd', 'uimode', 'night', 'yes'); time.sleep(3); foto('14-claro-oscuro')
+# Con «quitar animaciones» del sistema la entrada es solo un fundido corto (y nunca se queda pegada)
+sh('shell', 'settings', 'put', 'global', 'animator_duration_scale', '0')
+sh('shell', 'am', 'force-stop', 'com.saerling.mallas'); time.sleep(1)
+sh('shell', 'am', 'start', '-n', 'com.saerling.mallas/.MainActivity'); ensenar('16-reducida')
+sh('shell', 'settings', 'put', 'global', 'animator_duration_scale', '1')
 open(f'{OUT}/consola.txt', 'w').write(sh('logcat', '-d', '-s', 'chromium:*'))
 log = sh('logcat', '-d', '-b', 'crash'); open(f'{OUT}/crash.txt', 'w').write(log or 'sin cierres\n')
 open(f'{OUT}/arbol.txt', 'w').write('\n'.join(t for t, _ in nodos()))
