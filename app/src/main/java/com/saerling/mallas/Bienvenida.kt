@@ -180,7 +180,6 @@ fun Bienvenida(pal: Pal, a: Acciones) {
     }
 }
 
-private fun sinTildes(s: String) = java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "").lowercase()
 
 @Composable
 private fun CuerpoBienvenida(pal: Pal, a: Acciones, lista: List<Carrera>) {
