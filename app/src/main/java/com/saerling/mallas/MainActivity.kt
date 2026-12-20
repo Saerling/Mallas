@@ -236,6 +236,7 @@ class MainActivity : ComponentActivity() {
         Est.version = BuildConfig.VERSION_NAME
         Est.reiniciar()
         setContentView(root)
+        Tacto.iniciar(root)
         window.decorView.setBackgroundColor(fondo())
         WindowCompat.getInsetsController(window, root).apply { isAppearanceLightStatusBars = !dark; isAppearanceLightNavigationBars = !dark }
         // Si la página tardara demasiado, la entrada se retira igual

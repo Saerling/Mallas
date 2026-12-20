@@ -225,6 +225,7 @@ object Est {
     var respaldo by mutableStateOf(false)                  // hoja de respaldo abierta
     var ancla by mutableStateOf<String?>(null)             // tarjeta de Info a la que hay que llevar la vista
     var anclaN by mutableIntStateOf(0)
+    var aterriza by mutableIntStateOf(0)                   // una hoja se cerró con el dedo: la barra la «recibe»
     val opt = androidx.compose.runtime.mutableStateMapOf<String, String>()
     var cargas by mutableIntStateOf(0)
     var recargando by mutableStateOf(false)                 // la página se recarga por dentro (cambio de malla)
@@ -327,7 +328,7 @@ fun cursivaFinal(t: String): String { val s = t.replace("*", "").trim(); val i =
 val resorte = spring<Float>(dampingRatio = 0.82f, stiffness = 420f)
 val resortePop = spring<Float>(dampingRatio = 0.7f, stiffness = 700f)
 
-private val SUELTA = spring<Float>(dampingRatio = 0.72f, stiffness = 620f)
+private val SUELTA = Mov.presionar   // fase 21: un resorte por intención
 private val SUELTA2 = spring<Float>(dampingRatio = 0.75f, stiffness = 500f)
 
 // ---------- Iconos (trazos de 24×24) ----------
@@ -376,6 +377,8 @@ object P {
     val tap by rememberUpdatedState(onTap)
     val lng by rememberUpdatedState(onLong)
     val scope = rememberCoroutineScope()
+    val soltar = remember { arrayOfNulls<kotlinx.coroutines.Job>(1) }
+    val desde = remember { longArrayOf(0L) }
     val tieneLargo = onLong != null
     val largo: ((Offset) -> Unit)? = if (!tieneLargo) null else { _: Offset -> hap.performHapticFeedback(HapticFeedbackType.LongPress); lng?.invoke() }
     return this.semantics { if (enabled) { onClick { tap(); true }; if (tieneLargo) onLongClick { lng?.invoke(); true } } }
@@ -383,7 +386,17 @@ object P {
         if (!enabled) return@pointerInput
         detectTapGestures(
             // Un instante de espera: si empiezas a desplazarte, la tarjeta no alcanza a encogerse
-            onPress = { val j = scope.launch { kotlinx.coroutines.delay(45); down = true; aviso?.invoke(true) }; tryAwaitRelease(); j.cancel(); if (down) aviso?.invoke(false); down = false },
+            onPress = {
+                soltar[0]?.cancel()
+                val j = scope.launch { kotlinx.coroutines.delay(45); desde[0] = android.os.SystemClock.uptimeMillis(); down = true; aviso?.invoke(true) }
+                val ok = tryAwaitRelease(); j.cancel()
+                // Un toque fugaz también se nota: lo presionado se ve al menos 80 ms (como el Pulsar de Fyx)
+                val visto = if (down) android.os.SystemClock.uptimeMillis() - desde[0] else 0L
+                if (ok && visto < 80L) {
+                    if (!down) { down = true; aviso?.invoke(true) }
+                    soltar[0] = scope.launch { kotlinx.coroutines.delay(80L - visto); aviso?.invoke(false); down = false }
+                } else { if (down) aviso?.invoke(false); down = false }
+            },
             onLongPress = largo,
             onTap = { tap() })
     }
@@ -409,7 +422,9 @@ fun Pantalla(a: Acciones) {
     val fondo = paleta().bg
     Box(Modifier.fillMaxSize().background(fondo).veloTema(fondo)) {
     androidx.compose.animation.AnimatedContent(tab, Modifier.fillMaxSize().graphicsLayer { scaleX = asentar; scaleY = asentar }, transitionSpec = {
-        (fadeIn(tween(220, delayMillis = 70)) + androidx.compose.animation.slideInVertically(tween(260, delayMillis = 70, easing = androidx.compose.animation.core.CubicBezierEasing(0.22f, 1f, 0.36f, 1f))) { it / 40 })
+        // La pantalla nueva entra desde el lado hacia el que va la píldora (de Plata): barra y pantalla se mueven como una sola cosa
+        val dir = if (TABS.indexOfFirst { it.first == targetState } >= TABS.indexOfFirst { it.first == initialState }) 1 else -1
+        (fadeIn(tween(220, delayMillis = 70)) + androidx.compose.animation.slideInHorizontally(tween(260, delayMillis = 70, easing = androidx.compose.animation.core.CubicBezierEasing(0.22f, 1f, 0.36f, 1f))) { dir * it / 12 })
             .togetherWith(fadeOut(tween(90)))
     }, label = "pantalla") { t ->
         when (t) {
@@ -680,9 +695,9 @@ fun Cuadricula(m: Malla, pal: Pal, rel: Rel, a: Acciones, vs: ScrollState, irA: 
                                         fun adelantar(v: String) { Est.opt[id] = v; PRINCIPAL.postDelayed({ if (Est.opt[id] == v) Est.opt.remove(id) }, 1500) }
                                         if (st == "ready" && !mt.calc) { adelantar("ok")
                                             // Háptica ligera al aprobar (la de la vista respeta si la apagaste en el teléfono)
-                                            runCatching { vista.performHapticFeedback(if (android.os.Build.VERSION.SDK_INT >= 30) android.view.HapticFeedbackConstants.CONFIRM else android.view.HapticFeedbackConstants.CONTEXT_CLICK) } }
+                                            Tacto.confirmar(); Frecuencia.pulso(vista, 500) }
                                         else if (st == "ok") { if (mt.st == "ready") adelantar("ready")
-                                            runCatching { vista.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK) } }
+                                            Tacto.tic(); Frecuencia.pulso(vista, 400) }
                                         a.js("mallasNativo.tocar(${JSONObject.quote(mt.id)})")
                                     }
                                 },
@@ -832,15 +847,21 @@ fun Capa(a: Acciones) {
         AnimatedVisibility(!oculto, Modifier.align(Alignment.BottomCenter),
             enter = slideInVertically(spring(dampingRatio = 0.8f, stiffness = 380f)) { it } + fadeIn(),
             exit = slideOutVertically(spring(dampingRatio = 1f, stiffness = 500f)) { it } + fadeOut()) {
-            Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = Est.bottom + 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // La barra recibe la hoja que cae: al cerrarla con el dedo se hunde un pelo y rebota una vez (idea de Convx, reescrita)
+            val caida = remember { Animatable(0f) }
+            LaunchedEffect(Est.aterriza) { if (Est.aterriza > 0 && !Est.reducido) { kotlinx.coroutines.delay(150); caida.snapTo(0f); caida.animateTo(0f, spring(dampingRatio = 0.5f, stiffness = 140f), initialVelocity = 55f) } }
+            val luz = if (Est.dark) Color.White else pal.text
+            Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = Est.bottom + 12.dp).graphicsLayer {
+                val c = caida.value.coerceAtLeast(0f); translationY = c * density; scaleY = 1f - 0.01f * c
+                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f) }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 val px = m?.prox
                 if (px != null && Est.tab != "horario") MiniBarra(px, pal) { a.ir("horario") }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     BarraTabs(pal, Modifier.weight(1f)) { a.ir(it) }
                     Spacer(Modifier.width(8.dp))
-                    Box(Modifier.size(62.dp).sombra(CircleShape).clip(CircleShape).background(pal.dock).filoDock(CircleShape, pal)
+                    Box(Modifier.size(62.dp).sombra(CircleShape).clip(CircleShape).background(pal.dock).luzDedo(luz).filoDock(CircleShape, pal)
                         .semantics { contentDescription = "Buscar materia, pestaña o acción"; role = Role.Button }
-                        .toque { a.vibrar(8); a.js("mallasNativo.buscar()") }, contentAlignment = Alignment.Center) { Ico(P.buscar, pal.text, 22.dp, 2f) }
+                        .toque { Tacto.tic(); a.js("mallasNativo.buscar()") }, contentAlignment = Alignment.Center) { Ico(P.buscar, pal.text, 22.dp, 2f) }
                 }
             }
         }
@@ -871,27 +892,57 @@ fun Capa(a: Acciones) {
 fun BarraTabs(pal: Pal, modifier: Modifier, ir: (String) -> Unit) {
     val actual = Est.tab
     val idx = TABS.indexOfFirst { it.first == actual }.coerceAtLeast(0)
-    // La píldora se desliza de una pestaña a otra con resorte; las casillas no cambian de tamaño (nada salta)
-    val pos = animateFloatAsState(idx.toFloat(), spring(dampingRatio = 0.78f, stiffness = 520f), label = "lente")
-    val moviendo by remember(idx) { derivedStateOf { kotlin.math.abs(pos.value - idx) > 0.02f } }
-    val estira = animateFloatAsState(if (moviendo) 1.12f else 1f, spring(dampingRatio = 0.7f, stiffness = 600f), label = "estira")
+    // La píldora se estira como una gota: el borde que va adelante corre (0,82/700) y el de atrás lo alcanza (0,82/320).
+    // Mientras se estira se aplasta en alto, y al frenar se ensancha un poco: como una gota con masa (idea reescrita).
+    val izq = remember { Animatable(idx.toFloat()) }
+    val der = remember { Animatable(idx + 1f) }
+    LaunchedEffect(idx) {
+        if (Est.reducido) { izq.snapTo(idx.toFloat()); der.snapTo(idx + 1f); return@LaunchedEffect }
+        val haciaDerecha = idx > izq.value
+        val rapido = spring<Float>(dampingRatio = 0.82f, stiffness = 700f); val lento = spring<Float>(dampingRatio = 0.82f, stiffness = 320f)
+        launch { der.animateTo(idx + 1f, if (haciaDerecha) rapido else lento) }
+        launch { izq.animateTo(idx.toFloat(), if (haciaDerecha) lento else rapido) }
+    }
+    PideFrecuencia(idx, 700)
     // Con letra muy grande, las etiquetas no se cortan: la barra la limita a 1,15×
     val base = LocalDensity.current
     val dens = remember(base) { androidx.compose.ui.unit.Density(base.density, min(base.fontScale, 1.15f)) }
+    val luz = if (Est.dark) Color.White else pal.text
     androidx.compose.runtime.CompositionLocalProvider(LocalDensity provides dens) {
-    androidx.compose.foundation.layout.BoxWithConstraints(modifier.height(62.dp).sombra(CircleShape).clip(CircleShape).background(pal.dock).filoDock(CircleShape, pal).padding(5.dp)) {
-        val ancho = maxWidth / TABS.size
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier.height(62.dp).sombra(CircleShape).clip(CircleShape).background(pal.dock).luzDedo(luz).filoDock(CircleShape, pal).padding(5.dp)) {
         // La píldora lleva un brillo de 1 px arriba, como un vidrio con luz (solo en oscuro: en claro sería una línea oscura)
         val brillo = remember(pal.text) { androidx.compose.ui.graphics.Brush.verticalGradient(listOf(pal.text.copy(alpha = 0.16f), pal.text.copy(alpha = 0.02f))) }
-        Box(Modifier.offset { IntOffset((ancho.toPx() * pos.value).roundToInt(), 0) }.width(ancho).fillMaxHeight().graphicsLayer { scaleX = estira.value }.clip(CircleShape).background(pal.text.copy(alpha = 0.1f)).then(if (Est.dark) Modifier.border(1.dp, brillo, CircleShape) else Modifier))
+        val relleno = pal.text.copy(alpha = 0.1f)
+        val oscuro = Est.dark
+        Box(Modifier.fillMaxSize().drawBehind {
+            val ancho = size.width / TABS.size
+            val l = izq.value * ancho; val r = der.value * ancho
+            // Cuánto se estira por segundo: positivo al arrancar (se aplasta), negativo al frenar (se ensancha)
+            val ritmo = der.velocity - izq.velocity
+            val d = (ritmo * 0.025f).coerceIn(-0.12f, 0.12f)
+            val h = size.height * (1f - d).coerceAtMost(1.06f)
+            val y = (size.height - h) / 2f
+            val w = (r - l).coerceAtLeast(h * 0.5f)
+            val rad = androidx.compose.ui.geometry.CornerRadius(h / 2f)
+            drawRoundRect(relleno, Offset(l, y), androidx.compose.ui.geometry.Size(w, h), rad)
+            if (oscuro) { val m = 0.5.dp.toPx()
+                drawRoundRect(brillo, Offset(l + m, y + m), androidx.compose.ui.geometry.Size(w - 2 * m, h - 2 * m), androidx.compose.ui.geometry.CornerRadius(h / 2f - m), style = Stroke(1.dp.toPx())) }
+        })
         Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
             TABS.forEach { (id, nombre) ->
                 val on = id == actual
                 val col by animateColorAsState(if (on) pal.text else pal.faint, tween(180), label = "tabc")
+                // El ícono da un saltito al activarse: 0,82 → 1,12 → 1 con resorte (de Shiori)
+                val salto = remember { Animatable(1f) }
+                val antes = remember { booleanArrayOf(on) }
+                LaunchedEffect(on) {
+                    if (on && !antes[0] && !Est.reducido) { salto.snapTo(0.82f); salto.animateTo(1f, spring(dampingRatio = 0.42f, stiffness = 520f)) }
+                    antes[0] = on
+                }
                 Column(Modifier.weight(1f).fillMaxHeight().clip(CircleShape)
                     .semantics { contentDescription = nombre; role = Role.Tab; selected = on }
-                    .toque(id) { ir(id) }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                    Ico(TAB_ICON[id] ?: P.malla, col, 20.dp, if (on) 2.1f else 1.8f)
+                    .toque(id) { if (id != Est.tab) Tacto.tic(); ir(id) }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                    Box(Modifier.graphicsLayer { scaleX = salto.value; scaleY = salto.value }) { Ico(TAB_ICON[id] ?: P.malla, col, 20.dp, if (on) 2.1f else 1.8f) }
                     Spacer(Modifier.height(3.dp))
                     T(nombre, ts(9, if (on) 600 else 500, col, 0.1f), max = 1)
                 }
@@ -904,14 +955,15 @@ fun BarraTabs(pal: Pal, modifier: Modifier, ir: (String) -> Unit) {
 @Composable
 fun MiniBarra(p: Prox, pal: Pal, onTap: () -> Unit) {
     var pr by remember { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth().height(58.dp).sombra(FORMA_PANEL).clip(FORMA_PANEL).background(pal.dock).filoDock(FORMA_PANEL, pal)
+    Row(Modifier.fillMaxWidth().height(58.dp).sombra(FORMA_PANEL).clip(FORMA_PANEL).background(pal.dock).luzDedo(if (Est.dark) Color.White else pal.text).filoDock(FORMA_PANEL, pal)
         .semantics { contentDescription = "Próxima clase: ${p.nombre}, ${p.cuando}, ${p.hora}. Abre el horario"; role = Role.Button }
         .toque(alPresionar = { pr = it }, onTap = onTap).padding(start = 8.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.width(50.dp).height(42.dp).clip(RoundedCornerShape(14.dp)).background(pal.ink), contentAlignment = Alignment.Center) { T(p.hora, ts(12, 600, pal.inkOn, mono = true)) }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(6.dp).clip(CircleShape).background(when (p.cls) { "now" -> pal.live; "soon" -> pal.late; else -> pal.faint }))
+                // En curso, el punto respira: un aro que crece y se apaga (de Rutas)
+                Box(Modifier.size(6.dp).respira(pal.live, p.cls == "now").clip(CircleShape).background(when (p.cls) { "now" -> pal.live; "soon" -> pal.late; else -> pal.faint }))
                 Spacer(Modifier.width(6.dp)); Eyebrow(p.cuando, pal.faint)
             }
             T(p.nombre, ts(14, 600, pal.text, -0.25f), max = 1)
