@@ -97,10 +97,16 @@ if esperar(r'Qu[ée] estudias', 12):
         tocar(r'^Empezar'); time.sleep(1.5)
     # Modo A de verdad: la presión larga resalta en la propia malla (atenuada, con las líneas trazándose)
     p = None
-    for paso in range(3):
+    time.sleep(1); asegurar()
+    for paso in range(5):
         p = visible(r'créditos,')
         if p: break
         sh('shell', 'input', 'swipe', '540', '1500', '540', '1100', '300'); time.sleep(1)
+    if not p:
+        # Respaldo: cualquier tarjeta de materia que esté en pantalla
+        for t, b in nodos():
+            if re.search(r'créditos,', t, re.I) and b[2] > b[0] and 200 < b[1] and b[3] < 2100: p = ((b[0] + b[2]) // 2, (b[1] + b[3]) // 2); break
+    if not p: print('modo A: no encontré una materia en pantalla')
     if p:
         rafaga('b12-modo-a', ['input', 'swipe', str(p[0]), str(p[1]), str(p[0]), str(p[1]), '900'], [1.0, 1.15, 1.3, 1.5, 1.8, 2.4])
         time.sleep(1); foto('b12-modo-a')
