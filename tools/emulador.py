@@ -47,6 +47,17 @@ def tocar(rx, largo=False):
     if largo: sh('shell', 'input', 'swipe', str(p[0]), str(p[1]), str(p[0]), str(p[1]), '900')
     else: sh('shell', 'input', 'tap', str(p[0]), str(p[1]))
     return True
+def rafaga(n, cmd, tiempos):
+    # Lanza un gesto sin esperar a que termine y va capturando mientras anima (tinta, trazos, cifras que ruedan)
+    t0 = time.time(); subprocess.Popen(['adb', 'shell', *cmd])
+    for i, t in enumerate(tiempos):
+        time.sleep(max(0, t - (time.time() - t0)))
+        subprocess.run(f'adb exec-out screencap -p > {OUT}/{n}-{i:02d}.png', shell=True)
+def visible(rx):
+    # Centro de un nodo que esté de verdad en pantalla (no tapado por la barra de abajo)
+    for t, b in nodos():
+        if re.search(rx, t, re.I) and b[2] > b[0] and 300 < b[1] and b[3] < 1900: return ((b[0] + b[2]) // 2, (b[1] + b[3]) // 2)
+    return None
 sh('shell', 'am', 'start', '-n', 'com.saerling.mallas/.MainActivity')
 ensenar('00-entrada'); time.sleep(5)
 foto('01-arranque')
@@ -56,9 +67,24 @@ for _ in range(3):
     tocar(r'Ingenier[ií]a Qu[ií]mica') or tocar(r'Empezar|Comenzar|Entrar|Continuar'); time.sleep(3)
 if tocar(r'Entrar a la malla'): time.sleep(2)
 foto('02-malla')
+# Aprobar con tinta desde el dedo y el porcentaje que rueda: se baja lo justo para ver una disponible y la frase
+for paso in range(3):
+    p = visible(r'disponible$')
+    if p: break
+    sh('shell', 'input', 'swipe', '540', '1500', '540', '1100', '300'); time.sleep(1)
+if p:
+    rafaga('02a-aprobar', ['input', 'tap', str(p[0]), str(p[1])], [0.15, 0.3, 0.45, 0.7, 1.0, 1.6])
+    time.sleep(1.5); rafaga('02b-desmarcar', ['input', 'tap', str(p[0]), str(p[1])], [0.15, 0.3, 0.5, 1.0])
+    time.sleep(1.5)
+else: print('no hay disponible a la vista')
+sh('shell', 'input', 'swipe', '540', '900', '540', '1900', '300'); time.sleep(1)
 sh('shell', 'input', 'swipe', '540', '1700', '540', '700', '400'); foto('03-malla-abajo')
 tocar(r'créditos,'); foto('04-toque')
-tocar(r'créditos,', largo=True); foto('05-foco')
+p = buscar(r'créditos,')
+if p:
+    # La hoja de conexiones abriéndose: líneas que se trazan semestre por semestre
+    rafaga('05-foco', ['input', 'swipe', str(p[0]), str(p[1]), str(p[0]), str(p[1]), '700'], [0.55, 0.7, 0.85, 1.0, 1.2, 1.5, 2.2])
+    time.sleep(1); foto('05-foco')
 sh('shell', 'input', 'keyevent', '4'); time.sleep(1)
 tocar(r'Más opciones de'); foto('06-menu')
 sh('shell', 'input', 'keyevent', '4'); time.sleep(1)
@@ -115,6 +141,17 @@ tocar(r'Ver modalidades|Copiar|Abrir'); time.sleep(1.5); foto('12d-info-boton');
 tocar(r'\| Malla$'); foto('13-vuelta')
 # Reapertura en frío: la entrada debe verse sin pantallazo blanco
 sh('shell', 'am', 'force-stop', 'com.saerling.mallas'); time.sleep(1)
+def rafaga(n, cmd, tiempos):
+    # Lanza un gesto sin esperar a que termine y va capturando mientras anima (tinta, trazos, cifras que ruedan)
+    t0 = time.time(); subprocess.Popen(['adb', 'shell', *cmd])
+    for i, t in enumerate(tiempos):
+        time.sleep(max(0, t - (time.time() - t0)))
+        subprocess.run(f'adb exec-out screencap -p > {OUT}/{n}-{i:02d}.png', shell=True)
+def visible(rx):
+    # Centro de un nodo que esté de verdad en pantalla (no tapado por la barra de abajo)
+    for t, b in nodos():
+        if re.search(rx, t, re.I) and b[2] > b[0] and 300 < b[1] and b[3] < 1900: return ((b[0] + b[2]) // 2, (b[1] + b[3]) // 2)
+    return None
 sh('shell', 'am', 'start', '-n', 'com.saerling.mallas/.MainActivity')
 ensenar('13b-reentrada'); time.sleep(2)
 tocar(r'\| Buscar materia'); time.sleep(1); foto('15-buscar')

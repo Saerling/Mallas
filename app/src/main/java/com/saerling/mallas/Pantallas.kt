@@ -208,10 +208,10 @@ fun PantallaPromedio(m: Malla, a: Acciones) {
                 Eyebrow("PAPA · acumulado de la carrera", pal.faint)
                 Spacer(Modifier.height(6.dp))
                 Row(verticalAlignment = Alignment.Bottom) {
-                    T(coma(c.papa), ts(60, 600, pal.text, -2.8f, tnum = true), max = 1)
+                    Rueda(coma(c.papa), ts(60, 600, pal.text, -2.8f, tnum = true))
                     Spacer(Modifier.weight(1f))
                     Column(horizontalAlignment = Alignment.End) {
-                        T(c.creds, ts(24, 600, pal.text, -0.8f), max = 1)
+                        Rueda(c.creds, ts(24, 600, pal.text, -0.8f, tnum = true))
                         T("créditos cursados", ts(12, 400, pal.dim), max = 1)
                     }
                 }
