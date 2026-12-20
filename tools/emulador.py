@@ -58,13 +58,22 @@ def visible(rx):
     for t, b in nodos():
         if re.search(rx, t, re.I) and b[2] > b[0] and 300 < b[1] and b[3] < 1900: return ((b[0] + b[2]) // 2, (b[1] + b[3]) // 2)
     return None
+def entrar_quimica():
+    # En la portada, el «Entrar» de la tarjeta de Ingeniería Química (el primero debajo de su título)
+    y0 = None
+    for t, b in nodos():
+        if y0 is None and re.search(r'Ingenier[ií]a Qu[ií]mica', t): y0 = b[1]
+        elif y0 is not None and re.search(r'Entrar', t) and b[1] > y0 and b[2] > b[0]:
+            sh('shell', 'input', 'tap', str((b[0] + b[2]) // 2), str((b[1] + b[3]) // 2)); return True
+    return False
 sh('shell', 'am', 'start', '-n', 'com.saerling.mallas/.MainActivity')
 ensenar('00-entrada'); time.sleep(5)
 foto('01-arranque')
 # Portada del lab: elegir Ingeniería Química si aparece
 for _ in range(3):
     if buscar(r'créditos,'): break
-    tocar(r'Ingenier[ií]a Qu[ií]mica') or tocar(r'Empezar|Comenzar|Entrar|Continuar'); time.sleep(3)
+    entrar_quimica() or tocar(r'Ingenier[ií]a Qu[ií]mica') or tocar(r'Empezar|Comenzar|Continuar'); time.sleep(3)
+esperar(r'créditos,', 10)
 if tocar(r'Entrar a la malla'): time.sleep(2)
 foto('02-malla')
 # Aprobar con tinta desde el dedo y el porcentaje que rueda: se baja lo justo para ver una disponible y la frase
@@ -152,6 +161,14 @@ def visible(rx):
     for t, b in nodos():
         if re.search(rx, t, re.I) and b[2] > b[0] and 300 < b[1] and b[3] < 1900: return ((b[0] + b[2]) // 2, (b[1] + b[3]) // 2)
     return None
+def entrar_quimica():
+    # En la portada, el «Entrar» de la tarjeta de Ingeniería Química (el primero debajo de su título)
+    y0 = None
+    for t, b in nodos():
+        if y0 is None and re.search(r'Ingenier[ií]a Qu[ií]mica', t): y0 = b[1]
+        elif y0 is not None and re.search(r'Entrar', t) and b[1] > y0 and b[2] > b[0]:
+            sh('shell', 'input', 'tap', str((b[0] + b[2]) // 2), str((b[1] + b[3]) // 2)); return True
+    return False
 sh('shell', 'am', 'start', '-n', 'com.saerling.mallas/.MainActivity')
 ensenar('13b-reentrada'); time.sleep(2)
 tocar(r'\| Buscar materia'); time.sleep(1); foto('15-buscar')
