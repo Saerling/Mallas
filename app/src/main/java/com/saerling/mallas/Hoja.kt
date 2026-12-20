@@ -25,9 +25,9 @@ object Hoja {
         val d = ctx.resources.displayMetrics.density
         fun dp(v: Int) = (v * d).toInt()
         val bg = if (dark) Color.parseColor("#161618") else Color.parseColor("#F4F2EC")
-        val bg2 = if (dark) Color.parseColor("#222225") else Color.parseColor("#F2F2F5")
-        val ink = if (dark) Color.parseColor("#F5F5F7") else Color.parseColor("#1D1D1F")
-        val dim = if (dark) Color.parseColor("#9A9AA1") else Color.parseColor("#6E6E73")
+        val bg2 = if (dark) Color.parseColor("#222225") else Color.parseColor("#EBE8E0")
+        val ink = if (dark) Color.parseColor("#F5F5F7") else Color.parseColor("#151714")
+        val dim = if (dark) Color.parseColor("#9A9AA1") else Color.parseColor("#57574F")
         var respondido = false
         val dlg = Dialog(ctx)
         fun fin(ok: Boolean, v: String?) { if (respondido) return; respondido = true; alResponder(ok, v); dlg.dismiss() }

@@ -366,8 +366,8 @@ object P {
 /** Toque con respuesta: baja al presionar y vuelve con un pequeño rebote. */
 @Composable fun Modifier.toque(key: Any = Unit, enabled: Boolean = true, escala: Float = 0.97f, onLong: (() -> Unit)? = null, alPresionar: ((Boolean) -> Unit)? = null, onTap: () -> Unit): Modifier {
     var down by remember { mutableStateOf(false) }
+    // Avisa al presionar y al soltar en el mismo gesto (sin esperar a recomponer): la flecha se mueve con la tarjeta
     val aviso by rememberUpdatedState(alPresionar)
-    if (alPresionar != null) androidx.compose.runtime.LaunchedEffect(down) { aviso?.invoke(down) }
     // La escala se lee al dibujar (no al componer): presionar no recompone la tarjeta
     // Baja rápido con curva de salida fuerte y vuelve con un resorte casi sin rebote
     val s = animateFloatAsState(if (down) escala else 1f, if (down) tween(130, easing = SALIDA) else SUELTA, label = "toque")
@@ -383,7 +383,7 @@ object P {
         if (!enabled) return@pointerInput
         detectTapGestures(
             // Un instante de espera: si empiezas a desplazarte, la tarjeta no alcanza a encogerse
-            onPress = { val j = scope.launch { kotlinx.coroutines.delay(45); down = true }; tryAwaitRelease(); j.cancel(); down = false },
+            onPress = { val j = scope.launch { kotlinx.coroutines.delay(45); down = true; aviso?.invoke(true) }; tryAwaitRelease(); j.cancel(); if (down) aviso?.invoke(false); down = false },
             onLongPress = largo,
             onTap = { tap() })
     }
@@ -431,11 +431,15 @@ fun Marco(m: Malla, a: Acciones, titulo: String, scroll: ScrollState = remember(
     val density = LocalDensity.current
     val yf = { scroll.value / density.density }
     val compactaOn by remember(density) { derivedStateOf { (scroll.value / density.density - 56f) / 30f > 0.5f } }
-    Box(Modifier.fillMaxSize().background(pal.bg).reticula(pal, scroll)) {
-        Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
+    Box(Modifier.fillMaxSize().background(pal.bg)) {
+        // La retícula va dentro del contenido que se desplaza: sube sola con él, sin redibujar el fondo en cada cuadro
+        Column(Modifier.fillMaxSize().verticalScroll(scroll).reticula(pal)) {
             Spacer(Modifier.height(Est.top + 12.dp))
             Column(Modifier.padding(horizontal = 18.dp).aparece(titulo, 0)) {
-                Eyebrow(fecha(), pal.faint, Modifier.graphicsLayer { alpha = (1f - yf() / 40f).coerceIn(0f, 1f) }.puntoColgado(pal.acento))
+                Eyebrow(fecha(), pal.faint, Modifier.graphicsLayer {
+                    // Sin capa aparte al desvanecerse: el puntito vive fuera del texto y una capa lo recortaría en cuanto bajas
+                    compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha
+                    alpha = (1f - yf() / 40f).coerceIn(0f, 1f) }.puntoColgado(pal.acento))
                 Spacer(Modifier.height(6.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     // Con letra grande, el título se corta antes de empujar el engranaje fuera de la pantalla

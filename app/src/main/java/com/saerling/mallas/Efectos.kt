@@ -34,7 +34,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.platform.LocalDensity
@@ -191,9 +190,9 @@ fun Modifier.desvanece(bg: Color, alto: androidx.compose.ui.unit.Dp): Modifier =
  * Retícula muy tenue detrás de la cabecera (líneas de 1 px cada 44 dp), como el fondo del héroe de Semilleros:
  * se desvanece hacia abajo y hacia los lados y sube con el desplazamiento. Todo se arma una vez y solo se traslada al dibujar.
  */
-fun Modifier.reticula(pal: Pal, scroll: androidx.compose.foundation.ScrollState): Modifier = drawWithCache {
+fun Modifier.reticula(pal: Pal): Modifier = drawWithCache {
     val celda = 44.dp.toPx(); val grosor = (0.6f * density).coerceAtLeast(1f)
-    val arriba = Est.top.toPx(); val alto = arriba + 300.dp.toPx()
+    val arriba = Est.top.toPx(); val alto = minOf(arriba + 300.dp.toPx(), size.height)
     val tinta = pal.text.copy(alpha = if (Est.dark) 0.075f else 0.065f)
     val cx = size.width / 2f
     // Columnas simétricas desde el centro; cada una se apaga hacia abajo y pesa menos cerca de los bordes
@@ -204,12 +203,9 @@ fun Modifier.reticula(pal: Pal, scroll: androidx.compose.foundation.ScrollState)
     while (y < alto) { val f = (1f - (y - arriba) / (alto - arriba)).coerceIn(0f, 1f); val c = tinta.copy(alpha = tinta.alpha * f * f)
         filas += y to androidx.compose.ui.graphics.Brush.horizontalGradient(0f to Color.Transparent, 0.5f to c, 1f to Color.Transparent); y += celda }
     onDrawBehind {
-        val d = scroll.value.toFloat()
-        if (d >= alto) return@onDrawBehind
-        translate(top = -d) {
-            cols.forEach { (cx0, b) -> drawLine(b, androidx.compose.ui.geometry.Offset(cx0, arriba), androidx.compose.ui.geometry.Offset(cx0, alto), grosor) }
-            filas.forEach { (y0, b) -> drawLine(b, androidx.compose.ui.geometry.Offset(0f, y0), androidx.compose.ui.geometry.Offset(size.width, y0), grosor) }
-        }
+        if (alto <= arriba) return@onDrawBehind
+        cols.forEach { (cx0, b) -> drawLine(b, androidx.compose.ui.geometry.Offset(cx0, arriba), androidx.compose.ui.geometry.Offset(cx0, alto), grosor) }
+        filas.forEach { (y0, b) -> drawLine(b, androidx.compose.ui.geometry.Offset(0f, y0), androidx.compose.ui.geometry.Offset(size.width, y0), grosor) }
     }
 }
 

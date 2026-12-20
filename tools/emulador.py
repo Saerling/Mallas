@@ -108,6 +108,12 @@ time.sleep(1.5); tocar(r'(^|\| )Ajustes( \|)?\s*$'); esperar(r'Restablecer color
 open(f'{OUT}/ajustes.txt', 'w').write('\n'.join(t for t, _ in nodos()))
 # Apariencia nativa: modo día, un color, restablecer, automático y de vuelta a noche
 tocar(r'^D[ií]a(\s|\|)'); time.sleep(2); foto('07a-dia')
+# Día con el cajón cerrado: la Malla, Promedio y Horario en crema (y de vuelta a Ajustes)
+sh('shell', 'input', 'keyevent', '4'); time.sleep(1.5); asegurar(); foto('07a-malla-dia')
+if tocar(r'\| Promedio$'): foto('07a-promedio-dia')
+if tocar(r'\| Horario$'): foto('07a-horario-dia')
+tocar(r'\| Malla$'); time.sleep(1.5)
+tocar(r'(^|\| )Ajustes( \|)?\s*$'); esperar(r'Restablecer colores', 6)
 tocar(r'^Azul|\| Azul'); time.sleep(2); foto('07a2-azul')
 tocar(r'^Restablecer colores'); time.sleep(2); foto('07a3-restablecer')
 tocar(r'^Autom[áa]tico'); time.sleep(2); foto('07a4-automatico')
