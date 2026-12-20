@@ -223,22 +223,22 @@ try:
         pos['dia'] = buscar(r'^D[ií]a(\s|\|)'); pos['noche'] = buscar(r'^Noche(\s|\|)')
     print('posiciones del video:', pos, 'bajadas', bajadas)
     sh('shell', 'am', 'force-stop', 'com.saerling.mallas'); time.sleep(1)
-    rec = subprocess.Popen(['adb', 'shell', 'screenrecord', '--time-limit', '28', '--size', '540x1200', '--bit-rate', '4000000', '/sdcard/recorrido.mp4'])
+    rec = subprocess.Popen(['adb', 'shell', 'screenrecord', '--time-limit', '60', '--size', '540x1200', '--bit-rate', '4000000', '/sdcard/recorrido.mp4'])
     time.sleep(1)
     def toque(k, espera=1.6):
         if pos.get(k): sh('shell', 'input', 'tap', *map(str, pos[k]))
         time.sleep(espera)
-    sh('shell', 'am', 'start', '-n', 'com.saerling.mallas/.MainActivity'); time.sleep(8)
+    sh('shell', 'am', 'start', '-n', 'com.saerling.mallas/.MainActivity'); time.sleep(5)
+    esperar(r'\| Malla$', 25); time.sleep(1.5)   # en el emulador el arranque en frío tarda: no se toca nada antes
     toque('promedio'); toque('malla')
     for _ in range(bajadas): sh('shell', 'input', 'swipe', '540', '1500', '540', '1100', '300'); time.sleep(1.2)
     toque('aprobar', 1.8)
     if pos.get('largo'): x, y = pos['largo']; sh('shell', 'input', 'swipe', str(x), str(y), str(x), str(y), '800'); time.sleep(2.2)
-    sh('shell', 'input', 'keyevent', '4'); time.sleep(1.2)
+    atras_si_hace_falta()   # cierra la hoja de conexiones (en la Malla sola, atrás cerraría la app)
     toque('aprobar', 1.0)   # se desmarca para dejar el avance como estaba
     sh('shell', 'input', 'swipe', '540', '700', '540', '1900', '300'); time.sleep(1.5)
-    toque('ajustes', 1.6); toque('dia', 2.0); toque('noche', 2.0)
-    sh('shell', 'input', 'keyevent', '4'); time.sleep(1)
-    rec.wait(timeout=40); time.sleep(2)
+    toque('ajustes', 1.6); toque('dia', 2.2); toque('noche', 2.2)
+    rec.terminate(); sh('shell', 'pkill', '-INT', 'screenrecord'); time.sleep(3); time.sleep(2)
     subprocess.run(['adb', 'pull', '/sdcard/recorrido.mp4', f'{OUT}/recorrido.mp4'])
     print('video:', os.path.getsize(f'{OUT}/recorrido.mp4') if os.path.exists(f'{OUT}/recorrido.mp4') else 'no se grabó')
 except Exception as e:
