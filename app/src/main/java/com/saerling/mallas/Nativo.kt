@@ -97,6 +97,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -230,6 +232,7 @@ object Est {
     var anuncioEstado by mutableStateOf("")                // "", "cargando" o "error"
     var nordOk by mutableStateOf(false)                    // tema Nord ganado
     var nord by mutableStateOf(false)                      // tema Nord puesto
+    var quietoHasta = 0L                                   // justo tras un cambio de malla: las tarjetas cambian sin tinta
     var reducido = false                                   // el sistema tiene las animaciones quitadas
     var pista by mutableStateOf(true)                      // mostrar la pista de la Malla (hasta el primer toque largo)                    // cuántas veces empezó a cargar la página   // estado que se muestra antes de que la página confirme   // elegir materia en Promedio: (semestre, fila)
     /** Al recrear la pantalla no quedan hojas ni paneles abiertos de antes. */
@@ -630,11 +633,15 @@ fun Cuadricula(m: Malla, pal: Pal, rel: Rel, a: Acciones, vs: ScrollState, irA: 
                                 onTap = {
                                     if (enFoco) Est.foco = mt.id
                                     else {
-                                        // Una disponible se ve aprobada al instante; la página confirma enseguida
-                                        if (mt.st == "ready" && !mt.calc) { val id = mt.id; Est.opt[id] = "ok"; PRINCIPAL.postDelayed({ Est.opt.remove(id) }, 1500)
+                                        // Una disponible se ve aprobada al instante; la página confirma enseguida. Se mira el estado que ves
+                                        // (con lo adelantado), así dos toques rápidos aprueban y desmarcan sin rebotes ni dos vibraciones de aprobar
+                                        val id = mt.id; val st = Est.opt[id] ?: mt.st
+                                        fun adelantar(v: String) { Est.opt[id] = v; PRINCIPAL.postDelayed({ if (Est.opt[id] == v) Est.opt.remove(id) }, 1500) }
+                                        if (st == "ready" && !mt.calc) { adelantar("ok")
                                             // Háptica ligera al aprobar (la de la vista respeta si la apagaste en el teléfono)
                                             runCatching { vista.performHapticFeedback(if (android.os.Build.VERSION.SDK_INT >= 30) android.view.HapticFeedbackConstants.CONFIRM else android.view.HapticFeedbackConstants.CONTEXT_CLICK) } }
-                                        else if (mt.st == "ok") runCatching { vista.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK) }
+                                        else if (st == "ok") { if (mt.st == "ready") adelantar("ready")
+                                            runCatching { vista.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK) } }
                                         a.js("mallasNativo.tocar(${JSONObject.quote(mt.id)})")
                                     }
                                 },
@@ -663,22 +670,21 @@ fun Tarjeta(m0: Mat, pal: Pal, foco: Int, modifier: Modifier, onTap: () -> Unit,
         if (tinta.targetValue == meta && tinta.value == meta) return@LaunchedEffect
         // Sin animaciones, o un cambio que no viene de un toque mientras la página se arma: directo
         val reciente = dedo.p.isSpecified && android.os.SystemClock.uptimeMillis() - dedo.t < 2500
-        if (Est.reducido || (!reciente && (!Est.listo || Est.recargando))) { tinta.snapTo(meta); return@LaunchedEffect }
+        if (Est.reducido || (!reciente && (!Est.listo || Est.recargando || android.os.SystemClock.uptimeMillis() < Est.quietoHasta))) { tinta.snapTo(meta); return@LaunchedEffect }
         origen = if (reciente) dedo.p else Offset.Unspecified
         // Se llena en 320 ms desde el toque; al desmarcar se retira hacia el mismo punto, más rápido
         if (ok) tinta.animateTo(1f, tween(320, easing = SALIDA)) else tinta.animateTo(0f, tween(200, easing = androidx.compose.animation.core.FastOutLinearInEasing))
     }
-    // El texto cambia de color cuando la tinta ya cubre buena parte de la tarjeta (siempre legible)
-    val tf = ((tinta.value - 0.3f) / 0.4f).coerceIn(0f, 1f)
-    val okV = tf >= 0.5f
-    val texto = androidx.compose.ui.graphics.lerp(pal.text, pal.inkOn, tf)
+    // Solo cambian dos veces por animación (al empezar y al terminar): la tinta en sí se lee al dibujar, no recompone
+    val lleno by remember { derivedStateOf { tinta.value >= 0.999f } }
+    val animando by remember { derivedStateOf { tinta.value > 0.001f && tinta.value < 0.999f } }
     val borde = when { foco == 2 -> pal.late; foco == 3 -> pal.text; foco == 1 -> pal.text.copy(alpha = 0.6f); ok -> Color.Transparent
         m.st == "failed" -> pal.alert.copy(alpha = 0.6f); m.st == "ready" -> pal.text.copy(alpha = 0.24f); Est.dark -> Color.Transparent; else -> pal.border }
     val atenuada = foco == -1
     val alfa by animateFloatAsState(when { atenuada -> 0.18f; foco > 0 -> 1f; m.st == "locked" -> 0.65f; m.st == "partial" -> 0.85f; else -> 1f }, tween(300), label = "alfa")
     val esc by animateFloatAsState(if (foco == 1) 1.03f else 1f, resortePop, label = "foco")
     val forma = FORMA_TARJETA
-    val punto = when { okV -> pal.inkOn; m.st == "ok" -> pal.live; else -> when (m.st) { "ready" -> pal.live; "partial" -> pal.late; "failed" -> pal.alert; else -> pal.off } }
+    val corte = remember { Path() }
     Box(modifier.fillMaxWidth().graphicsLayer { alpha = alfa; scaleX = esc; scaleY = esc }
         .semantics { contentDescription = "${m.n}, ${m.c} créditos, " + when (m.st) { "ok" -> "aprobada"; "failed" -> "reprobada"; "ready" -> "disponible"; "partial" -> "parcial"; else -> "bloqueada" } }
         .pointerInput(Unit) {
@@ -691,36 +697,53 @@ fun Tarjeta(m0: Mat, pal: Pal, foco: Int, modifier: Modifier, onTap: () -> Unit,
         .toque(m.id to foco, onLong = onLong, onTap = onTap)
         .clip(forma).drawBehind {
             drawRect(fondo)
-            val t = tinta.value
-            if (t >= 0.999f) drawRect(pal.ink)
-            else if (t > 0f) {
-                val o = if (origen.isSpecified) origen else center
-                val r = maxOf(o.getDistance(), (o - Offset(size.width, 0f)).getDistance(), (o - Offset(0f, size.height)).getDistance(), (o - Offset(size.width, size.height)).getDistance())
-                drawCircle(pal.ink, r * t, o)
-            }
+            if (tinta.value >= 0.999f) drawRect(pal.ink)
         }.border(if (foco > 0) 1.5.dp else 1.dp, borde, forma)) {
-        Column(Modifier.padding(start = 12.dp, end = 38.dp, top = 12.dp, bottom = 11.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-            Row(verticalAlignment = Alignment.Top) {
-                Marca(m.k, k, Modifier.padding(top = 4.dp))
-                Spacer(Modifier.width(7.dp))
-                T(m.n, ts(14, 600, texto, -0.2f, lh = 18f), max = 4)
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(6.dp).clip(CircleShape).background(punto))
-                Spacer(Modifier.width(6.dp))
-                T("${m.c} CRÉDITOS" + if (m.st == "failed") " · REPROBADA" else "", ts(10, 500, if (okV) texto.copy(alpha = 0.72f) else if (m.st == "failed") pal.alert else pal.dim, 1.2f, true), max = 1)
-            }
-            if (m.lib.isNotBlank()) Box(Modifier.clip(RoundedCornerShape(10.dp)).background(if (okV) texto.copy(alpha = 0.14f) else pal.chip).padding(horizontal = 8.dp, vertical = 5.dp)) {
-                T(m.lib, ts(11, 500, if (okV) texto else pal.dim), max = 2)
-            }
+        CuerpoTarjeta(m, k, pal, lleno)
+        // Mientras la tinta crece, encima va la tarjeta ya aprobada recortada al círculo: cada letra se lee sobre su propio fondo
+        if (animando) Box(Modifier.matchParentSize().clearAndSetSemantics { }.drawWithContent {
+            val t = tinta.value
+            val o = if (origen.isSpecified) origen else center
+            val r = maxOf(o.getDistance(), (o - Offset(size.width, 0f)).getDistance(), (o - Offset(0f, size.height)).getDistance(), (o - Offset(size.width, size.height)).getDistance())
+            corte.reset(); corte.addOval(androidx.compose.ui.geometry.Rect(o, r * t))
+            clipPath(corte) { drawRect(pal.ink); this@drawWithContent.drawContent() }
+        }) {
+            CuerpoTarjeta(m, k, pal, true)
+            Box(Modifier.align(Alignment.TopEnd).size(44.dp), contentAlignment = Alignment.Center) { Puntos(pal.inkOn.copy(alpha = 0.6f)) }
         }
         if (foco == 2 || foco == 3) Box(Modifier.align(Alignment.TopStart).offset(x = 12.dp, y = (-1).dp).clip(CircleShape).background(if (foco == 2) pal.late else pal.text)
             .padding(horizontal = 8.dp, vertical = 2.dp)) { T(if (foco == 2) "REQUISITO" else "ABRE", ts(9, 600, if (foco == 2) Color(0xFF1A1206) else pal.bg, 1f, true)) }
         Box(Modifier.align(Alignment.TopEnd).size(44.dp).clip(CircleShape).semantics { contentDescription = "Más opciones de ${m.n}"; role = Role.Button }
             .toque(onTap = onMenu), contentAlignment = Alignment.Center) {
-            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) { repeat(3) { Box(Modifier.size(3.dp).clip(CircleShape).background(if (okV) texto.copy(alpha = 0.6f) else pal.faint)) } }
+            Puntos(if (lleno) pal.inkOn.copy(alpha = 0.6f) else pal.faint)
         }
     }
+}
+
+/** Lo de adentro de una tarjeta, en colores de aprobada ([okC]) o de su estado. */
+@Composable
+private fun CuerpoTarjeta(m: Mat, k: Color, pal: Pal, okC: Boolean) {
+    val texto = if (okC) pal.inkOn else pal.text
+    val punto = when { okC -> pal.inkOn; else -> when (m.st) { "ok", "ready" -> pal.live; "partial" -> pal.late; "failed" -> pal.alert; else -> pal.off } }
+    Column(Modifier.padding(start = 12.dp, end = 38.dp, top = 12.dp, bottom = 11.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+        Row(verticalAlignment = Alignment.Top) {
+            Marca(m.k, k, Modifier.padding(top = 4.dp))
+            Spacer(Modifier.width(7.dp))
+            T(m.n, ts(14, 600, texto, -0.2f, lh = 18f), max = 4)
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(6.dp).clip(CircleShape).background(punto))
+            Spacer(Modifier.width(6.dp))
+            T("${m.c} CRÉDITOS" + if (m.st == "failed") " · REPROBADA" else "", ts(10, 500, if (okC) texto.copy(alpha = 0.72f) else if (m.st == "failed") pal.alert else pal.dim, 1.2f, true), max = 1)
+        }
+        if (m.lib.isNotBlank()) Box(Modifier.clip(RoundedCornerShape(10.dp)).background(if (okC) texto.copy(alpha = 0.14f) else pal.chip).padding(horizontal = 8.dp, vertical = 5.dp)) {
+            T(m.lib, ts(11, 500, if (okC) texto else pal.dim), max = 2)
+        }
+    }
+}
+
+@Composable private fun Puntos(c: Color) {
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) { repeat(3) { Box(Modifier.size(3.dp).clip(CircleShape).background(c)) } }
 }
 
 val FORMA_TARJETA = RoundedCornerShape(18.dp)

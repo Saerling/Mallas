@@ -485,6 +485,7 @@ class MainActivity : ComponentActivity() {
     /** Termina el cambio de malla: la pantalla nueva vuelve a su brillo (y la página, si hace falta, a verse). */
     private fun terminarRecarga() {
         Est.recargando = false
+        Est.quietoHasta = SystemClock.uptimeMillis() + 700   // el estado nuevo llega de golpe: las tarjetas no se pintan una a una
         pantalla.animate().cancel(); pantalla.animate().alpha(1f).setDuration(240).start()
         if (modoNativo == false) web.alpha = 1f
     }

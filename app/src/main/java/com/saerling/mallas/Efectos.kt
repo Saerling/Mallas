@@ -13,6 +13,8 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
@@ -93,10 +95,14 @@ fun FraseRueda(antes: String, valor: String, despues: String, size: Int, c: Colo
     }
     val medidor = rememberTextMeasurer()
     val dens = LocalDensity.current
-    // El hueco mide lo mismo que la cifra escrita: la línea se arma igual que si fuera texto
-    val tam = remember(valor, size, c, dens.fontScale, dens.density) { medidor.measure(valor, cifra).size }
+    // El hueco mide lo mismo que la Rueda: suma de cada carácter medido aparte (así se dibuja), para que el «%» nunca quede apretado
+    val tam = remember(valor, size, c, dens.fontScale, dens.density) {
+        var w = 0; var h = 0
+        valor.forEach { ch -> val t = medidor.measure(ch.toString(), cifra).size; w += t.width; h = maxOf(h, t.height) }
+        androidx.compose.ui.unit.IntSize(w, h)
+    }
     val hueco = with(dens) { Placeholder(tam.width.toSp(), tam.height.toSp(), PlaceholderVerticalAlign.TextCenter) }
     val texto = remember(antes, despues) { buildAnnotatedString { append(antes); appendInlineContent("cifra", valor); append(despues) } }
     BasicText(texto, modifier.clearAndSetSemantics { contentDescription = antes + valor + despues }, base,
-        inlineContent = mapOf("cifra" to InlineTextContent(hueco) { Rueda(valor, cifra) }))
+        inlineContent = mapOf("cifra" to InlineTextContent(hueco) { Rueda(valor, cifra, Modifier.wrapContentWidth(Alignment.Start, unbounded = true)) }))
 }
