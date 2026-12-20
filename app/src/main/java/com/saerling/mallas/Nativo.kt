@@ -21,6 +21,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.onLongClick
@@ -446,9 +447,12 @@ fun Marco(m: Malla, a: Acciones, titulo: String, scroll: ScrollState = remember(
     val density = LocalDensity.current
     val yf = { scroll.value / density.density }
     val compactaOn by remember(density) { derivedStateOf { (scroll.value / density.density - 56f) / 30f > 0.5f } }
-    Box(Modifier.fillMaxSize().background(pal.bg)) {
+    // Rebote de iOS al llegar arriba o abajo (en lugar del estirón de Android) y grano de papel tenue en el fondo
+    val rebote = rememberRebote()
+    Box(Modifier.fillMaxSize().background(pal.bg).grano(Est.dark).nestedScroll(rebote).onSizeChanged { rebote.alto = it.height.toFloat() }) {
+        androidx.compose.runtime.CompositionLocalProvider(LocalRebote provides rebote) {
         // La retícula va dentro del contenido que se desplaza: sube sola con él, sin redibujar el fondo en cada cuadro
-        Column(Modifier.fillMaxSize().verticalScroll(scroll).reticula(pal)) {
+        Column(Modifier.fillMaxSize().graphicsLayer { translationY = rebote.desplazamiento }.verticalScroll(scroll).reticula(pal)) {
             Spacer(Modifier.height(Est.top + 12.dp))
             Column(Modifier.padding(horizontal = 18.dp).aparece(titulo, 0)) {
                 Eyebrow(fecha(), pal.faint, Modifier.graphicsLayer {
@@ -459,7 +463,7 @@ fun Marco(m: Malla, a: Acciones, titulo: String, scroll: ScrollState = remember(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     // Con letra grande, el título se corta antes de empujar el engranaje fuera de la pantalla
                     Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                        TS(titulo, 42, pal.text, Modifier.weight(1f, fill = false).revela(titulo).graphicsLayer { val sc = 1f - 0.38f * (yf() / 64f).coerceIn(0f, 1f); scaleX = sc; scaleY = sc; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f) }, max = 1)
+                        TS(titulo, 42, pal.text, Modifier.weight(1f, fill = false).revela(titulo).graphicsLayer { val sc = (1f - 0.38f * (yf() / 64f).coerceIn(0f, 1f)) * rebote.crece(density); scaleX = sc; scaleY = sc; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f) }, max = 1)
                         Spacer(Modifier.width(9.dp))
                         Box(Modifier.clip(CircleShape).background(pal.chip).padding(horizontal = 8.dp, vertical = 5.dp)) { T("NO OFICIAL", ts(9, 500, pal.dim, 1.2f, true), max = 1) }
                     }
@@ -492,6 +496,7 @@ fun Marco(m: Malla, a: Acciones, titulo: String, scroll: ScrollState = remember(
             if (escalonar) Column(Modifier.fillMaxWidth().aparece(titulo, 1)) { content(scroll) } else content(scroll)
             Spacer(Modifier.height(Est.bottom + 150.dp))
         }
+        }
         // Barra superior compacta (aparece al bajar)
         // Lo que pasa por debajo se desvanece en un degradado (sin línea dura)
         Column(Modifier.fillMaxWidth().graphicsLayer { alpha = ((yf() - 56f) / 30f).coerceIn(0f, 1f) }) {
@@ -516,7 +521,9 @@ fun PantallaMalla(m: Malla, a: Acciones) {
     Marco(m, a, "Mallas", escalonar = false) { scroll ->
         // Una frase en serif arriba, como «Hoy puedes gastar» en Plata
         val pctTxt = String.format(java.util.Locale("es", "CO"), "%.1f %%", m.pct.toDouble())
-        val fm = Modifier.aparece("Mallas", 1).padding(start = 20.dp, end = 20.dp, bottom = 16.dp).revela("Mallas", 1)
+        val rb = LocalRebote.current
+        // Al tirar desde arriba, la frase crece unos puntos con el título (anclada arriba a la izquierda)
+        val fm = Modifier.graphicsLayer { val c = rb.crece(density); scaleX = c; scaleY = c; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0f) }.aparece("Mallas", 1).padding(start = 20.dp, end = 20.dp, bottom = 16.dp).revela("Mallas", 1)
         if (m.pct <= 0f) TS("Tu carrera *empieza* aquí", 30, pal.text, fm)
         else FraseRueda("Llevas ", pctTxt, " de tu carrera", 30, pal.text, fm, acc = pal.acento)   // el porcentaje rueda al aprobar
         Column(Modifier.padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -983,8 +990,19 @@ fun MiniBarra(p: Prox, pal: Pal, onTap: () -> Unit) {
 fun HojaBase(visible: Boolean, pal: Pal, onCerrar: () -> Unit, conFondo: Boolean = true, content: @Composable () -> Unit) {
     val scope = rememberCoroutineScope()
     val dy = remember { Animatable(0f) }
-    LaunchedEffect(visible) { if (visible) dy.snapTo(0f) }
+    // Gesto atrás predictivo: 0 = quieta, 1 = el dedo llegó al final del gesto
+    val atras = remember { Animatable(0f) }
+    LaunchedEffect(visible) { if (visible) { dy.snapTo(0f); atras.snapTo(0f) } }
+    PideFrecuencia(visible, 800)
     val cerrar by androidx.compose.runtime.rememberUpdatedState(onCerrar)
+    val dens = LocalDensity.current.density
+    val umbralPx = 120f
+    // Al cerrar con el dedo, la hoja sale con la velocidad que traía (y la barra la «recibe»)
+    fun soltarCerrando(v: Float) {
+        Est.aterriza++
+        scope.launch { dy.animateTo(dy.value + 900f * dens, Mov.salida, initialVelocity = v.coerceAtLeast(0f)) }
+        cerrar()
+    }
     // Si adentro hay algo que se desplaza, al llegar arriba y seguir bajando el dedo, la hoja baja y se cierra
     val anidado = remember { object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
         override fun onPreScroll(available: Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): Offset {
@@ -996,34 +1014,66 @@ fun HojaBase(visible: Boolean, pal: Pal, onCerrar: () -> Unit, conFondo: Boolean
             return Offset.Zero
         }
         override suspend fun onPostFling(consumed: androidx.compose.ui.unit.Velocity, available: androidx.compose.ui.unit.Velocity): androidx.compose.ui.unit.Velocity {
-            if (dy.value > 120f || (dy.value > 0f && available.y > 1200f)) cerrar() else if (dy.value != 0f) dy.animateTo(0f, resorte)
+            if (dy.value > umbralPx || (dy.value > 0f && available.y > 1200f)) soltarCerrando(available.y) else if (dy.value != 0f) dy.animateTo(0f, resorte, initialVelocity = available.y)
             return available
         }
     } }
+    // Atrás con el gesto del sistema: la hoja encoge un poco siguiendo el dedo; si sueltas se pliega, si te arrepientes vuelve
+    androidx.activity.compose.PredictiveBackHandler(enabled = visible) { progreso: kotlinx.coroutines.flow.Flow<androidx.activity.BackEventCompat> ->
+        try {
+            progreso.collect { e -> atras.snapTo(CURVA_ATRAS.transform(e.progress)) }
+            cerrar()
+        } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+            scope.launch { atras.animateTo(0f, resorte) }
+            throw e
+        }
+    }
+    // El asa se dobla en «⌄» cuando ya se va a cerrar si sueltas, con una háptica al cruzar ese punto (idea de Mochy, reescrita)
+    val pasado by remember { derivedStateOf { dy.value > umbralPx } }
+    val doblez = animateFloatAsState(if (pasado && !Est.reducido) 1f else 0f, spring(dampingRatio = 0.82f, stiffness = 420f), label = "asa")
+    val visibleAhora by androidx.compose.runtime.rememberUpdatedState(visible)
+    LaunchedEffect(Unit) { androidx.compose.runtime.snapshotFlow { dy.value > umbralPx }.collect { if (it && visibleAhora) Tacto.umbral() } }
     // La hoja nunca pasa del alto disponible: con letra grande o pantalla baja, lo de adentro se desplaza
     val altoMax = ((LocalView.current.height / LocalDensity.current.density).dp - Est.top - Est.bottom - 24.dp).coerceAtLeast(200.dp)
     Box(Modifier.fillMaxSize()) {
         if (conFondo) AnimatedVisibility(visible, enter = fadeIn(tween(240, easing = SALIDA)), exit = fadeOut(tween(180))) {
-            Box(Modifier.fillMaxSize().background(pal.scrim).pointerInput(Unit) { detectTapGestures { onCerrar() } })
+            Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - 0.35f * atras.value }.background(pal.scrim).pointerInput(Unit) { detectTapGestures { onCerrar() } })
         }
         AnimatedVisibility(visible, Modifier.align(Alignment.BottomCenter),
             enter = slideInVertically(spring(dampingRatio = 0.82f, stiffness = 360f)) { it } ,
             exit = slideOutVertically(tween(200, easing = androidx.compose.animation.core.FastOutLinearInEasing)) { it } + fadeOut(tween(200, delayMillis = 60))) {
             Box(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = Est.bottom + 8.dp).offset { IntOffset(0, dy.value.roundToInt()) }
+                .graphicsLayer {
+                    // Encoge 48 dp de ancho y 24 de alto, anclada abajo, como las hojas del sistema con el gesto atrás
+                    val p = atras.value
+                    if (p > 0f) { scaleX = 1f - p * (48.dp.toPx() / size.width); scaleY = 1f - p * (24.dp.toPx() / size.height)
+                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f) }
+                }
                 .nestedScroll(anidado)
                 .pointerInput(Unit) {
-                    var v = 0f; var last = 0L
+                    val vt = androidx.compose.ui.input.pointer.util.VelocityTracker()
+                    var crudo = 0f
                     detectVerticalDragGestures(
-                        onDragEnd = { scope.launch { if (dy.value > 120f || v > 1.2f) { onCerrar() } else dy.animateTo(0f, resorte) } },
+                        onDragStart = { vt.resetTracking(); crudo = dy.value.coerceAtLeast(0f) },
+                        onDragEnd = { val v = vt.calculateVelocity().y
+                            if (dy.value > umbralPx || v > 1200f) soltarCerrando(v) else scope.launch { dy.animateTo(0f, resorte, initialVelocity = v) } },
                         onDragCancel = { scope.launch { dy.animateTo(0f, resorte) } }) { ch: androidx.compose.ui.input.pointer.PointerInputChange, d: Float ->
-                        val now = ch.uptimeMillis; if (last > 0) v = d / max(1L, now - last).toFloat(); last = now
-                        scope.launch { dy.snapTo(if (dy.value + d < 0) (dy.value + d) * 0.3f else dy.value + d) }
+                        crudo += d
+                        vt.addPosition(ch.uptimeMillis, Offset(0f, crudo))
+                        // Hacia arriba resiste como el rebote de iOS (más tiras, menos sube)
+                        val nuevo = if (crudo < 0f) -banda(-crudo, size.height.toFloat(), density) else crudo
+                        scope.launch { dy.snapTo(nuevo) }
                     }
                 }
                 .heightIn(max = altoMax)
                 .sombra(FORMA_HOJA).clip(FORMA_HOJA).background(pal.sheet).filoDock(FORMA_HOJA, pal)) {
                 Column(Modifier.fillMaxWidth().padding(top = 10.dp)) {
-                    Box(Modifier.align(Alignment.CenterHorizontally).width(38.dp).height(5.dp).clip(CircleShape).background(pal.border))
+                    val asa = pal.border
+                    Box(Modifier.align(Alignment.CenterHorizontally).width(38.dp).height(5.dp).drawBehind {
+                        val g = size.height; val k = doblez.value * 4.dp.toPx()
+                        val camino = Path().apply { moveTo(g / 2f, g / 2f); lineTo(size.width / 2f, g / 2f + k); lineTo(size.width - g / 2f, g / 2f) }
+                        drawPath(camino, asa, style = Stroke(g, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                    })
                     Spacer(Modifier.height(12.dp))
                     Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 16.dp, bottom = 18.dp)) {
                         content()
@@ -1208,26 +1258,56 @@ fun Ajustes(pal: Pal, a: Acciones) {
     val abierto = Est.drawer
     val scope = rememberCoroutineScope()
     val dx = remember { Animatable(0f) }
-    LaunchedEffect(abierto) { if (abierto) dx.snapTo(0f) }
+    val atras = remember { Animatable(0f) }
+    LaunchedEffect(abierto) { if (abierto) { dx.snapTo(0f); atras.snapTo(0f) } }
+    PideFrecuencia(abierto, 700)
+    // Gesto atrás: el panel encoge hacia su borde (0,92), se corre 16 dp y se apaga un 15 % siguiendo el dedo (idea de PixelPlayer, reescrita)
+    androidx.activity.compose.PredictiveBackHandler(enabled = abierto) { progreso: kotlinx.coroutines.flow.Flow<androidx.activity.BackEventCompat> ->
+        try {
+            progreso.collect { e -> atras.snapTo(CURVA_ATRAS.transform(e.progress)) }
+            Est.drawer = false
+        } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+            scope.launch { atras.animateTo(0f, resorte) }
+            throw e
+        }
+    }
+    val rebote = rememberRebote()
     Box(Modifier.fillMaxSize()) {
         AnimatedVisibility(abierto, enter = fadeIn(tween(220)), exit = fadeOut(tween(200))) {
-            Box(Modifier.fillMaxSize().background(pal.scrim).pointerInput(Unit) { detectTapGestures { Est.drawer = false } })
+            Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - 0.3f * atras.value }.background(pal.scrim).pointerInput(Unit) { detectTapGestures { Est.drawer = false } })
         }
         AnimatedVisibility(abierto, Modifier.align(Alignment.CenterEnd),
             enter = androidx.compose.animation.slideInHorizontally(spring(dampingRatio = 0.85f, stiffness = 380f)) { it },
             exit = androidx.compose.animation.slideOutHorizontally(tween(220)) { it }) {
             BoxWithConstraints {
-                Column(Modifier.fillMaxHeight().width(minOf(maxWidth * 0.88f, 380.dp)).offset { IntOffset(dx.value.roundToInt(), 0) }
+                val anchoPanel = minOf(maxWidth * 0.88f, 380.dp)
+                val fondoPanel = pal.sheet
+                Column(Modifier.fillMaxHeight().width(anchoPanel).offset { IntOffset(dx.value.roundToInt(), 0) }
+                    .graphicsLayer {
+                        val p = atras.value
+                        if (p > 0f) { val s = 1f - 0.08f * p; scaleX = s; scaleY = s; translationX = 16.dp.toPx() * p; alpha = 1f - 0.15f * p
+                            transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 0.5f) }
+                    }
                     .pointerInput(Unit) {
-                        var v = 0f; var last = 0L
-                        detectHorizontalDragGestures(onDragEnd = { scope.launch { if (dx.value > 110f || v > 1.0f) Est.drawer = false else dx.animateTo(0f, resorte) } },
+                        // La velocidad sale de un VelocityTracker (como en JetLagged) y el panel se va con ella
+                        val vt = androidx.compose.ui.input.pointer.util.VelocityTracker()
+                        var crudo = 0f
+                        detectHorizontalDragGestures(onDragStart = { vt.resetTracking(); crudo = dx.value },
+                            onDragEnd = { val v = vt.calculateVelocity().x
+                                if (dx.value > 110f || v > 1000f) { Est.drawer = false; scope.launch { dx.animateTo(size.width.toFloat() * 1.1f, Mov.salida, initialVelocity = v.coerceAtLeast(0f)) } }
+                                else scope.launch { dx.animateTo(0f, resorte, initialVelocity = v) } },
                             onDragCancel = { scope.launch { dx.animateTo(0f, resorte) } }) { ch: androidx.compose.ui.input.pointer.PointerInputChange, d: Float ->
-                            val now = ch.uptimeMillis; if (last > 0) v = d / max(1L, now - last).toFloat(); last = now
-                            scope.launch { dx.snapTo((dx.value + d).coerceAtLeast(0f)) }
+                            crudo += d
+                            vt.addPosition(ch.uptimeMillis, Offset(crudo, 0f))
+                            scope.launch { dx.snapTo(crudo.coerceAtLeast(0f)) }
                         }
                     }
+                    // Se pinta 60 dp más allá del borde: si el resorte se pasa al volver, no asoma un hueco
+                    .drawBehind { drawRect(fondoPanel, Offset(size.width - 30.dp.toPx(), 0f), androidx.compose.ui.geometry.Size(90.dp.toPx(), size.height)) }
                     .clip(RoundedCornerShape(topStart = 28.dp, bottomStart = 28.dp)).background(pal.sheet).veloTema(pal.sheet)
-                    .verticalScroll(rememberScrollState()).padding(start = 18.dp, end = 18.dp, top = Est.top + 18.dp, bottom = Est.bottom + 22.dp)) {
+                    .nestedScroll(rebote).onSizeChanged { rebote.alto = it.height.toFloat() }
+                    .verticalScroll(rememberScrollState()).graphicsLayer { translationY = rebote.desplazamiento }
+                    .padding(start = 18.dp, end = 18.dp, top = Est.top + 18.dp, bottom = Est.bottom + 22.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(48.dp).clip(RoundedCornerShape(15.dp)).background(pal.ink), contentAlignment = Alignment.Center) { Logo(pal.inkOn, 30.dp) }
                         Spacer(Modifier.width(12.dp))

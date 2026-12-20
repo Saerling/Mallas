@@ -226,8 +226,8 @@ class MainActivity : ComponentActivity() {
             override fun pistaVista() { getSharedPreferences("mallas", MODE_PRIVATE).edit().putBoolean("pista_vista", true).apply() }
         }
         acc = acciones
-        pantalla = ComposeView(this).apply { visibility = View.INVISIBLE; setContent { Pantalla(acciones) } }
-        val capa = ComposeView(this).apply { setContent { Capa(acciones) } }
+        pantalla = ComposeView(this).apply { visibility = View.INVISIBLE; setContent { SinEstiron { Pantalla(acciones) } } }
+        val capa = ComposeView(this).apply { setContent { SinEstiron { Capa(acciones) } } }
         root = FrameLayout(this).apply {
             addView(pantalla, FrameLayout.LayoutParams(-1, -1))
             addView(web, FrameLayout.LayoutParams(-1, -1))
