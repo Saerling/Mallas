@@ -67,6 +67,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.animation.togetherWith
@@ -80,6 +81,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
@@ -137,7 +139,8 @@ sealed interface Item
 @androidx.compose.runtime.Immutable data class Malla(val sems: List<Sem>, val kpis: List<Kpi>, val total: String, val perc: String, val pct: Float,
                  val acc: List<Acc>, val dt: List<Dt>, val prog: String, val hint: String, val plan: Boolean,
                  val links: Boolean, val landing: Boolean, val tab: String, val prox: Prox?, val dark: Boolean, val version: String,
-                 val tema: Tema = Tema(), val calc: Calc? = null, val agr: List<Agr> = emptyList(), val hor: Hor? = null, val lib: Lib? = null, val info: Info? = null) {
+                 val tema: Tema = Tema(), val calc: Calc? = null, val agr: List<Agr> = emptyList(), val hor: Hor? = null, val lib: Lib? = null, val info: Info? = null,
+                 val apar: Apar? = null) {
     val mats: Map<String, Mat> by lazy { sems.flatMap { s -> s.items.mapNotNull { (it as? MatItem)?.m } }.associateBy { it.id } }
 }
 @androidx.compose.runtime.Immutable data class MenuItem(val t: String, val l: String, val i: Int, val on: Boolean, val off: Boolean)
@@ -147,10 +150,10 @@ private fun JSONArray?.strings(): List<String> = if (this == null) emptyList() e
 
 fun parseMalla(json: String): Malla? = runCatching {
     val o = JSONObject(json)
-    val sems = o.optJSONArray("sems")?.let { a -> (0 until a.length()).map { i ->
-        val s = a.getJSONObject(i)
+    val sems = o.optJSONArray("sems")?.let { a -> (0 until a.length()).mapNotNull { i ->
+        val s = a.optJSONObject(i) ?: return@mapNotNull null
         val items = s.optJSONArray("items")?.let { ia -> (0 until ia.length()).mapNotNull { j ->
-            val it = ia.getJSONObject(j)
+            val it = ia.optJSONObject(j) ?: return@mapNotNull null
             when (it.optString("t")) {
                 "cat" -> Cat(it.optString("n"))
                 "m" -> MatItem(Mat(it.optString("id"), it.optString("n"), it.optInt("c"), it.optString("k"), it.optString("st"),
@@ -160,27 +163,30 @@ fun parseMalla(json: String): Malla? = runCatching {
         } } ?: emptyList()
         Sem(s.optString("s"), s.optString("t"), s.optString("cr"), items)
     } } ?: emptyList()
-    val kpis = o.optJSONArray("kpis")?.let { a -> (0 until a.length()).map { val k = a.getJSONObject(it); Kpi(k.optString("l"), k.optString("v"), k.optString("s")) } } ?: emptyList()
-    val acc = o.optJSONArray("acc")?.let { a -> (0 until a.length()).map { val k = a.getJSONObject(it); Acc(k.optString("id"), k.optString("t"), k.optBoolean("on")) } } ?: emptyList()
-    val dt = o.optJSONArray("dt")?.let { a -> (0 until a.length()).map { val k = a.getJSONObject(it); Dt(k.optInt("i"), k.optString("t"), k.optBoolean("on")) } } ?: emptyList()
+    val kpis = o.optJSONArray("kpis")?.let { a -> (0 until a.length()).mapNotNull { val k = a.optJSONObject(it) ?: return@mapNotNull null; Kpi(k.optString("l"), k.optString("v"), k.optString("s")) } } ?: emptyList()
+    val acc = o.optJSONArray("acc")?.let { a -> (0 until a.length()).mapNotNull { val k = a.optJSONObject(it) ?: return@mapNotNull null; Acc(k.optString("id"), k.optString("t"), k.optBoolean("on")) } } ?: emptyList()
+    val dt = o.optJSONArray("dt")?.let { a -> (0 until a.length()).mapNotNull { val k = a.optJSONObject(it) ?: return@mapNotNull null; Dt(k.optInt("i"), k.optString("t"), k.optBoolean("on")) } } ?: emptyList()
     val p = o.optJSONObject("prox")?.let { Prox(it.optString("hora"), it.optString("cuando"), it.optString("nombre"), it.optString("cls")) }
     Malla(sems, kpis, o.optString("total"), o.optString("perc"), o.optDouble("pct", 0.0).toFloat(), acc, dt, o.optString("prog"),
         o.optString("hint"), o.optBoolean("plan"), o.optBoolean("links"), o.optBoolean("landing"), o.optString("tab", "malla"), p,
         o.optBoolean("dark", true), o.optString("version"),
-        o.optJSONObject("tema")?.let { t -> Tema(colorDe(t.optString("ok")), colorDe(t.optString("okOn")), colorDe(t.optString("req")),
-            t.optDouble("radio", 0.0).toFloat(), t.optDouble("escala", 1.0).toFloat().coerceIn(0.8f, 1.4f)) } ?: Tema(),
-        o.optJSONObject("calc")?.let { parseCalc(it) }, o.optJSONArray("agr")?.let { parseAgr(it) } ?: emptyList(),
-        o.optJSONObject("hor")?.let { parseHor(it) }, o.optJSONObject("lib")?.let { parseLib(it) }, o.optJSONObject("info")?.let { parseInfo(it) })
+        o.optJSONObject("tema")?.let { t -> Tema(colorDe(t.optString("ok")), colorDe(t.optString("okOn")), colorDe(t.optString("req"))) } ?: Tema(),
+        o.optJSONObject("calc")?.let { runCatching { parseCalc(it) }.getOrNull() }, o.optJSONArray("agr")?.let { runCatching { parseAgr(it) }.getOrNull() } ?: emptyList(),
+        o.optJSONObject("hor")?.let { runCatching { parseHor(it) }.getOrNull() }, o.optJSONObject("lib")?.let { runCatching { parseLib(it) }.getOrNull() },
+        o.optJSONObject("info")?.let { runCatching { parseInfo(it) }.getOrNull() }, o.optJSONObject("apar")?.let { Apar(it.optString("modo"), it.optString("color")) })
 }.getOrNull()
 
-/** Lo que cambiaste en Personalizar y que también se ve en la Malla nativa. */
-@androidx.compose.runtime.Immutable data class Tema(val ok: Color? = null, val okOn: Color? = null, val req: Color? = null, val radio: Float = 0f, val escala: Float = 1f)
+/** El color elegido en Apariencia, tal como lo pinta la página (la Malla nativa usa los mismos). */
+@androidx.compose.runtime.Immutable data class Tema(val ok: Color? = null, val okOn: Color? = null, val req: Color? = null)
+/** Apariencia guardada en la página (viaja con el respaldo): modo (noche, dia, auto) y color. */
+@androidx.compose.runtime.Immutable data class Apar(val modo: String, val color: String)
 fun colorDe(hex: String): Color? = if (hex.isBlank()) null else runCatching { Color(android.graphics.Color.parseColor(hex)) }.getOrNull()
 fun paleta(): Pal {
     if (Est.nord) return if (Est.dark) NordOscuro else NordClaro
     val b = if (Est.dark) Oscuro else Claro
     val t = Est.malla?.tema ?: return b
-    return b.copy(ink = t.ok ?: b.ink, inkOn = if (t.ok != null) (t.okOn ?: b.inkOn) else b.inkOn, late = t.req ?: b.late)
+    val ok = t.ok
+    return b.copy(ink = ok ?: b.ink, inkOn = if (ok != null) (t.okOn ?: if (ok.luminance() > 0.45f) Color(0xFF0B1020) else Color.White) else b.inkOn, late = t.req ?: b.late)
 }
 
 fun parseMenu(json: String): Menu? = runCatching {
@@ -263,9 +269,9 @@ fun ts(size: Int, w: Int = 400, c: Color, ls: Float = 0f, mono: Boolean = false,
 
 /** Título en serif; lo que va entre *asteriscos* sale en cursiva («Semestre *3*»). */
 @Composable fun TS(text: String, size: Int, c: Color, modifier: Modifier = Modifier, max: Int = Int.MAX_VALUE, align: TextAlign? = null, lh: Float = 0f, md: Boolean = true) {
-    val a = if (!md) androidx.compose.ui.text.AnnotatedString(text) else androidx.compose.ui.text.buildAnnotatedString {
+    val a = remember(text, md) { if (!md) androidx.compose.ui.text.AnnotatedString(text) else androidx.compose.ui.text.buildAnnotatedString {
         text.split('*').forEachIndexed { i, p -> if (i % 2 == 1) withStyle(androidx.compose.ui.text.SpanStyle(fontStyle = androidx.compose.ui.text.font.FontStyle.Italic)) { append(p) } else append(p) }
-    }
+    } }
     val st = TextStyle(fontFamily = Serif, fontSize = size.sp, color = c, letterSpacing = (-0.01f * size).sp,
         lineHeight = if (lh > 0) lh.sp else (size * 1.15f).sp, textAlign = align ?: TextAlign.Unspecified)
     BasicText(a, modifier, st, maxLines = max, overflow = TextOverflow.Ellipsis)
@@ -318,7 +324,8 @@ object P {
 /** Toque con respuesta: baja al presionar y vuelve con un pequeño rebote. */
 @Composable fun Modifier.toque(key: Any = Unit, enabled: Boolean = true, onLong: (() -> Unit)? = null, onTap: () -> Unit): Modifier {
     var down by remember { mutableStateOf(false) }
-    val s by animateFloatAsState(if (down) 0.96f else 1f, if (down) tween(110) else resortePop, label = "toque")
+    // La escala se lee al dibujar (no al componer): presionar no recompone la tarjeta
+    val s = animateFloatAsState(if (down) 0.96f else 1f, if (down) tween(110) else resortePop, label = "toque")
     val hap = LocalHapticFeedback.current
     // Siempre la acción más reciente (si el mismo hueco pasa a mostrar otra materia, el toque va a la nueva)
     val tap by rememberUpdatedState(onTap)
@@ -327,7 +334,7 @@ object P {
     val tieneLargo = onLong != null
     val largo: ((Offset) -> Unit)? = if (!tieneLargo) null else { _: Offset -> hap.performHapticFeedback(HapticFeedbackType.LongPress); lng?.invoke() }
     return this.semantics { if (enabled) { onClick { tap(); true }; if (tieneLargo) onLongClick { lng?.invoke(); true } } }
-        .scale(s).pointerInput(key, enabled, tieneLargo) {
+        .graphicsLayer { scaleX = s.value; scaleY = s.value }.pointerInput(key, enabled, tieneLargo) {
         if (!enabled) return@pointerInput
         detectTapGestures(
             // Un instante de espera: si empiezas a desplazarte, la tarjeta no alcanza a encogerse
@@ -353,7 +360,9 @@ fun Pantalla(a: Acciones) {
     // Al terminar la entrada, la app se asienta (de un poco más grande a su tamaño), como al abrir una app en iOS
     val asentar by animateFloatAsState(if (Est.entradaFin) 1f else 1.05f, tween(520, easing = androidx.compose.animation.core.CubicBezierEasing(0.22f, 1f, 0.36f, 1f)), label = "asentar")
     // Cambio de pestaña con fundido de paso: la anterior se va rápido y la nueva entra con un leve ascenso (sin doble imagen)
-    androidx.compose.animation.AnimatedContent(tab, Modifier.graphicsLayer { scaleX = asentar; scaleY = asentar }, transitionSpec = {
+    // Fondo del tema detrás del cambio de pestaña: sin destello de otro color (p. ej. con Nord)
+    Box(Modifier.fillMaxSize().background(paleta().bg)) {
+    androidx.compose.animation.AnimatedContent(tab, Modifier.fillMaxSize().graphicsLayer { scaleX = asentar; scaleY = asentar }, transitionSpec = {
         (fadeIn(tween(220, delayMillis = 70)) + androidx.compose.animation.slideInVertically(tween(260, delayMillis = 70, easing = androidx.compose.animation.core.CubicBezierEasing(0.22f, 1f, 0.36f, 1f))) { it / 40 })
             .togetherWith(fadeOut(tween(90)))
     }, label = "pantalla") { t ->
@@ -366,17 +375,16 @@ fun Pantalla(a: Acciones) {
             else -> PantallaMalla(m, a)
         }
     }
+    }
 }
 
 /** Marco común: cabecera grande (fecha, título, carrera) que se encoge al bajar y barra compacta arriba. */
 @Composable
 fun Marco(m: Malla, a: Acciones, titulo: String, scroll: ScrollState = remember(titulo) { DESPLAZAMIENTOS.getOrPut(titulo) { ScrollState(0) } }, content: @Composable (ScrollState) -> Unit) {
     val pal = paleta()
-    val base = LocalDensity.current
-    val density = remember(base, m.tema.escala) { androidx.compose.ui.unit.Density(base.density, base.fontScale * m.tema.escala) }
+    val density = LocalDensity.current
     val yf = { scroll.value / density.density }
-    val compactaOn by remember { derivedStateOf { (scroll.value / density.density - 56f) / 30f > 0.5f } }
-    androidx.compose.runtime.CompositionLocalProvider(LocalDensity provides density) {
+    val compactaOn by remember(density) { derivedStateOf { (scroll.value / density.density - 56f) / 30f > 0.5f } }
     Box(Modifier.fillMaxSize().background(pal.bg)) {
         Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
             Spacer(Modifier.height(Est.top + 12.dp))
@@ -384,11 +392,14 @@ fun Marco(m: Malla, a: Acciones, titulo: String, scroll: ScrollState = remember(
                 Eyebrow(fecha(), pal.faint, Modifier.graphicsLayer { alpha = (1f - yf() / 40f).coerceIn(0f, 1f) })
                 Spacer(Modifier.height(6.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    TS(titulo, 42, pal.text, Modifier.graphicsLayer { val sc = 1f - 0.38f * (yf() / 64f).coerceIn(0f, 1f); scaleX = sc; scaleY = sc; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f) }, max = 1)
-                    Spacer(Modifier.width(9.dp))
-                    Box(Modifier.clip(CircleShape).background(pal.chip).padding(horizontal = 8.dp, vertical = 5.dp)) { T("NO OFICIAL", ts(9, 500, pal.dim, 1.2f, true)) }
-                    Spacer(Modifier.weight(1f))
-                    Redondo(P.gear, pal, 40.dp, "Ajustes") { Est.drawer = true }
+                    // Con letra grande, el título se corta antes de empujar el engranaje fuera de la pantalla
+                    Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                        TS(titulo, 42, pal.text, Modifier.weight(1f, fill = false).graphicsLayer { val sc = 1f - 0.38f * (yf() / 64f).coerceIn(0f, 1f); scaleX = sc; scaleY = sc; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f) }, max = 1)
+                        Spacer(Modifier.width(9.dp))
+                        Box(Modifier.clip(CircleShape).background(pal.chip).padding(horizontal = 8.dp, vertical = 5.dp)) { T("NO OFICIAL", ts(9, 500, pal.dim, 1.2f, true), max = 1) }
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Redondo(P.gear, pal, 46.dp, "Ajustes") { Est.drawer = true }
                 }
                 Spacer(Modifier.height(10.dp))
                 Row(Modifier.clip(CircleShape).background(pal.chip).toque { a.js("openProgramas()") }.padding(start = 12.dp, end = 14.dp, top = 13.dp, bottom = 13.dp),
@@ -419,11 +430,10 @@ fun Marco(m: Malla, a: Acciones, titulo: String, scroll: ScrollState = remember(
         // Barra superior compacta (aparece al bajar)
         Box(Modifier.fillMaxWidth().height(Est.top + 50.dp).graphicsLayer { alpha = ((yf() - 56f) / 30f).coerceIn(0f, 1f) }.background(pal.bg.copy(alpha = 0.96f)).padding(top = Est.top)) {
             T(titulo, ts(17, 600, pal.text, -0.4f), Modifier.align(Alignment.Center))
-            Box(Modifier.align(Alignment.CenterEnd).padding(end = 12.dp)) { if (compactaOn) Redondo(P.gear, pal, 44.dp, "Ajustes") { Est.drawer = true } }
+            Box(Modifier.align(Alignment.CenterEnd).padding(end = 12.dp)) { if (compactaOn) Redondo(P.gear, pal, 46.dp, "Ajustes") { Est.drawer = true } }
             Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(1.dp).background(pal.border))
         }
         if (!compactaOn) Box(Modifier.fillMaxWidth().height(Est.top).background(pal.bg))
-    }
     }
 }
 
@@ -496,6 +506,9 @@ fun PantallaMalla(m: Malla, a: Acciones) {
     }
 }
 
+/** Una línea de requisito ya armada (trazo, color, si es válida por otra vía y sus dos extremos). */
+class Linea(val path: Path, val col: Color, val dash: Boolean, val a: Offset, val b: Offset)
+
 // ---------- Relaciones para el foco ----------
 @androidx.compose.runtime.Immutable data class Rel(val foco: String?, val req: Set<String>, val reqVal: Set<String>, val abre: Set<String>)
 fun relaciones(m: Malla, id: String?): Rel {
@@ -523,7 +536,9 @@ fun Cuadricula(m: Malla, pal: Pal, rel: Rel, a: Acciones, vs: ScrollState, irA: 
         cajas[id] = b; return true
     }
     val enFoco = rel.foco != null
-    val lineasAlpha by animateFloatAsState(if (enFoco || m.links) 1f else 0f, tween(260), label = "lineas")
+    val lineasAlpha = animateFloatAsState(if (enFoco || m.links) 1f else 0f, tween(260), label = "lineas")
+    val hayLineas by remember { derivedStateOf { lineasAlpha.value > 0f } }
+    var tamRaiz by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
     val scope = rememberCoroutineScope()
     // Al enfocar, la columna de la materia se trae al centro
     LaunchedEffect(irA) {
@@ -539,31 +554,47 @@ fun Cuadricula(m: Malla, pal: Pal, rel: Rel, a: Acciones, vs: ScrollState, irA: 
             if (d != 0f) vs.animateScrollBy(d, spring(dampingRatio = 0.9f, stiffness = 200f))
         }
     }
-    Row(Modifier.horizontalScroll(hs).onPlaced { r ->
-            if (raiz !== r) raiz = r
-            var cambio = false
-            coords.entries.toList().forEach { (id, c) -> if (medir(id, c)) cambio = true }
-            if (cambio) tick++
+    // La capa hace que desplazar de lado solo mueva la imagen ya dibujada (las líneas no se rehacen)
+    Row(Modifier.horizontalScroll(hs).graphicsLayer { }.onPlaced { r ->
+            // Se vuelve a medir todo solo si la cuadrícula cambió de tamaño o es otra (cada tarjeta se mide sola)
+            if (raiz !== r || r.size != tamRaiz) {
+                raiz = r; tamRaiz = r.size
+                var cambio = false
+                coords.entries.toList().forEach { (id, c) -> if (medir(id, c)) cambio = true }
+                if (cambio) tick++
+            }
         }
-        .drawBehind {
+        .drawWithCache {
             tick
-            if (lineasAlpha <= 0f) return@drawBehind
-            fun caja(id: String): Rect? = if (id in m.mats) cajas[id] else null
-            m.mats.values.forEach { t ->
-                t.rq.forEach { rid ->
-                    val esIn = enFoco && t.id == rel.foco && rid in rel.req
-                    val esOut = enFoco && rid == rel.foco
-                    if (enFoco && !esIn && !esOut) return@forEach
-                    val s = caja(rid) ?: return@forEach; val d = caja(t.id) ?: return@forEach
-                    val x1 = s.right; val y1 = s.center.y; val x2 = d.left; val y2 = d.center.y
-                    val dx = max(50f, abs(x2 - x1) * 0.45f)
-                    val path = Path().apply { moveTo(x1, y1); cubicTo(x1 + dx, y1, x2 - dx, y2, x2, y2) }
-                    val val_ = rid in t.rv
-                    val col = when { esIn -> pal.late; esOut -> pal.text; else -> pal.dim.copy(alpha = 0.35f) }
-                    drawPath(path, col.copy(alpha = col.alpha * lineasAlpha), style = Stroke(width = if (enFoco) 2.4.dp.toPx() else 1.4.dp.toPx(), cap = StrokeCap.Round,
-                        pathEffect = if (val_) PathEffect.dashPathEffect(floatArrayOf(10f, 12f)) else null))
-                    drawCircle(col.copy(alpha = col.alpha * lineasAlpha), 3.5.dp.toPx(), Offset(x1, y1))
-                    drawCircle(col.copy(alpha = col.alpha * lineasAlpha), 4.dp.toPx(), Offset(x2, y2))
+            // Los trazos se arman una vez por cambio (no en cada cuadro de la animación)
+            val lineas = ArrayList<Linea>()
+            if (hayLineas) {
+                fun caja(id: String): Rect? = if (id in m.mats) cajas[id] else null
+                m.mats.values.forEach { t ->
+                    t.rq.forEach { rid ->
+                        val esIn = enFoco && t.id == rel.foco && rid in rel.req
+                        val esOut = enFoco && rid == rel.foco
+                        if (enFoco && !esIn && !esOut) return@forEach
+                        val s = caja(rid) ?: return@forEach; val d = caja(t.id) ?: return@forEach
+                        val x1 = s.right; val y1 = s.center.y; val x2 = d.left; val y2 = d.center.y
+                        val dx = max(50f, abs(x2 - x1) * 0.45f)
+                        val path = Path().apply { moveTo(x1, y1); cubicTo(x1 + dx, y1, x2 - dx, y2, x2, y2) }
+                        val col = when { esIn -> pal.late; esOut -> pal.text; else -> pal.dim.copy(alpha = 0.35f) }
+                        lineas += Linea(path, col, rid in t.rv, Offset(x1, y1), Offset(x2, y2))
+                    }
+                }
+            }
+            val ancho = if (enFoco) 2.4.dp.toPx() else 1.4.dp.toPx()
+            val lleno = Stroke(width = ancho, cap = StrokeCap.Round)
+            val punteado = Stroke(width = ancho, cap = StrokeCap.Round, pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 12f)))
+            val r1 = 3.5.dp.toPx(); val r2 = 4.dp.toPx()
+            onDrawBehind {
+                val la = lineasAlpha.value
+                if (la <= 0f) return@onDrawBehind
+                lineas.forEach { l ->
+                    val c = l.col.copy(alpha = l.col.alpha * la)
+                    drawPath(l.path, c, style = if (l.dash) punteado else lleno)
+                    drawCircle(c, r1, l.a); drawCircle(c, r2, l.b)
                 }
             }
         }
@@ -586,7 +617,7 @@ fun Cuadricula(m: Malla, pal: Pal, rel: Rel, a: Acciones, vs: ScrollState, irA: 
                                     if (enFoco) Est.foco = mt.id
                                     else {
                                         // Una disponible se ve aprobada al instante; la página confirma enseguida
-                                        if (mt.st == "ready" && !mt.calc) { val id = mt.id; Est.opt[id] = "ok"; android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ Est.opt.remove(id) }, 1500) }
+                                        if (mt.st == "ready" && !mt.calc) { val id = mt.id; Est.opt[id] = "ok"; PRINCIPAL.postDelayed({ Est.opt.remove(id) }, 1500) }
                                         a.js("mallasNativo.tocar(${JSONObject.quote(mt.id)})")
                                     }
                                 },
@@ -610,9 +641,9 @@ fun Tarjeta(m0: Mat, pal: Pal, foco: Int, modifier: Modifier, onTap: () -> Unit,
     val borde = when { foco == 2 -> pal.late; foco == 3 -> pal.text; foco == 1 -> pal.text.copy(alpha = 0.6f); ok -> Color.Transparent
         m.st == "failed" -> pal.alert.copy(alpha = 0.6f); m.st == "ready" -> pal.text.copy(alpha = 0.24f); Est.dark -> Color.Transparent; else -> pal.border }
     val atenuada = foco == -1
-    val alfa by animateFloatAsState(when { atenuada -> 0.18f; foco > 0 -> 1f; m.st == "locked" -> 0.5f; m.st == "partial" -> 0.82f; else -> 1f }, tween(300), label = "alfa")
+    val alfa by animateFloatAsState(when { atenuada -> 0.18f; foco > 0 -> 1f; m.st == "locked" -> 0.65f; m.st == "partial" -> 0.85f; else -> 1f }, tween(300), label = "alfa")
     val esc by animateFloatAsState(if (foco == 1) 1.03f else 1f, resortePop, label = "foco")
-    val forma = RoundedCornerShape((Est.malla?.tema?.radio ?: 0f).takeIf { it > 0f }?.dp ?: 18.dp)
+    val forma = FORMA_TARJETA
     val punto = when (m.st) { "ok" -> pal.inkOn; "ready" -> pal.live; "partial" -> pal.late; "failed" -> pal.alert; else -> pal.off }
     Box(modifier.fillMaxWidth().graphicsLayer { alpha = alfa; scaleX = esc; scaleY = esc }
         .semantics { contentDescription = "${m.n}, ${m.c} créditos, " + when (m.st) { "ok" -> "aprobada"; "failed" -> "reprobada"; "ready" -> "disponible"; "partial" -> "parcial"; else -> "bloqueada" } }
@@ -641,6 +672,10 @@ fun Tarjeta(m0: Mat, pal: Pal, foco: Int, modifier: Modifier, onTap: () -> Unit,
         }
     }
 }
+
+val FORMA_TARJETA = RoundedCornerShape(18.dp)
+/** Un solo manejador del hilo principal para los pequeños retrasos (no uno nuevo en cada toque). */
+val PRINCIPAL by lazy { android.os.Handler(android.os.Looper.getMainLooper()) }
 
 @Composable fun Marca(k: String, c: Color, modifier: Modifier = Modifier) {
     Canvas(modifier.size(9.dp)) {
@@ -717,11 +752,16 @@ fun BarraTabs(pal: Pal, modifier: Modifier, ir: (String) -> Unit) {
     val actual = Est.tab
     val idx = TABS.indexOfFirst { it.first == actual }.coerceAtLeast(0)
     // La píldora se desliza de una pestaña a otra con resorte; las casillas no cambian de tamaño (nada salta)
-    val pos by animateFloatAsState(idx.toFloat(), spring(dampingRatio = 0.78f, stiffness = 520f), label = "lente")
-    val estira by animateFloatAsState(if (kotlin.math.abs(pos - idx) > 0.02f) 1.12f else 1f, spring(dampingRatio = 0.7f, stiffness = 600f), label = "estira")
+    val pos = animateFloatAsState(idx.toFloat(), spring(dampingRatio = 0.78f, stiffness = 520f), label = "lente")
+    val moviendo by remember(idx) { derivedStateOf { kotlin.math.abs(pos.value - idx) > 0.02f } }
+    val estira = animateFloatAsState(if (moviendo) 1.12f else 1f, spring(dampingRatio = 0.7f, stiffness = 600f), label = "estira")
+    // Con letra muy grande, las etiquetas no se cortan: la barra la limita a 1,15×
+    val base = LocalDensity.current
+    val dens = remember(base) { androidx.compose.ui.unit.Density(base.density, min(base.fontScale, 1.15f)) }
+    androidx.compose.runtime.CompositionLocalProvider(LocalDensity provides dens) {
     androidx.compose.foundation.layout.BoxWithConstraints(modifier.height(62.dp).clip(CircleShape).background(pal.dock).border(1.dp, pal.dockEdge, CircleShape).padding(5.dp)) {
         val ancho = maxWidth / TABS.size
-        Box(Modifier.offset(x = ancho * pos).width(ancho).fillMaxHeight().graphicsLayer { scaleX = estira }.clip(CircleShape).background(pal.text.copy(alpha = 0.1f)))
+        Box(Modifier.offset { IntOffset((ancho.toPx() * pos.value).roundToInt(), 0) }.width(ancho).fillMaxHeight().graphicsLayer { scaleX = estira.value }.clip(CircleShape).background(pal.text.copy(alpha = 0.1f)))
         Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
             TABS.forEach { (id, nombre) ->
                 val on = id == actual
@@ -735,6 +775,7 @@ fun BarraTabs(pal: Pal, modifier: Modifier, ir: (String) -> Unit) {
                 }
             }
         }
+    }
     }
 }
 
@@ -778,6 +819,8 @@ fun HojaBase(visible: Boolean, pal: Pal, onCerrar: () -> Unit, conFondo: Boolean
             return available
         }
     } }
+    // La hoja nunca pasa del alto disponible: con letra grande o pantalla baja, lo de adentro se desplaza
+    val altoMax = ((LocalView.current.height / LocalDensity.current.density).dp - Est.top - Est.bottom - 24.dp).coerceAtLeast(200.dp)
     Box(Modifier.fillMaxSize()) {
         if (conFondo) AnimatedVisibility(visible, enter = fadeIn(tween(220)), exit = fadeOut(tween(200))) {
             Box(Modifier.fillMaxSize().background(pal.scrim).pointerInput(Unit) { detectTapGestures { onCerrar() } })
@@ -796,11 +839,14 @@ fun HojaBase(visible: Boolean, pal: Pal, onCerrar: () -> Unit, conFondo: Boolean
                         scope.launch { dy.snapTo(if (dy.value + d < 0) (dy.value + d) * 0.3f else dy.value + d) }
                     }
                 }
+                .heightIn(max = altoMax)
                 .clip(RoundedCornerShape(30.dp)).background(pal.sheet).border(1.dp, pal.dockEdge, RoundedCornerShape(30.dp))) {
-                Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 16.dp, top = 10.dp, bottom = 18.dp)) {
+                Column(Modifier.fillMaxWidth().padding(top = 10.dp)) {
                     Box(Modifier.align(Alignment.CenterHorizontally).width(38.dp).height(5.dp).clip(CircleShape).background(pal.border))
                     Spacer(Modifier.height(12.dp))
-                    content()
+                    Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 16.dp, bottom = 18.dp)) {
+                        content()
+                    }
                 }
             }
         }
@@ -826,7 +872,7 @@ fun HojaFoco(pal: Pal, a: Acciones) {
                     Spacer(Modifier.height(4.dp))
                     TS(mostrar.n, 27, pal.text, max = 2, align = TextAlign.Center, md = false)
                 }
-                Box(Modifier.align(Alignment.TopEnd)) { Redondo(P.cerrar, pal, 36.dp, "Cerrar") { Est.foco = null } }
+                Box(Modifier.align(Alignment.TopEnd)) { Redondo(P.cerrar, pal, 44.dp, "Cerrar") { Est.foco = null } }
             }
             Spacer(Modifier.height(10.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {

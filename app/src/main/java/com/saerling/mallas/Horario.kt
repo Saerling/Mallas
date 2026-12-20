@@ -217,13 +217,13 @@ fun PantallaHorario(m: Malla, a: Acciones) {
             if (busca.isNotBlank()) Tarjeta2(pal) {
                 val cod = busca.trim()
                 if (cod.length >= 4 && cod.all { it.isDigit() } && h.busq.none { it.id == cod }) {
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).toque(cod) { busca = ""; foco.clearFocus(); a.js("mallasNativo.hor.agregar(${q(cod)})") }
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).toque(cod) { foco.clearFocus(); busca = ""; a.js("mallasNativo.hor.agregar(${q(cod)})") }
                         .padding(vertical = 11.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         T("Buscar el código $cod en el SIA", ts(14, 500, pal.text), Modifier.weight(1f)); Ico("M12 5v14M5 12h14", pal.text, 18.dp)
                     }
                 } else if (h.busq.isEmpty()) T("Nada con ese nombre en la malla, las agrupaciones o la libre elección que ya cargaste.", ts(13, 400, pal.dim, lh = 18f))
                 h.busq.forEach { b ->
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).toque(b.id) { busca = ""; foco.clearFocus(); a.vibrar(8); a.js("mallasNativo.hor.agregar(${q(b.id)})") }
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).toque(b.id) { foco.clearFocus(); busca = ""; a.vibrar(8); a.js("mallasNativo.hor.agregar(${q(b.id)})") }
                         .padding(vertical = 11.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             T(b.nombre, ts(14, 500, pal.text), max = 2)
@@ -263,7 +263,7 @@ fun Semana(h: Hor, pal: Pal) {
                     for (k in 0..(h1 - h0)) drawLine(pal.border, Offset(0f, k * paso), Offset(size.width, k * paso), 1f)
                 }) {
                     h.items.forEach { it2 ->
-                        it2.slots.filter { it.d == d.first }.forEach { s ->
+                        it2.slots.filter { it.d == d.first && it.e > it.s }.forEach { s ->
                             val c = colorMateria(it2.codigo, Est.dark)
                             val y = alto * ((s.s - h0 * 60) / 60f); val alt = alto * ((s.e - s.s) / 60f)
                             Column(Modifier.offset(y = y).fillMaxWidth().height(alt).padding(vertical = 1.dp).clip(RoundedCornerShape(9.dp)).background(c)
@@ -481,7 +481,9 @@ fun PantallaLibre(m: Malla, a: Acciones) {
                     }
                 }
             }
-            if (l.total > l.items.size) Chip("Mostrar más (${l.total - l.items.size} restantes)", pal, modifier = Modifier.fillMaxWidth()) { a.js("mallasNativo.lib.mas()") }
+            // Hasta 180 a la vista (una lista más larga se traba); para el resto, la búsqueda
+            if (l.total > l.items.size && l.items.size < 180) Chip("Mostrar más (${l.total - l.items.size} restantes)", pal, modifier = Modifier.fillMaxWidth()) { a.js("mallasNativo.lib.mas()") }
+            else if (l.total > l.items.size) T("Hay ${l.total - l.items.size} más: escribe arriba para encontrarlas.", ts(12, 400, pal.faint), Modifier.fillMaxWidth().padding(vertical = 8.dp), align = TextAlign.Center)
         }
     }
 }

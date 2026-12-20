@@ -67,9 +67,15 @@ object Updater {
 
     /** Descarga el APK y, al terminar, avisa con la dirección del archivo para instalarlo. */
     fun download(ctx: Context, r: Release, onDone: (Uri?) -> Unit): Boolean {
-        if (activeId != -1L) return false
         val app = ctx.applicationContext
-        val dm = app.getSystemService(DownloadManager::class.java)
+        val dm = app.getSystemService(DownloadManager::class.java) ?: return false
+        // Si quedó anotada una descarga que ya no sigue (se canceló desde la notificación, falló), se olvida
+        if (activeId != -1L) {
+            val st = runCatching { dm.query(DownloadManager.Query().setFilterById(activeId))?.use { c ->
+                if (c.moveToFirst()) c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)) else -1 } ?: -1 }.getOrDefault(-1)
+            if (st == DownloadManager.STATUS_RUNNING || st == DownloadManager.STATUS_PENDING || st == DownloadManager.STATUS_PAUSED) return false
+            activeId = -1L
+        }
         app.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)?.listFiles()?.forEach { if (it.name.endsWith(".apk")) it.delete() }
         val req = DownloadManager.Request(Uri.parse(r.url))
             .setTitle("Mallas ${r.name}")

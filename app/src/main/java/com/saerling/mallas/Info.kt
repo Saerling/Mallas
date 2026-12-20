@@ -112,8 +112,6 @@ fun PantallaInfo(m: Malla, a: Acciones) {
 
 @Composable
 fun Semestre(h: IHero, pal: Pal) {
-    var ahora by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(h.target) { while (true) { ahora = System.currentTimeMillis(); kotlinx.coroutines.delay(1000) } }
     Tarjeta2(pal) {
         Eyebrow("Semestre académico", pal.faint)
         T(h.nombre, ts(46, 600, pal.text, -2f, tnum = true))
@@ -131,17 +129,25 @@ fun Semestre(h: IHero, pal: Pal) {
         Spacer(Modifier.height(16.dp))
         Eyebrow(h.lbl, pal.late)
         Spacer(Modifier.height(8.dp))
-        val ms = (h.target - ahora).coerceAtLeast(0L)
-        val vals = if (h.target == 0L) listOf("0", "00", "00", "00") else listOf((ms / 86_400_000).toString(), "%02d".format(ms / 3_600_000 % 24), "%02d".format(ms / 60_000 % 60), "%02d".format(ms / 1000 % 60))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("días", "horas", "min", "seg").forEachIndexed { i, l ->
-                Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(pal.surface2).padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    T(vals[i], ts(26, 600, pal.text, -0.8f, true), max = 1)
-                    T(l.uppercase(), ts(9, 500, pal.faint, 1f, true))
-                }
+        CuentaAtras(h.target, pal)
+        if (h.nota.isNotBlank()) T(h.nota, ts(12, 400, pal.dim), Modifier.padding(top = 8.dp))
+    }
+}
+
+/** Solo los números cambian cada segundo (no toda la tarjeta); al llegar a cero el reloj se detiene. */
+@Composable
+fun CuentaAtras(target: Long, pal: Pal) {
+    var ahora by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(target) { while (target > 0L && ahora < target) { kotlinx.coroutines.delay(1000 - System.currentTimeMillis() % 1000); ahora = System.currentTimeMillis() } }
+    val ms = (target - ahora).coerceAtLeast(0L)
+    val vals = if (target == 0L) listOf("0", "00", "00", "00") else listOf((ms / 86_400_000).toString(), "%02d".format(ms / 3_600_000 % 24), "%02d".format(ms / 60_000 % 60), "%02d".format(ms / 1000 % 60))
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf("días", "horas", "min", "seg").forEachIndexed { i, l ->
+            Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(pal.surface2).padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                T(vals[i], ts(26, 600, pal.text, -0.8f, true), max = 1)
+                T(l.uppercase(), ts(9, 500, pal.faint, 1f, true))
             }
         }
-        if (h.nota.isNotBlank()) T(h.nota, ts(12, 400, pal.dim), Modifier.padding(top = 8.dp))
     }
 }
 

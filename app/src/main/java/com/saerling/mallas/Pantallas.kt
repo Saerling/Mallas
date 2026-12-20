@@ -183,13 +183,16 @@ private const val BORRAR = "M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2
 @Composable fun Interruptor(on: Boolean, pal: Pal, desc: String, onTap: () -> Unit) {
     val x by animateDpAsState(if (on) 22.dp else 2.dp, spring(dampingRatio = 0.7f, stiffness = 500f), label = "int")
     val bg by animateColorAsState(if (on) pal.live else pal.surface2, tween(180), label = "intbg")
-    Box(Modifier.size(width = 50.dp, height = 30.dp).clip(CircleShape).background(bg).semantics { contentDescription = desc; role = Role.Switch }.toque(onTap = onTap)) {
-        Box(Modifier.offset(x = x, y = 2.dp).size(26.dp).clip(CircleShape).background(Color.White))
+    // Zona de toque de 48 dp alrededor del interruptor de 50 × 30
+    Box(Modifier.size(width = 56.dp, height = 48.dp).semantics { contentDescription = desc; role = Role.Switch }.toque(onTap = onTap), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(width = 50.dp, height = 30.dp).clip(CircleShape).background(bg)) {
+            Box(Modifier.offset { IntOffset(x.roundToPx(), 2.dp.roundToPx()) }.size(26.dp).clip(CircleShape).background(Color.White))
+        }
     }
 }
 
 @Composable fun Chip(t: String, pal: Pal, on: Boolean = false, modifier: Modifier = Modifier, onTap: () -> Unit) {
-    Box(modifier.clip(CircleShape).background(if (on) pal.ink else pal.chip).toque(t, onTap = onTap).padding(horizontal = 14.dp, vertical = 12.dp),
+    Box(modifier.heightIn(min = 46.dp).clip(CircleShape).background(if (on) pal.ink else pal.chip).toque(t, onTap = onTap).padding(horizontal = 14.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center) { T(t, ts(13, 500, if (on) pal.inkOn else pal.text), max = 1) }
 }
 
@@ -261,12 +264,14 @@ fun PantallaPromedio(m: Malla, a: Acciones) {
 
 @Composable
 fun SemestreCalc(i: Int, s: CalcSem, pal: Pal, a: Acciones) {
+    // Antes de quitar o agregar filas, lo que estabas escribiendo se guarda en su fila (no en la que ocupe su lugar)
+    val fm = androidx.compose.ui.platform.LocalFocusManager.current
     Tarjeta2(pal) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             TS("Semestre *${i + 1}*", 25, pal.text, Modifier.weight(1f), max = 1)
             Box(Modifier.clip(CircleShape).background(pal.chip).padding(horizontal = 10.dp, vertical = 6.dp)) { T("PAPI ${coma(s.papi)}", ts(11, 600, pal.text, 0.6f, true)) }
             Spacer(Modifier.width(6.dp))
-            Redondo(BORRAR, pal, 44.dp, "Eliminar semestre ${i + 1}") { a.js("mallasNativo.calc.delSem(${s.id})") }
+            Redondo(BORRAR, pal, 44.dp, "Eliminar semestre ${i + 1}") { fm.clearFocus(true); a.js("mallasNativo.calc.delSem(${s.id})") }
         }
         if (s.mats.isNotEmpty()) Spacer(Modifier.height(8.dp))
         s.mats.forEachIndexed { j, mt ->
@@ -282,12 +287,12 @@ fun SemestreCalc(i: Int, s: CalcSem, pal: Pal, a: Acciones) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Campo(mt.nota, pal, "Nota", Modifier.weight(1f), num = true) { v -> a.js("mallasNativo.calc.upd(${s.id}, $j, 'nota', ${JSONObject.quote(v)})") }
                     Campo(mt.creds, pal, "Créditos", Modifier.weight(1f), num = true, soloLectura = mt.fijo) { v -> a.js("mallasNativo.calc.upd(${s.id}, $j, 'creds', ${JSONObject.quote(v)})") }
-                    Redondo(P.cerrar, pal, 44.dp, "Quitar materia") { a.js("mallasNativo.calc.delMat(${s.id}, $j)") }
+                    Redondo(P.cerrar, pal, 44.dp, "Quitar materia") { fm.clearFocus(true); a.js("mallasNativo.calc.delMat(${s.id}, $j)") }
                 }
             }
         }
         Spacer(Modifier.height(12.dp))
-        Chip("+ Agregar materia", pal) { a.js("mallasNativo.calc.addMat(${s.id})") }
+        Chip("+ Agregar materia", pal) { fm.clearFocus(true); a.js("mallasNativo.calc.addMat(${s.id})") }
     }
 }
 
@@ -305,7 +310,8 @@ fun HojaMateriaCalc(pal: Pal, a: Acciones) {
         Spacer(Modifier.height(6.dp))
         fun elegir(id: String) { val p = Est.picker ?: return; Est.picker = null; a.js("mallasNativo.calc.setMat(${p.first}, ${p.second}, ${JSONObject.quote(id)})") }
         val q = sinTildes(filtro.trim())
-        Column(Modifier.fillMaxWidth().heightIn(max = 460.dp).verticalScroll(rememberScrollState())) {
+        val altoLista = (androidx.compose.ui.platform.LocalView.current.height / LocalDensity.current.density * 0.5f).dp.coerceIn(220.dp, 460.dp)
+        Column(Modifier.fillMaxWidth().heightIn(max = altoLista).verticalScroll(rememberScrollState())) {
             c?.ops?.forEach { g ->
                 val ms = if (q.isEmpty()) g.mats else g.mats.filter { sinTildes(it.n).contains(q) }
                 if (ms.isNotEmpty()) {

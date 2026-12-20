@@ -51,6 +51,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -127,14 +128,17 @@ fun VentanaRecompensa(pal: Pal, a: Acciones) {
     val visible = Est.anuncio
     Box(Modifier.fillMaxSize()) {
         AnimatedVisibility(visible, enter = fadeIn(tween(220)), exit = fadeOut(tween(180))) {
-            Box(Modifier.fillMaxSize().background(pal.scrim).pointerInput(Unit) { detectTapGestures { if (Est.anuncioEstado == "" || Est.anuncioEstado == "error") a.anuncioNo() } })
+            Box(Modifier.fillMaxSize().background(pal.scrim).pointerInput(Unit) { detectTapGestures { if (Est.anuncioEstado != "mostrando") a.anuncioNo() } })
         }
         AnimatedVisibility(visible, Modifier.align(Alignment.Center),
             enter = fadeIn(tween(200)) + androidx.compose.animation.scaleIn(spring(dampingRatio = 0.8f, stiffness = 420f), initialScale = 0.94f),
             exit = fadeOut(tween(150)) + androidx.compose.animation.scaleOut(tween(150), targetScale = 0.97f)) {
             val n = if (Est.dark) NordOscuro else NordClaro
-            Column(Modifier.padding(horizontal = 18.dp).fillMaxWidth().clip(RoundedCornerShape(32.dp)).background(pal.sheet)
-                .border(1.dp, pal.dockEdge, RoundedCornerShape(32.dp)).pointerInput(Unit) { detectTapGestures { } }.padding(20.dp)) {
+            // Con letra grande o pantalla baja, la ventana no se sale: se desplaza por dentro
+            val altoMax = (androidx.compose.ui.platform.LocalView.current.height / androidx.compose.ui.platform.LocalDensity.current.density).dp - Est.top - Est.bottom - 24.dp
+            Column(Modifier.padding(horizontal = 18.dp).fillMaxWidth().heightIn(max = altoMax.coerceAtLeast(240.dp)).clip(RoundedCornerShape(32.dp)).background(pal.sheet)
+                .border(1.dp, pal.dockEdge, RoundedCornerShape(32.dp)).pointerInput(Unit) { detectTapGestures { } }
+                .verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(20.dp)) {
                 // Vista previa del tema: así se vería tu malla
                 Box(Modifier.fillMaxWidth().height(150.dp).clip(RoundedCornerShape(22.dp)).background(n.bg).padding(14.dp)) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -169,7 +173,7 @@ fun VentanaRecompensa(pal: Pal, a: Acciones) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     val cargando = Est.anuncioEstado == "cargando" || Est.anuncioEstado == "mostrando"
                     Box(Modifier.weight(1f).height(54.dp).clip(RoundedCornerShape(18.dp)).background(pal.chip)
-                        .toque("Ahora no", enabled = !cargando) { a.anuncioNo() }, contentAlignment = Alignment.Center) {
+                        .toque("Ahora no", enabled = Est.anuncioEstado != "mostrando") { a.anuncioNo() }, contentAlignment = Alignment.Center) {
                         T("Ahora no", ts(16, 600, pal.text))
                     }
                     Box(Modifier.weight(1f).height(54.dp).clip(RoundedCornerShape(18.dp)).background(pal.ink)

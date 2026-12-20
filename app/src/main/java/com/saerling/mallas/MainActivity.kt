@@ -117,6 +117,8 @@ class MainActivity : ComponentActivity() {
             webViewClient = object : WebViewClient() {
                 // Al recargar (cambio de carrera, respaldo), la página nueva vuelve a empezar: el modo nativo se activa de nuevo.
                 override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
+                    // Se mira antes de reiniciar: si se veía la parte nativa, la página nueva no debe asomar encima
+                    val eraNativo = modoNativo == true
                     modoNativo = null; Est.capa = false; Est.menu = null; Est.foco = null; Est.picker = null; Est.horDet = null
                     sinCache = true
                     if (Est.malla == null || !Est.listo) {
@@ -126,7 +128,6 @@ class MainActivity : ComponentActivity() {
                     } else {
                         // Cambio de carrera, doble titulación o respaldo: la página se recarga por dentro, pero la app no se
                         // reinicia. Se queda la pantalla que ves (un poco apagada) y la nueva entra encima con un fundido.
-                        val eraNativo = modoNativo == true
                         Est.recargando = true; recargaTab = Est.tab
                         if (eraNativo) {
                             web.animate().cancel(); web.alpha = 0f
@@ -144,6 +145,15 @@ class MainActivity : ComponentActivity() {
                     if (pendingQuietCheck) { pendingQuietCheck = false; view.postDelayed({ checkUpdate(quiet = true) }, 2500) }
                 }
 
+                // Si el motor de la página se cae (poca memoria), la app se rearma en vez de cerrarse
+                override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
+                    if (webMuerto) return true
+                    webMuerto = true
+                    runCatching { (view.parent as? android.view.ViewGroup)?.removeView(view); view.destroy() }
+                    if (!isFinishing && !isDestroyed) recreate()
+                    return true
+                }
+
                 override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
                     loader.shouldInterceptRequest(request.url)
 
@@ -155,6 +165,10 @@ class MainActivity : ComponentActivity() {
                     // Teléfonos y correos de la pestaña Info: abren el marcador o el correo, sin llamar ni enviar solos.
                     if (u.scheme == "tel") runCatching { startActivity(Intent(Intent.ACTION_DIAL, u)) }
                     if (u.scheme == "mailto") runCatching { startActivity(Intent(Intent.ACTION_SENDTO, u)) }
+                    // Mapas, WhatsApp y otras apps: las abre el sistema (nunca código ni archivos internos)
+                    val sch = u.scheme?.lowercase()
+                    if (sch != null && sch !in setOf("https", "http", "tel", "mailto", "javascript", "file", "content", "data", "blob", "about"))
+                        runCatching { startActivity(Intent(Intent.ACTION_VIEW, u).addCategory(Intent.CATEGORY_BROWSABLE)) }
                     return true
                 }
             }
@@ -171,23 +185,27 @@ class MainActivity : ComponentActivity() {
             override fun verAnuncio() {
                 if (Est.anuncioEstado == "cargando" || Est.anuncioEstado == "mostrando") return
                 Est.anuncioEstado = "cargando"
+                val yo = ++anuncioN
                 var ganado = false; var terminado = false
                 val fin = { ok: Boolean ->
                     if (!terminado) {
                         terminado = true
-                        if (ganado) { Est.anuncio = false; Est.anuncioEstado = ""; Est.nordOk = true; nord(true); Est.aviso = "Tema Nord puesto" to "Puedes quitarlo o volver a ponerlo en Ajustes."; Est.avisoN++ }
+                        // Un pedido viejo (cerraste la ventana mientras cargaba) no toca la ventana de ahora
+                        if (yo != anuncioN) { if (ganado) { Est.nordOk = true; nord(true) } }
+                        else if (ganado) { Est.anuncio = false; Est.anuncioEstado = ""; Est.nordOk = true; nord(true); Est.aviso = "Tema Nord puesto" to "Puedes quitarlo o volver a ponerlo en Ajustes."; Est.avisoN++ }
                         else if (ok) { Est.anuncio = false; Est.anuncioEstado = "" }   // cerraste el video antes de tiempo
                         else Est.anuncioEstado = "error"
                     }
                 }
                 // Si el video no llega en un rato, se avisa en vez de quedarse cargando
                 pantalla.postDelayed({ if (Est.anuncioEstado == "cargando" && !terminado) fin(false) }, 12000)
-                runCatching { Anuncio.ver(this@MainActivity, { !terminado && Est.anuncio }, { Est.anuncioEstado = "mostrando" }, { ganado = true }, { ok -> runOnUiThread { fin(ok) } }) }.onFailure { fin(false) }
+                runCatching { Anuncio.ver(this@MainActivity, { !terminado && Est.anuncio && yo == anuncioN }, { Est.anuncioEstado = "mostrando" }, { ganado = true }, { ok -> runOnUiThread { fin(ok) } }) }.onFailure { fin(false) }
             }
-            override fun anuncioNo() { Est.anuncio = false; Est.anuncioEstado = "" }
+            override fun anuncioNo() { anuncioN++; Est.anuncio = false; Est.anuncioEstado = "" }
             override fun nord(on: Boolean) {
                 Est.nord = on && Est.nordOk
                 getSharedPreferences("mallas", MODE_PRIVATE).edit().putBoolean("nord", Est.nord).apply { if (on) putBoolean("nord_ok", true) }.apply()
+                window.decorView.setBackgroundColor(fondo())
             }
             override fun importarRespaldo() { runCatching { elegirRespaldo.launch(arrayOf("application/json", "text/plain", "*/*")) } }
         }
@@ -202,7 +220,7 @@ class MainActivity : ComponentActivity() {
         Est.version = BuildConfig.VERSION_NAME
         Est.reiniciar()
         setContentView(root)
-        window.decorView.setBackgroundColor(if (dark) Color.BLACK else Color.parseColor("#FDFCFC"))
+        window.decorView.setBackgroundColor(fondo())
         WindowCompat.getInsetsController(window, root).apply { isAppearanceLightStatusBars = !dark; isAppearanceLightNavigationBars = !dark }
         // Si la página tardara demasiado, la entrada se retira igual
         retirarEntrada(root, 6000)
@@ -222,9 +240,11 @@ class MainActivity : ComponentActivity() {
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
+                // Mientras cambia de malla, atrás no cierra la app
+                if (Est.recargando) return
                 if (Est.drawer) { Est.drawer = false; return }
                 if (Est.respaldo) { Est.respaldo = false; return }
-                if (Est.anuncio) { if (Est.anuncioEstado == "" || Est.anuncioEstado == "error") { Est.anuncio = false; Est.anuncioEstado = "" }; return }
+                if (Est.anuncio) { if (Est.anuncioEstado != "mostrando") acciones.anuncioNo(); return }
                 if (Est.menu != null) { Est.menu = null; web.evaluateJavascript("window.mallasNativo && mallasNativo.cerrarMenu()", null); return }
                 if (Est.foco != null) { Est.foco = null; return }
                 if (Est.picker != null) { Est.picker = null; return }
@@ -240,37 +260,67 @@ class MainActivity : ComponentActivity() {
     fun insetsCsv(): String = insets.joinToString(",")
 
     private fun pushInsets() {
+        if (sinWeb) return
         val (t, b, l, r) = insets.toList()
         web.evaluateJavascript("window.mallasInsets && mallasInsets($t,$b,$l,$r)", null)
     }
 
     /** Estado del actualizador para la hoja de la app. */
     private fun upd(state: String, extra: JSONObject = JSONObject()) {
+        if (sinWeb) return
         extra.put("state", state).put("current", BuildConfig.VERSION_NAME)
         if (state == "disponible" && !extra.optBoolean("quiet")) Est.drawer = false
         Est.upd = when (state) { "buscando" -> "Buscando…"; "disponible" -> "Nueva"; "descargando" -> extra.optInt("pct", -1).let { if (it >= 0) "$it %" else "Descargando" }; else -> "" }
         web.evaluateJavascript("window.mallasUpdate && mallasUpdate($extra)", null)
     }
 
-    override fun onSaveInstanceState(outState: Bundle) { super.onSaveInstanceState(outState); web.saveState(outState) }
+    override fun onSaveInstanceState(outState: Bundle) { super.onSaveInstanceState(outState); if (!webMuerto) runCatching { web.saveState(outState) } }
+
+    override fun onDestroy() {
+        if (::web.isInitialized && !webMuerto) runCatching {
+            tick?.let { web.removeCallbacks(it) }
+            web.removeJavascriptInterface("MallasApp"); web.stopLoading()
+            (web.parent as? android.view.ViewGroup)?.removeView(web); web.destroy()
+        }
+        webMuerto = true
+        super.onDestroy()
+    }
+
+    /** La página ya no existe (la actividad se cerró o el motor se cayó): no se le habla más. */
+    private val sinWeb get() = webMuerto || isDestroyed || !::web.isInitialized
+    private var webMuerto = false
 
     // En segundo plano la página descansa (relojes y animaciones), y al volver sigue donde estaba.
-    override fun onStop() { super.onStop(); runCatching { web.onPause(); web.pauseTimers() } }
-    override fun onStart() { super.onStart(); if (::web.isInitialized) runCatching { web.resumeTimers(); web.onResume() } }
+    override fun onStop() { super.onStop(); if (!sinWeb) runCatching { web.onPause(); web.pauseTimers() } }
+    override fun onStart() { super.onStart(); if (!sinWeb) runCatching { web.resumeTimers(); web.onResume() } }
 
     override fun onResume() {
         super.onResume()
-        pendingInstall?.let { if (Updater.canInstall(this)) { pendingInstall = null; upd("instalando"); Updater.install(this, it) } }
+        // Volviste sin instalar (cancelaste el instalador): la versión nueva sigue disponible en Ajustes
+        if (instalandoDesde > 0 && SystemClock.uptimeMillis() - instalandoDesde > 1500 && pendingInstall == null) {
+            instalandoDesde = 0
+            available?.let { rel -> upd("disponible", JSONObject().put("quiet", true).put("name", rel.name).put("notes", rel.notes).put("mb", if (rel.size > 0) rel.size / 1_048_576.0 else 0.0)) }
+        }
+        pendingInstall?.let { if (Updater.canInstall(this)) { pendingInstall = null; instalar(it) } }
     }
+    private var instalandoDesde = 0L
+    private fun instalar(uri: Uri) { upd("instalando"); instalandoDesde = SystemClock.uptimeMillis(); Updater.install(this, uri) }
 
     fun setBars(dark: Boolean) = runOnUiThread {
         this.dark = dark
         Est.dark = dark
         getSharedPreferences("mallas", MODE_PRIVATE).edit().putBoolean("oscuro", dark).apply()
-        val c = if (dark) Color.BLACK else Color.parseColor("#FDFCFC")
         @Suppress("DEPRECATION") run { window.statusBarColor = Color.TRANSPARENT; window.navigationBarColor = Color.TRANSPARENT }
-        window.decorView.setBackgroundColor(c)
+        window.decorView.setBackgroundColor(fondo())
         WindowCompat.getInsetsController(window, web).apply { isAppearanceLightStatusBars = !dark; isAppearanceLightNavigationBars = !dark }
+    }
+
+    /** Color de fondo de la ventana según el tema (también con Nord): sin destellos al cambiar. */
+    fun fondo(): Int = when {
+        Est.nord && dark -> Color.parseColor("#2E3440")
+        Est.nord -> Color.parseColor("#ECEFF4")
+        dark -> Color.BLACK
+        else -> Color.parseColor("#FDFCFC")
     }
 
     fun vibrate(ms: Long) {
@@ -297,7 +347,7 @@ class MainActivity : ComponentActivity() {
     fun http(id: String, method: String, url: String, headersJson: String, body: String) {
         val done = { status: Int, type: String, text: String ->
             runOnUiThread {
-                if (isFinishing) return@runOnUiThread
+                if (isFinishing || sinWeb) return@runOnUiThread
                 web.evaluateJavascript("window.__mallasHttp && __mallasHttp(${JSONObject.quote(id)},$status,${JSONObject.quote(type)},${JSONObject.quote(text)})", null)
             }
         }
@@ -356,7 +406,7 @@ class MainActivity : ComponentActivity() {
                 runOnUiThread {
                     downloading = false
                     if (uri == null) { upd("fallo"); return@runOnUiThread }
-                    if (Updater.canInstall(this)) { upd("instalando"); Updater.install(this, uri) }
+                    if (Updater.canInstall(this)) instalar(uri)
                     else { pendingInstall = uri; upd("permiso"); Updater.askInstallPermission(this) }
                 }
             }
@@ -391,6 +441,7 @@ class MainActivity : ComponentActivity() {
         }, 2500)
     }
     private var recargas = 0
+    private var anuncioN = 0
     private var recargaTab: String? = null
 
     /** Termina el cambio de malla: la pantalla nueva vuelve a su brillo (y la página, si hace falta, a verse). */
@@ -401,6 +452,12 @@ class MainActivity : ComponentActivity() {
     }
     private var tabPedida = ""
     private var tabHasta = 0L
+    /** La página cambió de pestaña: no pisa la que acabas de tocar en la barra. */
+    fun tabDesdePagina(t: String) {
+        if (sinWeb) return
+        if (SystemClock.uptimeMillis() > tabHasta || t == tabPedida) Est.tab = t
+        syncCapas()
+    }
     lateinit var acc: Acciones
     // Importar un respaldo: el selector lo abre la app (la página no puede abrirlo sola) y le pasa el archivo.
     private val elegirRespaldo = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -422,15 +479,20 @@ class MainActivity : ComponentActivity() {
     }
 
     fun syncCapas() {
+        if (sinWeb) return
         val m = Est.malla
         val nativo = Est.tab in NATIVAS && m != null && !m.landing && !(Est.tab == "malla" && m.plan)
-        if (nativo != modoNativo) {
+        val cambio = nativo != modoNativo
+        if (cambio) {
             val antes = modoNativo
             modoNativo = nativo
             web.animate().cancel()
+            // Pintar por adelantado solo sirve cuando la página se ve entera
+            runCatching { web.settings.offscreenPreRaster = !nativo }
             if (nativo) {
                 pantalla.visibility = View.VISIBLE
-                val pasarANativo = { web.evaluateJavascript("window.mallasNativo && mallasNativo.modo(true)") { if (modoNativo == true) web.alpha = 1f } }
+                // Ya transparente, la página solo se compone si tiene una ventana abierta (ahorra trabajo en cada cuadro)
+                val pasarANativo = { web.evaluateJavascript("window.mallasNativo && mallasNativo.modo(true)") { if (modoNativo == true && !sinWeb) web.alpha = if (Est.capa) 1f else 0f } }
                 if (antes == false) {
                     // La Malla nativa ya está debajo, entera; la página se desvanece encima y luego queda transparente
                     pantalla.animate().cancel(); pantalla.alpha = 1f
@@ -458,10 +520,18 @@ class MainActivity : ComponentActivity() {
         // es transparente y deja pasar los toques, salvo cuando tiene una ventana abierta.
         web.visibility = View.VISIBLE
         web.pasar = nativo && !Est.capa
+        // En la Malla nativa, la página (transparente) se muestra solo mientras tiene una ventana abierta;
+        // al cerrarse se espera a que termine su animación de salida
+        if (nativo && !cambio && !Est.recargando) {
+            if (Est.capa) { capaN++; if (web.alpha < 1f) { web.animate().cancel(); web.alpha = 1f } }
+            else if (web.alpha > 0f) { val n = ++capaN; web.postDelayed({ if (capaN == n && modoNativo == true && !Est.capa && !sinWeb) web.alpha = 0f }, 320) }
+        }
     }
+    private var capaN = 0
 
     /** El estado llega ya leído (fuera del hilo de la pantalla). Las pestañas que no se están viendo conservan lo último que se supo. */
     fun recibirEstado(nuevo: Malla) {
+        if (sinWeb) return
         // Otra carrera: no se mezcla nada de la anterior
         val prev = if (sinCache || Est.malla?.prog != nuevo.prog) null else Est.malla
         sinCache = false
@@ -483,6 +553,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun toastJs(msg: String) {
+        if (sinWeb) return
         web.evaluateJavascript("window.mallasToast && mallasToast(" + JSONObject.quote(msg) + ")", null)
     }
 
@@ -501,7 +572,7 @@ class Bridge(private val a: MainActivity) {
     // Interfaz nativa: la página le cuenta a la app qué dibujar y qué pasó.
     @JavascriptInterface fun estado(json: String) { val m = parseMalla(json) ?: return; a.runOnUiThread { a.recibirEstado(m) } }
     @JavascriptInterface fun capa(abierta: Boolean) = a.runOnUiThread { Est.capa = abierta; a.syncCapas() }
-    @JavascriptInterface fun tab(t: String) = a.runOnUiThread { Est.tab = t; a.syncCapas() }
+    @JavascriptInterface fun tab(t: String) = a.runOnUiThread { a.tabDesdePagina(t) }
     @JavascriptInterface fun menu(json: String) = a.runOnUiThread { Est.menu = parseMenu(json) }
     @JavascriptInterface fun foco(id: String) = a.runOnUiThread { if (Est.tab != "malla") a.acc.ir("malla"); Est.foco = id }
     @JavascriptInterface fun ancla(id: String) = a.runOnUiThread { Est.ancla = id; Est.anclaN++ }
