@@ -164,6 +164,8 @@ tocar(r'^Azul|\| Azul'); time.sleep(2); foto('07a2-azul')
 tocar(r'^Restablecer colores'); time.sleep(2); foto('07a3-restablecer')
 tocar(r'^Autom[áa]tico'); time.sleep(2); foto('07a4-automatico')
 tocar(r'^Noche(\s|\|)'); time.sleep(2)
+# Con «Al mantener presionado» y «Ver recorrido otra vez», el final del cajón queda más abajo: se baja antes
+sh('shell', 'input', 'swipe', '700', '1700', '700', '500', '400'); time.sleep(1.2)
 tocar(r'Buscar actualizaciones'); time.sleep(0.6); foto('07b-buscando'); time.sleep(4); foto('07c-buscado')
 tocar(r'Respaldo de tu avance'); foto('07d-respaldo')
 sh('shell', 'input', 'keyevent', '4'); time.sleep(1)
