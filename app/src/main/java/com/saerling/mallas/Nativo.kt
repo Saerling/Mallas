@@ -148,9 +148,11 @@ sealed interface Item
                  val acc: List<Acc>, val dt: List<Dt>, val prog: String, val hint: String, val plan: Boolean,
                  val links: Boolean, val landing: Boolean, val tab: String, val prox: Prox?, val dark: Boolean, val version: String,
                  val tema: Tema = Tema(), val calc: Calc? = null, val agr: List<Agr> = emptyList(), val hor: Hor? = null, val lib: Lib? = null, val info: Info? = null,
-                 val apar: Apar? = null) {
+                 val apar: Apar? = null, val primera: Boolean = false, val carreras: List<Carrera>? = null, val presion: String = "") {
     val mats: Map<String, Mat> by lazy { sems.flatMap { s -> s.items.mapNotNull { (it as? MatItem)?.m } }.associateBy { it.id } }
 }
+/** Una carrera de la bienvenida: clave, nombre, nombre corto, créditos, materias, créditos por semestre, % aprobado y sello. */
+@androidx.compose.runtime.Immutable data class Carrera(val k: String, val n: String, val corto: String, val cr: Int, val mats: Int, val sems: List<Int>, val pct: Int, val sello: String)
 @androidx.compose.runtime.Immutable data class MenuItem(val t: String, val l: String, val i: Int, val on: Boolean, val off: Boolean)
 @androidx.compose.runtime.Immutable data class Menu(val id: String, val n: String, val items: List<MenuItem>)
 
@@ -181,7 +183,10 @@ fun parseMalla(json: String): Malla? = runCatching {
         o.optJSONObject("tema")?.let { t -> Tema(colorDe(t.optString("ok")), colorDe(t.optString("okOn")), colorDe(t.optString("req"))) } ?: Tema(),
         o.optJSONObject("calc")?.let { runCatching { parseCalc(it) }.getOrNull() }, o.optJSONArray("agr")?.let { runCatching { parseAgr(it) }.getOrNull() } ?: emptyList(),
         o.optJSONObject("hor")?.let { runCatching { parseHor(it) }.getOrNull() }, o.optJSONObject("lib")?.let { runCatching { parseLib(it) }.getOrNull() },
-        o.optJSONObject("info")?.let { runCatching { parseInfo(it) }.getOrNull() }, o.optJSONObject("apar")?.let { Apar(it.optString("modo"), it.optString("color")) })
+        o.optJSONObject("info")?.let { runCatching { parseInfo(it) }.getOrNull() }, o.optJSONObject("apar")?.let { Apar(it.optString("modo"), it.optString("color")) },
+        o.optBoolean("primera"), o.optJSONArray("carreras")?.let { a -> (0 until a.length()).mapNotNull { i -> val c = a.optJSONObject(i) ?: return@mapNotNull null
+            val ss = c.optJSONArray("s"); Carrera(c.optString("k"), c.optString("n"), c.optString("c"), c.optInt("cr"), c.optInt("m"),
+                if (ss == null) emptyList() else (0 until ss.length()).map { ss.optInt(it) }, c.optInt("p"), c.optString("b")) } }, o.optString("presion"))
 }.getOrNull()
 
 /** El color elegido en Apariencia, tal como lo pinta la página (la Malla nativa usa los mismos). */
@@ -238,9 +243,15 @@ object Est {
     var nord by mutableStateOf(false)                      // tema Nord puesto
     var quietoHasta = 0L                                   // justo tras un cambio de malla: las tarjetas cambian sin tinta
     var reducido = false                                   // el sistema tiene las animaciones quitadas
+    var presionModo by mutableStateOf("B")                 // al mantener presionado: "A" = en la malla (como antes), "B" = tarjeta flotante
+    var focoA by mutableStateOf<String?>(null)             // materia enfocada en la propia malla (modo A)
+    var bienvenida by mutableStateOf(false)                // «¿Qué estudias?» de la primera vez
+    var recorrido by mutableIntStateOf(-1)                 // paso del recorrido (-1 = no se muestra)
     var pista by mutableStateOf(true)                      // mostrar la pista de la Malla (hasta el primer toque largo)                    // cuántas veces empezó a cargar la página   // estado que se muestra antes de que la página confirme   // elegir materia en Promedio: (semestre, fila)
     /** Al recrear la pantalla no quedan hojas ni paneles abiertos de antes. */
-    fun reiniciar() { drawer = false; menu = null; foco = null; capa = false; malla = null; upd = ""; picker = null; horDet = null; listo = false; respaldo = false; ancla = null; opt.clear(); anuncio = false; anuncioEstado = ""; recargando = false }
+    fun reiniciar() { drawer = false; menu = null; foco = null; capa = false; malla = null; upd = ""; picker = null; horDet = null; listo = false; respaldo = false; ancla = null; opt.clear(); anuncio = false; anuncioEstado = ""; recargando = false; focoA = null; recorrido = -1 }
+    /** Enfoca una materia como lo elegiste: en la malla (A) o en la tarjeta flotante (B). */
+    fun enfocar(id: String?) { if (presionModo == "A") { foco = null; focoA = id } else { focoA = null; foco = id } }
 }
 
 /** Lo que la interfaz le pide a la página (y al teléfono). */
@@ -259,6 +270,12 @@ interface Acciones {
     fun color(c: String)
     /** Ya dejaste presionada una materia: la pista de la Malla no hace falta más. */
     fun pistaVista()
+    /** Bienvenida: carga la carrera elegida (y la segunda, si es doble titulación). */
+    fun elegirCarrera(k: String, segunda: String?)
+    /** Cómo se ve la presión larga: "A" en la malla, "B" tarjeta flotante. */
+    fun presion(m: String)
+    /** El recorrido terminó o se saltó. */
+    fun recorridoListo()
 }
 
 // ---------- Diseño «Andén» ----------
@@ -363,6 +380,8 @@ object P {
     const val comentarios = "M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"
     const val cafe = "M4 9h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM17 10h1.5a2.5 2.5 0 0 1 0 5H17M8 2v3M12 2v3"
     const val upd = "M12 4v11M7 10l5 5 5-5M5 20h14"
+    const val presion = "M15 12a3 3 0 1 1-6 0a3 3 0 1 1 6 0zM19 12a7 7 0 0 1-7 7M5 12a7 7 0 0 1 7-7"
+    const val recorrido = "M5 21V4M5 5h11l-2 4 2 4H5"
     const val ver = "M10 2h4a3 3 0 0 1 3 3v14a3 3 0 0 1-3 3h-4a3 3 0 0 1-3-3V5a3 3 0 0 1 3-3zM11 18h2"
 }
 
@@ -469,7 +488,7 @@ fun Marco(m: Malla, a: Acciones, titulo: String, scroll: ScrollState = remember(
                         Box(Modifier.clip(CircleShape).background(pal.chip).padding(horizontal = 8.dp, vertical = 5.dp)) { T("NO OFICIAL", ts(9, 500, pal.dim, 1.2f, true), max = 1) }
                     }
                     Spacer(Modifier.width(8.dp))
-                    Redondo(P.gear, pal, 46.dp, "Ajustes") { Est.drawer = true }
+                    Box(Modifier.then(if (titulo == "Mallas") Modifier.guia("ajustes") else Modifier)) { Redondo(P.gear, pal, 46.dp, "Ajustes") { Est.drawer = true } }
                 }
                 Spacer(Modifier.height(10.dp))
                 Row(Modifier.clip(CircleShape).background(pal.chip).toque { a.js("openProgramas()") }.padding(start = 12.dp, end = 14.dp, top = 13.dp, bottom = 13.dp),
@@ -519,17 +538,20 @@ fun PantallaMalla(m: Malla, a: Acciones) {
     val pal = paleta()
     // La malla de fondo no se oscurece: la vista de conexiones va en la tarjeta que sube desde abajo
     val sinFoco = remember(m) { relaciones(m, null) }
+    // Modo A (como antes): la presión larga resalta requisitos y lo que abre en la propia malla, que se atenúa
+    val focoA = Est.focoA
+    val relA = remember(m, focoA) { if (focoA != null && m.mats.containsKey(focoA)) relaciones(m, focoA) else sinFoco }
     Marco(m, a, "Mallas", escalonar = false) { scroll ->
         // Una frase en serif arriba, como «Hoy puedes gastar» en Plata
         val pctTxt = String.format(java.util.Locale("es", "CO"), "%.1f %%", m.pct.toDouble())
         val rb = LocalRebote.current
         // Al tirar desde arriba, la frase crece unos puntos con el título (anclada arriba a la izquierda)
-        val fm = Modifier.graphicsLayer { val c = rb.crece(this.density); scaleX = c; scaleY = c; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0f) }.aparece("Mallas", 1).padding(start = 20.dp, end = 20.dp, bottom = 16.dp).revela("Mallas", 1)
+        val fm = Modifier.guia("frase").graphicsLayer { val c = rb.crece(this.density); scaleX = c; scaleY = c; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0f) }.aparece("Mallas", 1).padding(start = 20.dp, end = 20.dp, bottom = 16.dp).revela("Mallas", 1)
         if (m.pct <= 0f) TS("Tu carrera *empieza* aquí", 30, pal.text, fm)
         else FraseRueda("Llevas ", pctTxt, " de tu carrera", 30, pal.text, fm, acc = pal.acento)   // el porcentaje rueda al aprobar
         Column(Modifier.padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             m.kpis.chunked(2).forEachIndexed { i, fila ->
-                Row(Modifier.aparece("Mallas", 2 + i), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(Modifier.then(if (i == 0) Modifier.guia("kpis") else Modifier).aparece("Mallas", 2 + i), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     fila.forEach { k -> KpiCard(k, pal, Modifier.weight(1f)) }
                     if (fila.size == 1) Spacer(Modifier.weight(1f))
                 }
@@ -539,7 +561,7 @@ fun PantallaMalla(m: Malla, a: Acciones) {
         Spacer(Modifier.height(14.dp))
         if (m.hint.isNotBlank() && Est.pista) T("Toca = aprobada · mantén presionado = conexiones · ⋮ = más opciones".uppercase(), ts(10, 500, pal.faint, 0.8f, true, 16f), Modifier.aparece("Mallas", 5).fillMaxWidth().padding(horizontal = 24.dp), align = TextAlign.Center)
         Spacer(Modifier.height(10.dp))
-        Box(Modifier.aparece("Mallas", 5)) { Cuadricula(m, pal, sinFoco, a, scroll, irA = Est.foco) }
+        Box(Modifier.aparece("Mallas", 5)) { Cuadricula(m, pal, relA, a, scroll, irA = Est.foco ?: focoA) }
     }
 }
 
@@ -624,6 +646,14 @@ fun Cuadricula(m: Malla, pal: Pal, rel: Rel, a: Acciones, vs: ScrollState, irA: 
     val hayLineas by remember { derivedStateOf { lineasAlpha.value > 0f } }
     var tamRaiz by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
     val scope = rememberCoroutineScope()
+    // Modo A (en la malla): las líneas de la materia enfocada se trazan sobre la propia cuadrícula, semestre por semestre
+    val colDe = remember(m) { HashMap<String, Int>().apply { m.sems.forEachIndexed { i, s -> s.items.forEach { (it as? MatItem)?.m?.let { x -> put(x.id, i) } } } } }
+    val avanceA = remember { Animatable(1f) }
+    LaunchedEffect(rel.foco) {
+        if (rel.foco == null) return@LaunchedEffect
+        if (Est.reducido) avanceA.snapTo(1f) else { avanceA.snapTo(0f); avanceA.animateTo(1f, tween(TRAZO_MS.toInt(), easing = androidx.compose.animation.core.LinearEasing)) }
+    }
+    val guiaId = if (Est.recorrido >= 0) materiaGuia(m) else null
     // Al enfocar, la columna de la materia se trae al centro
     LaunchedEffect(irA) {
         val f = irA ?: return@LaunchedEffect
@@ -639,7 +669,8 @@ fun Cuadricula(m: Malla, pal: Pal, rel: Rel, a: Acciones, vs: ScrollState, irA: 
         }
     }
     // La capa hace que desplazar de lado solo mueva la imagen ya dibujada (las líneas no se rehacen)
-    Row(Modifier.horizontalScroll(hs).graphicsLayer { }.onPlaced { r ->
+    // En el modo A, tocar un espacio vacío de la malla la devuelve a la normalidad
+    Row(Modifier.pointerInput(enFoco) { if (enFoco) detectTapGestures { Est.focoA = null } }.horizontalScroll(hs).graphicsLayer { }.onPlaced { r ->
             // Se vuelve a medir todo solo si la cuadrícula cambió de tamaño o es otra (cada tarjeta se mide sola)
             if (raiz !== r || r.size != tamRaiz) {
                 raiz = r; tamRaiz = r.size
@@ -652,8 +683,10 @@ fun Cuadricula(m: Malla, pal: Pal, rel: Rel, a: Acciones, vs: ScrollState, irA: 
             tick
             // Los trazos se arman una vez por cambio (no en cada cuadro de la animación)
             val lineas = ArrayList<Linea>()
+            val trazos = ArrayList<Trazo>()
             if (hayLineas) {
                 fun caja(id: String): Rect? = if (id in m.mats) cajas[id] else null
+                val fc = colDe[rel.foco] ?: 0
                 m.mats.values.forEach { t ->
                     t.rq.forEach { rid ->
                         val esIn = enFoco && t.id == rel.foco && rid in rel.req
@@ -662,9 +695,19 @@ fun Cuadricula(m: Malla, pal: Pal, rel: Rel, a: Acciones, vs: ScrollState, irA: 
                         val s = caja(rid) ?: return@forEach; val d = caja(t.id) ?: return@forEach
                         val x1 = s.right; val y1 = s.center.y; val x2 = d.left; val y2 = d.center.y
                         val dx = max(50f, abs(x2 - x1) * 0.45f)
-                        val path = Path().apply { moveTo(x1, y1); cubicTo(x1 + dx, y1, x2 - dx, y2, x2, y2) }
-                        val col = when { esIn -> pal.late; esOut -> pal.text; else -> pal.dim.copy(alpha = 0.35f) }
-                        lineas += Linea(path, col, rid in t.rv, Offset(x1, y1), Offset(x2, y2))
+                        if (enFoco) {
+                            // Siempre desde la materia: hacia atrás a su requisito, hacia adelante a lo que abre (como la tarjeta flotante)
+                            val path = if (esIn) Path().apply { moveTo(x2, y2); cubicTo(x2 - dx, y2, x1 + dx, y1, x1, y1) }
+                                       else Path().apply { moveTo(x1, y1); cubicTo(x1 + dx, y1, x2 - dx, y2, x2, y2) }
+                            val pm = androidx.compose.ui.graphics.PathMeasure().apply { setPath(path, false) }
+                            val otra = if (esIn) rid else t.id
+                            val ret = min(((abs((colDe[otra] ?: fc) - fc)).coerceAtLeast(1) - 1) * 55f, 200f)
+                            trazos += Trazo(path, pm, pm.length, if (esIn) pal.late else pal.text, rid in t.rv,
+                                if (esIn) Offset(x2, y2) else Offset(x1, y1), if (esIn) Offset(x1, y1) else Offset(x2, y2), ret)
+                        } else {
+                            val path = Path().apply { moveTo(x1, y1); cubicTo(x1 + dx, y1, x2 - dx, y2, x2, y2) }
+                            lineas += Linea(path, pal.dim.copy(alpha = 0.35f), rid in t.rv, Offset(x1, y1), Offset(x2, y2))
+                        }
                     }
                 }
             }
@@ -679,6 +722,20 @@ fun Cuadricula(m: Malla, pal: Pal, rel: Rel, a: Acciones, vs: ScrollState, irA: 
                     val c = l.col.copy(alpha = l.col.alpha * la)
                     drawPath(l.path, c, style = if (l.dash) punteado else lleno)
                     drawCircle(c, r1, l.a); drawCircle(c, r2, l.b)
+                }
+                if (trazos.isNotEmpty()) {
+                    val ms = avanceA.value * TRAZO_MS
+                    trazos.forEach { z ->
+                        val p = tramo(ms, z.retraso, 380f)
+                        if (p <= 0f) return@forEach
+                        val c = z.col.copy(alpha = z.col.alpha * la)
+                        val st = if (z.dash) punteado else lleno
+                        if (p >= 0.999f) drawPath(z.path, c, style = st)
+                        else { z.parcial.reset(); z.pm.getSegment(0f, z.len * p, z.parcial, true); drawPath(z.parcial, c, style = st) }
+                        drawCircle(c, r1, z.desde)
+                        val llega = ((p - 0.85f) / 0.15f).coerceIn(0f, 1f)
+                        if (llega > 0f) drawCircle(c, r2 * llega, z.hasta)
+                    }
                 }
             }
         }
@@ -696,9 +753,10 @@ fun Cuadricula(m: Malla, pal: Pal, rel: Rel, a: Acciones, vs: ScrollState, irA: 
                             val mt = it.m
                             androidx.compose.runtime.DisposableEffect(mt.id) { onDispose { coords.remove(mt.id); if (cajas.remove(mt.id) != null) tick++ } }
                             val estado = when { !enFoco -> 0; mt.id == rel.foco -> 1; mt.id in rel.req -> 2; mt.id in rel.abre -> 3; else -> -1 }
-                            Tarjeta(mt, pal, estado, Modifier.onPlaced { c -> coords[mt.id] = c; if (medir(mt.id, c)) tick++ },
+                            Tarjeta(mt, pal, estado, Modifier.onPlaced { c -> coords[mt.id] = c; if (medir(mt.id, c)) tick++ }.then(if (mt.id == guiaId) Modifier.guia("materia") else Modifier),
                                 onTap = {
-                                    if (enFoco) Est.foco = mt.id
+                                    // Modo A: tocar un requisito o lo que abre pasa a esa materia; tocar la misma u otra apagada sale
+                                    if (enFoco) { if (mt.id != rel.foco && (mt.id in rel.req || mt.id in rel.abre)) { Tacto.tic(); Est.focoA = mt.id } else Est.focoA = null }
                                     else {
                                         // Una disponible se ve aprobada al instante; la página confirma enseguida. Se mira el estado que ves
                                         // (con lo adelantado), así dos toques rápidos aprueban y desmarcan sin rebotes ni dos vibraciones de aprobar
@@ -712,8 +770,8 @@ fun Cuadricula(m: Malla, pal: Pal, rel: Rel, a: Acciones, vs: ScrollState, irA: 
                                         a.js("mallasNativo.tocar(${JSONObject.quote(mt.id)})")
                                     }
                                 },
-                                onLong = { Est.foco = mt.id; if (Est.pista) { Est.pista = false; a.pistaVista() } },
-                                onMenu = { a.js("mallasNativo.menu(${JSONObject.quote(mt.id)})") })
+                                onLong = { Est.enfocar(mt.id); if (Est.pista) { Est.pista = false; a.pistaVista() } },
+                                onMenu = { Est.focoA = null; a.js("mallasNativo.menu(${JSONObject.quote(mt.id)})") })
                         }
                     }
                 }
@@ -852,7 +910,7 @@ val TAB_ICON = mapOf("malla" to P.malla, "calc" to P.calc, "agrupaciones" to P.a
 fun Capa(a: Acciones) {
     val pal = paleta()
     val m = Est.malla
-    val oculto = m == null || !Est.listo || Est.respaldo || Est.anuncio || Est.picker != null || Est.horDet != null || Est.capa || Est.foco != null || Est.kb || m?.landing == true || Est.menu != null
+    val oculto = m == null || !Est.listo || Est.respaldo || Est.anuncio || Est.picker != null || Est.horDet != null || Est.capa || Est.foco != null || Est.focoA != null || Est.kb || m?.landing == true || Est.menu != null || Est.bienvenida
     Box(Modifier.fillMaxSize()) {
         // Mini barra y barra de pestañas
         AnimatedVisibility(!oculto, Modifier.align(Alignment.BottomCenter),
@@ -868,14 +926,15 @@ fun Capa(a: Acciones) {
                 val px = m?.prox
                 if (px != null && Est.tab != "horario") MiniBarra(px, pal) { a.ir("horario") }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    BarraTabs(pal, Modifier.weight(1f)) { a.ir(it) }
+                    BarraTabs(pal, Modifier.weight(1f).guia("barra")) { a.ir(it) }
                     Spacer(Modifier.width(8.dp))
-                    Box(Modifier.size(62.dp).sombra(CircleShape).clip(CircleShape).background(pal.dock).luzDedo(luz).filoDock(CircleShape, pal)
+                    Box(Modifier.guia("lupa").size(62.dp).sombra(CircleShape).clip(CircleShape).background(pal.dock).luzDedo(luz).filoDock(CircleShape, pal)
                         .semantics { contentDescription = "Buscar materia, pestaña o acción"; role = Role.Button }
                         .toque { Tacto.tic(); a.js("mallasNativo.buscar()") }, contentAlignment = Alignment.Center) { Ico(P.buscar, pal.text, 22.dp, 2f) }
                 }
             }
         }
+        BarraFocoA(pal)
         HojaFoco(pal, a)
         HojaMenu(pal, a)
         HojaMateriaCalc(pal, a)
@@ -895,6 +954,8 @@ fun Capa(a: Acciones) {
         }
         Ajustes(pal, a)
         Aviso(pal, oculto)
+        Recorrido(pal, a)
+        Bienvenida(pal, a)
         Entrada(pal)
     }
 }
@@ -1323,6 +1384,10 @@ fun Ajustes(pal: Pal, a: Acciones) {
                     Grupo("Tu carrera", pal) {
                         Fila(P.carrera, "Cambiar de carrera", null, pal) { Est.drawer = false; a.js("mallasNativo.ajuste('carrera')") }
                         Fila(P.respaldo, "Respaldo de tu avance", null, pal) { Est.drawer = false; Est.respaldo = true }
+                        Box(Modifier.fillMaxWidth().padding(start = 56.dp).height(1.dp).background(pal.border))
+                        PresionAjuste(pal, a)
+                        Box(Modifier.fillMaxWidth().padding(start = 56.dp).height(1.dp).background(pal.border))
+                        Fila(P.recorrido, "Ver recorrido otra vez", null, pal) { Est.drawer = false; a.ir("malla"); Est.recorrido = 0 }
                     }
                     Grupo("Mallas", pal) {
                         Fila(P.novedades, "Novedades", null, pal) { Est.drawer = false; a.js("mallasNativo.ajuste('novedades')") }

@@ -137,7 +137,7 @@ fun SinEstiron(content: @Composable () -> Unit) {
 }
 
 /** ¿Se ve la pantalla de abajo? Con una hoja, Ajustes o una ventana encima, los bucles de adorno se detienen. */
-val Est.vivo: Boolean get() = !drawer && foco == null && menu == null && !capa && !anuncio && !respaldo && picker == null && horDet == null
+val Est.vivo: Boolean get() = !drawer && foco == null && focoA == null && recorrido < 0 && menu == null && !capa && !anuncio && !respaldo && picker == null && horDet == null
 
 /**
  * Bucle de 0 a 1 que se repite cada [periodo] ms, solo mientras [activo] (y nunca con las animaciones quitadas).

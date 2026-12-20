@@ -77,6 +77,44 @@ sh('shell', 'settings', 'put', 'global', 'hide_error_dialogs', '1')
 sh('shell', 'am', 'start', '-n', 'com.saerling.mallas/.MainActivity')
 ensenar('00-entrada'); time.sleep(5)
 foto('01-arranque')
+# Primera vez (instalación limpia): «¿Qué estudias?» nativo, elegir carrera y el recorrido con el paso A/B
+if esperar(r'Qu[ée] estudias', 12):
+    foto('b01-bienvenida')
+    open(f'{OUT}/bienvenida.txt', 'w').write('\n'.join(t for t, _ in nodos()))
+    if tocar(r'^Doble titulaci[óo]n'): time.sleep(1); tocar(r'Ingenier[ií]a Qu[ií]mica, '); time.sleep(1); foto('b02-doble'); tocar(r'^Una carrera'); time.sleep(1)
+    if tocar(r'Buscar carrera'): time.sleep(1); sh('shell', 'input', 'text', 'quim'); time.sleep(1.5); foto('b03-buscar'); sh('shell', 'input', 'keyevent', '4'); time.sleep(1)
+    tocar(r'Ingenier[ií]a Qu[ií]mica, '); time.sleep(0.4); foto('b04-eligiendo')
+    if esperar(r'Recorrido, paso 1', 20):
+        time.sleep(1.5); foto('b05-paso1')
+        tocar(r'^Siguiente'); time.sleep(1.2)
+        # Las dos cajitas animadas en bucle (A: la malla se atenúa y se trazan las líneas; B: sube la tarjeta flotante)
+        rafaga('b06-ab', ['input', 'keyevent', '0'], [0.3, 0.9, 1.5, 2.1, 2.7, 3.3])
+        open(f'{OUT}/recorrido-ab.txt', 'w').write('\n'.join(t for t, _ in nodos()))
+        if tocar(r'Opci[óo]n A'): time.sleep(0.5); foto('b07-elegida-a')
+        time.sleep(1.5); foto('b08-paso3')
+        for n in ['b09-paso4', 'b10-paso5', 'b11-paso6']:
+            tocar(r'^Siguiente'); time.sleep(1.2); foto(n)
+        tocar(r'^Empezar'); time.sleep(1.5)
+    # Modo A de verdad: la presión larga resalta en la propia malla (atenuada, con las líneas trazándose)
+    p = None
+    for paso in range(3):
+        p = visible(r'créditos,')
+        if p: break
+        sh('shell', 'input', 'swipe', '540', '1500', '540', '1100', '300'); time.sleep(1)
+    if p:
+        rafaga('b12-modo-a', ['input', 'swipe', str(p[0]), str(p[1]), str(p[0]), str(p[1]), '900'], [1.0, 1.15, 1.3, 1.5, 1.8, 2.4])
+        time.sleep(1); foto('b12-modo-a')
+        open(f'{OUT}/modo-a.txt', 'w').write('\n'.join(t for t, _ in nodos()))
+        tocar(r'^Listo'); time.sleep(1); foto('b13-modo-a-listo')
+    # Ajustes: «Al mantener presionado» A/B y «Ver recorrido otra vez»
+    sh('shell', 'input', 'swipe', '540', '700', '540', '1900', '300'); time.sleep(1)
+    asegurar(); esperar(r'(^|\| )Ajustes( \|)?\s*$', 6); tocar(r'(^|\| )Ajustes( \|)?\s*$'); time.sleep(1.5)
+    sh('shell', 'input', 'swipe', '700', '1700', '700', '500', '400'); time.sleep(1.2)
+    esperar(r'Al mantener presionado', 6); foto('b14-ajustes-presion')
+    tocar(r'B · Tarjeta flotante'); time.sleep(1); foto('b15-ajustes-b')
+    if tocar(r'Ver recorrido otra vez'): time.sleep(2.5); foto('b16-recorrido-otra-vez'); tocar(r'^Saltar'); time.sleep(1.2)
+    atras_si_hace_falta()
+else: print('no apareció la bienvenida nativa')
 # Portada del lab: elegir Ingeniería Química si aparece
 for _ in range(3):
     if buscar(r'créditos,'): break

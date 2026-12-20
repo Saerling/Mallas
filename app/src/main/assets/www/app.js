@@ -703,8 +703,29 @@
       prog: texto($('prog-nombre')), hint: texto(document.querySelector('#malla-view .hint')),
       plan: !!(window.MallaPlan && MallaPlan.on), links: !g.classList.contains('links-off'),
       landing: H.classList.contains('landing'), tab: (document.querySelector('.tab-btn.active') || { id: 'tab-malla' }).id.replace('tab-', ''),
-      prox: proximaInfo(), dark: H.getAttribute('data-theme') !== 'light', tema: temaNativo(), apar: aparNativo(), calc: (tabAct === 'calc' || !calcYa) ? (calcYa = true, calcNativo()) : null, agr: (tabAct === 'agrupaciones' || !agrYa) ? (agrYa = true, agrNativo()) : null, info: ($('info-view') && $('info-view').classList.contains('active')) ? infoNativo() : null, lib: ($('libre-view') && $('libre-view').classList.contains('active')) ? libNativo() : null, hor: H.classList.contains('t-horario') || ($('horario-view') && $('horario-view').classList.contains('active')) ? horNativo() : null, version: A ? String(A.version()) : ''
+      prox: proximaInfo(), dark: H.getAttribute('data-theme') !== 'light', tema: temaNativo(), apar: aparNativo(), calc: (tabAct === 'calc' || !calcYa) ? (calcYa = true, calcNativo()) : null, agr: (tabAct === 'agrupaciones' || !agrYa) ? (agrYa = true, agrNativo()) : null, info: ($('info-view') && $('info-view').classList.contains('active')) ? infoNativo() : null, lib: ($('libre-view') && $('libre-view').classList.contains('active')) ? libNativo() : null, hor: H.classList.contains('t-horario') || ($('horario-view') && $('horario-view').classList.contains('active')) ? horNativo() : null, version: A ? String(A.version()) : '',
+      primera: primeraNativo(), carreras: primeraNativo() ? carrerasNativo() : null, presion: lsLeer('mallas_presion')
     };
+  }
+  // ---- Bienvenida nativa: la portada de la primera vez la dibuja la app («¿Qué estudias?») ----
+  function lsLeer(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
+  function primeraNativo() { return !!(window.PROG && PROG.primera && H.classList.contains('landing') && !H.classList.contains('ld-desde-app')); }
+  var ORDEN_N = ['quimica', 'sistemas', 'industrial', 'civil', 'mecanica', 'mecatronica', 'electrica', 'electronica', 'agricola'];
+  function carrerasNativo() {
+    var P = window.PROG; if (!P) return null;
+    var L = P.lista || {}, out = [];
+    ORDEN_N.forEach(function (k) {
+      var sem = null, badge = 'Beta';
+      try {
+        if (k === 'quimica') { if (typeof dataIQ === 'undefined') return; sem = dataIQ; badge = 'Completa'; }
+        else { if (!L[k]) return; sem = L[k].semestres; badge = L[k].fuente ? 'Prerrequisitos ✓' : 'Beta'; }
+        var cr = sem.map(function (s) { return s.mat.reduce(function (a, m) { return a + (+m.c || 0); }, 0); });
+        var av = P.avance ? P.avance(k) : { pct: 0 };
+        out.push({ k: k, n: P.nombreDe(k), c: P.corto(k), cr: k === 'quimica' ? 180 : (L[k].creditos || cr.reduce(function (a, b) { return a + b; }, 0)),
+          m: sem.reduce(function (a, s) { return a + s.mat.length; }, 0), s: cr, p: av.pct || 0, b: badge });
+      } catch (e) {}
+    });
+    return out;
   }
   var envT = 0;
   function enviarEstado() {
@@ -813,6 +834,22 @@
       if (H.getAttribute('data-theme') !== t) ponerTema(t);
       enviarEstado();
     },
+    // Bienvenida nativa: una carrera, o la doble titulación (principal y segunda)
+    carrera: function (k, s) {
+      var P = window.PROG; if (!P || !k) return;
+      var marca = function () { try { sessionStorage.setItem('mallas_bienvenida', '1'); } catch (e) {} };
+      if (s && s !== k) { P.setDoble({ p: k, s: s }); marca(); window.setPrograma(k); return; }
+      if (P.doble) P.setDoble(null);
+      if (k === P.id) {
+        try { localStorage.setItem('mallas_programa', k); } catch (e) {}
+        P.primera = false; H.classList.remove('landing', 'ld-desde-app');
+        if (window.moveTabInk) moveTabInk();
+        enviarEstado(); return;
+      }
+      marca(); window.setPrograma(k);
+    },
+    // Preferencias de la app que viajan con el respaldo (claves mallas_*)
+    pref: function (k, v) { if (!/^mallas_[a-z_]+$/.test(String(k))) return; try { if (v) localStorage.setItem(k, String(v)); else localStorage.removeItem(k); } catch (e) {} },
     aparColor: function (n) { if (typeof window.fxColor === 'function') fxColor(String(n || '')); enviarEstado(); },
     ajuste: function (a) {
       // Alternar día/noche desde la búsqueda: queda elegido a mano (deja el modo automático)
@@ -823,7 +860,9 @@
       if (f && typeof window[f] === 'function') window[f]();
     }
   };
-  var nvManual = false, primeraVez = H.classList.contains('landing');
+  // Recién elegida la carrera en la bienvenida (la página se recargó): sigue siendo la primera vez (sin Novedades encima del recorrido)
+  var trasBienvenida = false; try { trasBienvenida = !!sessionStorage.getItem('mallas_bienvenida'); sessionStorage.removeItem('mallas_bienvenida'); } catch (e) {}
+  var nvManual = false, primeraVez = H.classList.contains('landing') || trasBienvenida;
   if (NAT) {
     H.classList.add('con-nativo');
     // Novedades: en la primera vez no se muestran (todo es nuevo); si no, esperan a que termine la entrada de la app

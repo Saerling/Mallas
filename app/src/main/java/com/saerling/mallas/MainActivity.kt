@@ -76,6 +76,7 @@ class MainActivity : ComponentActivity() {
         dark = oscuroGuardado; Est.dark = oscuroGuardado
         Est.nordOk = prefs.getBoolean("nord_ok", false); Est.nord = Est.nordOk && prefs.getBoolean("nord", false)
         Est.pista = !prefs.getBoolean("pista_vista", false)
+        Est.presionModo = if (prefs.getString("presion_modo", "B") == "A") "A" else "B"
         Est.reducido = runCatching { android.provider.Settings.Global.getFloat(contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }.getOrDefault(false)
         // Cuántas veces se abrió y desde cuándo: la ventana con recompensa sale sola solo después de unos días de uso
         if (savedInstanceState == null) prefs.edit().putInt("aperturas", prefs.getInt("aperturas", 0) + 1)
@@ -121,7 +122,7 @@ class MainActivity : ComponentActivity() {
                 override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
                     // Se mira antes de reiniciar: si se veía la parte nativa, la página nueva no debe asomar encima
                     val eraNativo = modoNativo == true
-                    modoNativo = null; Est.capa = false; Est.menu = null; Est.foco = null; Est.picker = null; Est.horDet = null
+                    modoNativo = null; Est.capa = false; Est.menu = null; Est.foco = null; Est.focoA = null; Est.picker = null; Est.horDet = null
                     sinCache = true
                     if (Est.malla == null || !Est.listo) {
                         // Primera carga: la entrada animada tapa mientras la página despierta
@@ -181,7 +182,7 @@ class MainActivity : ComponentActivity() {
         // y arriba la barra, la lupa, las hojas y Ajustes nativos.
         val acciones = object : Acciones {
             override fun js(code: String) = web.evaluateJavascript(code, null)
-            override fun ir(tab: String) { Est.foco = null; Est.tab = tab; tabPedida = tab; tabHasta = SystemClock.uptimeMillis() + 700; syncCapas(); web.evaluateJavascript("window.mallasNativo && mallasNativo.ir(${JSONObject.quote(tab)})", null) }
+            override fun ir(tab: String) { Est.foco = null; Est.focoA = null; Est.tab = tab; tabPedida = tab; tabHasta = SystemClock.uptimeMillis() + 700; syncCapas(); web.evaluateJavascript("window.mallasNativo && mallasNativo.ir(${JSONObject.quote(tab)})", null) }
             override fun vibrar(ms: Long) = vibrate(ms)
             override fun buscarActualizacion() = checkUpdate(quiet = false)
             override fun verAnuncio() {
@@ -224,6 +225,21 @@ class MainActivity : ComponentActivity() {
                 }
             }
             override fun pistaVista() { getSharedPreferences("mallas", MODE_PRIVATE).edit().putBoolean("pista_vista", true).apply() }
+            override fun elegirCarrera(k: String, segunda: String?) {
+                // Tras cargar la carrera viene el recorrido (aunque la app se cierre en medio, sale la próxima vez)
+                getSharedPreferences("mallas", MODE_PRIVATE).edit().putBoolean("recorrido_pendiente", true).apply()
+                web.evaluateJavascript("window.mallasNativo && mallasNativo.carrera && mallasNativo.carrera(${JSONObject.quote(k)}, ${if (segunda == null) "null" else JSONObject.quote(segunda)})", null)
+            }
+            override fun presion(m: String) {
+                val v = if (m == "A") "A" else "B"
+                Est.presionModo = v; Est.foco = null; Est.focoA = null
+                getSharedPreferences("mallas", MODE_PRIVATE).edit().putString("presion_modo", v).apply()
+                // También en la página (clave mallas_*): así viaja con el respaldo
+                web.evaluateJavascript("window.mallasNativo && mallasNativo.pref && mallasNativo.pref('mallas_presion', ${JSONObject.quote(v)})", null)
+            }
+            override fun recorridoListo() {
+                getSharedPreferences("mallas", MODE_PRIVATE).edit().putBoolean("recorrido_pendiente", false).putBoolean("recorrido_ok", true).apply()
+            }
         }
         acc = acciones
         pantalla = ComposeView(this).apply { visibility = View.INVISIBLE; setContent { SinEstiron { Pantalla(acciones) } } }
@@ -264,6 +280,7 @@ class MainActivity : ComponentActivity() {
                 if (Est.anuncio) { if (Est.anuncioEstado != "mostrando") acciones.anuncioNo(); return }
                 if (Est.menu != null) { Est.menu = null; web.evaluateJavascript("window.mallasNativo && mallasNativo.cerrarMenu()", null); return }
                 if (Est.foco != null) { Est.foco = null; return }
+                if (Est.focoA != null) { Est.focoA = null; return }
                 if (Est.picker != null) { Est.picker = null; return }
                 if (Est.horDet != null) { Est.horDet = null; return }
                 web.evaluateJavascript("window.mallasBack ? mallasBack() : false") { r ->
@@ -474,7 +491,7 @@ class MainActivity : ComponentActivity() {
         if (System.currentTimeMillis() - p.getLong("primera", System.currentTimeMillis()) < 2L * 24 * 3600 * 1000) return
         pantalla.postDelayed({
             val m = Est.malla
-            if (m == null || m.landing || Est.capa || Est.drawer || Est.foco != null || Est.menu != null || Est.respaldo || Est.picker != null || Est.horDet != null || Est.kb) return@postDelayed
+            if (m == null || m.landing || Est.bienvenida || Est.recorrido >= 0 || Est.focoA != null || Est.capa || Est.drawer || Est.foco != null || Est.menu != null || Est.respaldo || Est.picker != null || Est.horDet != null || Est.kb) return@postDelayed
             p.edit().putBoolean("anuncio_ofrecido", true).apply()
             Est.anuncioEstado = ""; Est.anuncio = true
         }, 2500)
@@ -554,7 +571,7 @@ class MainActivity : ComponentActivity() {
         if (!nativo || Est.tab != "calc") Est.picker = null
         if (!nativo || Est.tab != "horario") Est.horDet = null
         if (!nativo || Est.tab != "malla") {
-            Est.foco = null
+            Est.foco = null; Est.focoA = null
             if (Est.menu != null) { Est.menu = null; web.evaluateJavascript("window.mallasNativo && mallasNativo.cerrarMenu()", null) }
         }
         // La página siempre queda visible (si no, Android la pausa y todo responde tarde); en la Malla nativa
@@ -600,9 +617,39 @@ class MainActivity : ComponentActivity() {
         if (Est.recargando) terminarRecarga()
         // Un estado viejo no devuelve a la pestaña anterior si acabas de tocar otra
         if (SystemClock.uptimeMillis() > tabHasta || m.tab == tabPedida) Est.tab = m.tab
+        primeraVez(m)
         if (!Est.listo) { Est.listo = true; quizasOfrecer() }
         if (Est.foco != null && !m.mats.containsKey(Est.foco)) Est.foco = null
+        if (Est.focoA != null && !m.mats.containsKey(Est.focoA)) Est.focoA = null
         syncCapas()
+    }
+
+    private var recorridoProgramado = false
+    /** Primera vez: «¿Qué estudias?» mientras la página está en su portada; al elegir, la Malla y luego el recorrido. */
+    private fun primeraVez(m: Malla) {
+        val p = getSharedPreferences("mallas", MODE_PRIVATE)
+        // Presión larga: lo que diga la página (p. ej. un respaldo importado) manda; si no lo sabe, se le cuenta
+        val pm = m.presion
+        if (pm == "A" || pm == "B") {
+            if (pm != Est.presionModo) { Est.presionModo = pm; Est.foco = null; Est.focoA = null; p.edit().putString("presion_modo", pm).apply() }
+        } else if (p.contains("presion_modo"))
+            web.evaluateJavascript("window.mallasNativo && mallasNativo.pref && mallasNativo.pref('mallas_presion', ${JSONObject.quote(Est.presionModo)})", null)
+        if (Est.recargando) return
+        // Quien ya tenía carrera elegida o avance guardado nunca está en la portada de la primera vez: no la ve
+        if (m.primera) { if (!Est.bienvenida && !p.getBoolean("bienvenida_ok", false)) Est.bienvenida = true }
+        else if (Est.bienvenida && !m.landing) { Est.bienvenida = false; p.edit().putBoolean("bienvenida_ok", true).apply() }
+        if (!Est.bienvenida && !m.landing && Est.recorrido < 0 && !recorridoProgramado && p.getBoolean("recorrido_pendiente", false)) {
+            recorridoProgramado = true
+            pantalla.postDelayed({
+                recorridoProgramado = false
+                val mm = Est.malla
+                if (Est.recorrido < 0 && mm != null && !mm.landing && !mm.plan && !Est.bienvenida && !Est.recargando && !Est.capa && p.getBoolean("recorrido_pendiente", false)) {
+                    Est.drawer = false; Est.foco = null; Est.focoA = null
+                    if (Est.tab != "malla") acc.ir("malla")
+                    Est.recorrido = 0
+                }
+            }, 1100)
+        }
     }
 
     private fun toastJs(msg: String) {
@@ -629,7 +676,7 @@ class Bridge(private val a: MainActivity) {
     @JavascriptInterface fun capa(abierta: Boolean) = a.runOnUiThread { Est.capa = abierta; a.syncCapas() }
     @JavascriptInterface fun tab(t: String) = a.runOnUiThread { a.tabDesdePagina(t) }
     @JavascriptInterface fun menu(json: String) = a.runOnUiThread { Est.menu = parseMenu(json) }
-    @JavascriptInterface fun foco(id: String) = a.runOnUiThread { if (Est.tab != "malla") a.acc.ir("malla"); Est.foco = id }
+    @JavascriptInterface fun foco(id: String) = a.runOnUiThread { if (Est.tab != "malla") a.acc.ir("malla"); Est.enfocar(id) }
     @JavascriptInterface fun ancla(id: String) = a.runOnUiThread { Est.ancla = id; Est.anclaN++ }
     @JavascriptInterface fun ajustes() = a.runOnUiThread { Est.drawer = true }
     @JavascriptInterface fun aviso(json: String) = a.runOnUiThread {
