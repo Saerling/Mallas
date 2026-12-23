@@ -941,11 +941,11 @@ fun Tarjeta(m0: Mat, pal: Pal, foco: Int, modifier: Modifier, onTap: () -> Unit,
             clipPath(corte) { encendido(pal); this@drawWithContent.drawContent() }
         }) {
             CuerpoTarjeta(m, k, pal, true)
-            Box(Modifier.align(Alignment.TopEnd).size(44.dp), contentAlignment = Alignment.Center) { Puntos(pal.aprOn.copy(alpha = 0.7f)) }
+            Box(Modifier.align(Alignment.TopEnd).size(48.dp), contentAlignment = Alignment.Center) { Puntos(pal.aprOn.copy(alpha = 0.7f)) }
         }
         if (foco == 2 || foco == 3) Box(Modifier.align(Alignment.TopStart).offset(x = 12.dp, y = (-1).dp).clip(CircleShape).background(if (foco == 2) pal.late else pal.text)
             .padding(horizontal = 8.dp, vertical = 2.dp)) { T(if (foco == 2) "REQUISITO" else "ABRE", ts(12, 600, if (foco == 2) Color(0xFF1A1206) else pal.bg, 0.2f, true)) }
-        Box(Modifier.align(Alignment.TopEnd).size(44.dp).clip(CircleShape).semantics { contentDescription = "Más opciones de ${m.n}"; role = Role.Button }
+        Box(Modifier.align(Alignment.TopEnd).size(48.dp).clip(CircleShape).semantics { contentDescription = "Más opciones de ${m.n}"; role = Role.Button }
             .toque(onTap = onMenu), contentAlignment = Alignment.Center) {
             Puntos(if (lleno) pal.aprOn.copy(alpha = 0.7f) else pal.faint)
         }

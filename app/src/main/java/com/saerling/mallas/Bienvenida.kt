@@ -431,7 +431,7 @@ private fun CuerpoRecorrido(pal: Pal, a: Acciones, i: Int) {
                 }
                 Spacer(Modifier.height(16.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.height(44.dp).clip(CircleShape).semantics { role = Role.Button }.toque("saltar") { Est.recorrido = -1; a.recorridoListo() }.padding(horizontal = 10.dp),
+                    Box(Modifier.height(48.dp).clip(CircleShape).semantics { role = Role.Button }.toque("saltar") { Est.recorrido = -1; a.recorridoListo() }.padding(horizontal = 10.dp),
                         contentAlignment = Alignment.Center) { T(if (i >= PASOS.lastIndex) "" else "Saltar", ts(14, 500, pal.dim)) }
                     Spacer(Modifier.weight(1f))
                     // Puntos de paso: el actual se alarga
@@ -442,7 +442,7 @@ private fun CuerpoRecorrido(pal: Pal, a: Acciones, i: Int) {
                         }
                     }
                     Spacer(Modifier.weight(1f))
-                    Box(Modifier.height(44.dp).clip(CircleShape).background(pal.ink).semantics { role = Role.Button }.toque("sig$i") { if (!avanzando) avanzar() }.padding(horizontal = 20.dp),
+                    Box(Modifier.height(48.dp).clip(CircleShape).background(pal.ink).semantics { role = Role.Button }.toque("sig$i") { if (!avanzando) avanzar() }.padding(horizontal = 20.dp),
                         contentAlignment = Alignment.Center) { T(if (i >= PASOS.lastIndex) "Empezar" else "Siguiente", ts(14, 600, pal.inkOn)) }
                 }
             }
