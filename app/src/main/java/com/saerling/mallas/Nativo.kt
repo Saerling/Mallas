@@ -2,6 +2,7 @@
 
 package com.saerling.mallas
 
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
