@@ -228,7 +228,7 @@ fun PortadaVista(m: Malla?) {
             .pointerInput(Unit) {
                 val vt = androidx.compose.ui.input.pointer.util.VelocityTracker(); var y = 0f
                 detectVerticalDragGestures(onDragStart = { vt.resetTracking(); y = sube.value * size.height },
-                    onDragEnd = { val v = -vt.calculateVelocity().y; if (Est.listo && Est.malla != null && (sube.value > .22f || v > 900f)) irA(1f, v / size.height) else irA(0f, v / size.height) },
+                    onDragEnd = { val v = -vt.calculateVelocity().y; if (Est.listo && Est.malla != null && (y > .22f * size.height || v > 900f)) irA(1f, v / size.height) else irA(0f, v / size.height) },
                     onDragCancel = { irA(0f) }) { ch, dy ->
                     y -= dy; vt.addPosition(ch.uptimeMillis, Offset(0f, -y))
                     val q = (if (y < 0f || !Est.listo || Est.malla == null) -banda(-y, size.height.toFloat(), density) else y) / size.height

@@ -194,7 +194,7 @@ def muestras():
     return [(t, b) for t, b in nodos() if re.search(r'\| (Luz verde|Blanco|Azul|Esmeralda|Coral|[ÁA]mbar|Cian|Grafito|Nord)', t)]
 for k in range(4):
     ms = muestras(); print('muestras', k, [(t.split('|')[1].strip()[:12], b) for t, b in ms])
-    nord = [b for t, b in ms if '| Nord' in t and b[2] - b[0] > 40 and b[0] >= 0 and b[2] <= 1080]
+    nord = [b for t, b in ms if '| Nord' in t and b[2] - b[0] > 150 and b[0] >= 0 and b[2] <= 1080]
     if nord: break
     vis = [b for t, b in ms if b[2] - b[0] > 40 and b[2] <= 1080]
     if vis:
