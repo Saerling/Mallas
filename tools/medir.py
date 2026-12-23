@@ -30,6 +30,18 @@ def cpu(): # segundos de procesador gastados hasta ahora por esos procesos
         if len(f) > 13: s += int(f[11]) + int(f[12])
     return s / 100
 def reposo(seg=20): a, t = cpu(), time.time(); time.sleep(seg); return round((cpu() - a) / (time.time() - t) * 100, 1)
+def hilos():
+    r = {}
+    for p in procesos():
+        for l in sh(f'for t in /proc/{p}/task/*; do cat $t/stat; done').splitlines():
+            m = re.match(r'(\d+) \((.*)\) (.*)', l)
+            if m: f = m[3].split(); r[(p, m[1], m[2])] = int(f[11]) + int(f[12])
+    return r
+def quien(seg=20): # qué hilos gastan sin tocar nada y cuántos cuadros se dibujan
+    sh(f'dumpsys gfxinfo {PK} reset'); a = hilos(); time.sleep(seg); b = hilos()
+    d = sorted(((v - a.get(k, 0), k[2], k[0]) for k, v in b.items()), reverse=True)[:9]
+    g = re.search(r'Total frames rendered: (\d+)', sh(f'dumpsys gfxinfo {PK}'))
+    print('  en reposo, centésimas de segundo por hilo en', seg, 's:', d, 'cuadros:', g and g[1], flush=True)
 def memoria():
     r = {}
     for p in procesos():
@@ -60,7 +72,7 @@ for a in sys.argv[1:]:
     r = {'apk_kb': os.path.getsize(apk) // 1024}
     t = arranque(9); r['arranque_ms'] = int(st.median(t[1:])); r['arranques'] = t
     time.sleep(8); r['memoria_al_abrir_mb'] = memoria(); entrar(); time.sleep(5); r['cpu_reposo_malla_%'] = reposo()
-    print(sh('top -b -H -n 2 -d 5 -m 16 -o PID,%CPU,CMD,NAME | tail -17')); r['memoria_mb'] = memoria()
+    quien(); r['memoria_mb'] = memoria()
     sh(f'dumpsys gfxinfo {PK} reset')
     for _ in range(4): sh('input swipe 540 1700 540 700 250'); time.sleep(.6); sh('input swipe 540 700 540 1700 250'); time.sleep(.6)
     for _ in range(3): sh('input swipe 900 1300 200 1300 250'); time.sleep(.6); sh('input swipe 200 1300 900 1300 250'); time.sleep(.6)

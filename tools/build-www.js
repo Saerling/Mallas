@@ -1,5 +1,5 @@
 // Arma app/src/main/assets/www/index.html a partir de la malla interactiva del lab.
-// Uso: node tools/build-www.js <ruta al index.html del lab>
+// Uso: ESBUILD=<carpeta de esbuild> node tools/build-www.js <lab>/fuente/index.html
 // Cambios: sin analítica, fuentes locales, categoría en cada materia (para el color) y la capa de la app.
 const fs = require('fs'), path = require('path');
 const src = process.argv[2];
@@ -12,7 +12,7 @@ function rep(from, to, label) {
   h = h.replace(from, to);
 }
 // 1. Sin Google Tag Manager (la app no manda analítica). gtag queda como función vacía de dataLayer.
-h = h.replace(/\s*<script async src="https:\/\/www\.googletagmanager\.com\/gtm\.js[^"]*"><\/script>/, '');
+h = h.replace(/\s*<script>addEventListener\('load'[^\n]*googletagmanager\.com\/gtm\.js[^\n]*<\/script>/, '').replace(/\s*<link rel="preconnect"[^>]*>/, '');
 if (h.includes('googletagmanager.com/gtm.js')) { console.error('No pude quitar la analítica'); process.exit(1); }
 // 2. Fuentes empaquetadas en vez de Google Fonts.
 { const re = /\n[ \t]*if \(S\.font === 'inter'[^\n]*/; if (!re.test(h)) { console.error('No encontré la carga de Inter'); process.exit(1); } h = h.replace(re, ''); }
@@ -57,7 +57,12 @@ rep("window.fxClose = function () { modal().classList.remove('active'); };",
 let es = null; try { es = require(process.env.ESBUILD || 'esbuild'); } catch (e) { console.warn('Sin esbuild: no se comprime'); }
 const js = c => es ? es.transformSync(c, { loader: 'js', minify: true, charset: 'utf8', legalComments: 'inline' }).code.trim() : c;
 const css = c => es ? es.transformSync(c, { loader: 'css', minify: true, charset: 'utf8' }).code.trim() : c;
-h = h.replace(/<script(?![^>]*\bsrc=)([^>]*)>([\s\S]*?)<\/script>/g, (m, a, c) => /type=/.test(a) ? m : `<script${a}>${js(c)}</script>`).replace(/<style([^>]*)>([\s\S]*?)<\/style>/g, (m, a, c) => `<style${a}>${css(c)}</style>`).replace(/<!--(?!\[)[\s\S]*?-->/g, '');
+h = h.split(/(<!--[\s\S]*?-->|<script[^>]*>[\s\S]*?<\/script>|<style[^>]*>[\s\S]*?<\/style>)/).map(x => {
+  if (x.startsWith('<!--')) return '';
+  const m = x.match(/^<(script|style)([^>]*)>([\s\S]*)<\/\1>$/);
+  if (m) return !m[3].trim() || /\b(src|type)=/.test(m[2]) ? x : `<${m[1]}${m[2]}>${(m[1] === 'script' ? js : css)(m[3])}</${m[1]}>`;
+  return x.replace(/^[ \t]+/gm, '').replace(/\n{2,}/g, '\n');
+}).join('');
 // Al final del body para que gane a los estilos del lab que también viven en el body.
 const bodyEnd = h.lastIndexOf('</body>');
 h = h.slice(0, bodyEnd) + '<link rel="stylesheet" href="anden.min.css">\n<script src="app.min.js"></script>\n' + h.slice(bodyEnd);

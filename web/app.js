@@ -179,12 +179,12 @@
   var ultimoToque = null; document.addEventListener('pointerdown', function (e) { ultimoToque = { x: e.clientX, y: e.clientY, t: Date.now() }; }, { capture: true, passive: true });
   var vestida = null, ventanaMO = null;
   function vestirVentana() {
-    var v = document.querySelector('.modal-overlay.active, #fx-cmd.on'); if (!v || v === vestida) return; vestida = v;
-    var c = v.querySelector('.modal-content, .fx-cmd-box'), mide = function () { if (c && v.classList.contains('modal-overlay')) v.classList.toggle('larga', v.classList.contains('larga') || c.scrollHeight > innerHeight * .68); };
+    var vs = document.querySelectorAll('.modal-overlay.active, #fx-cmd.on'), v = vs[vs.length - 1]; if (!v || v === vestida) return; vestida = v; var alto = innerHeight;
+    var c = v.querySelector('.modal-content, .fx-cmd-box'), mide = function () { if (c && v.classList.contains('modal-overlay')) v.classList.toggle('larga', v.classList.contains('larga') || c.scrollHeight > alto * .68); };
     v.classList.remove('larga'); if (window.mallasIconos) mallasIconos(v); mide();
     if (ventanaMO) ventanaMO.disconnect();
     ventanaMO = new MutationObserver(function (ms) {
-      if (!v.classList.contains('active') && !v.classList.contains('on')) { ventanaMO.disconnect(); ventanaMO = null; vestida = null; return; }
+      if (!v.classList.contains('active') && !v.classList.contains('on')) { ventanaMO.disconnect(); ventanaMO = null; vestida = null; vestirVentana(); return; }
       ms.forEach(function (m) { m.addedNodes.forEach(function (n) { if (n.isConnected && window.mallasIconos) mallasIconos(n); }); }); mide();
     });
     ventanaMO.observe(v, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });

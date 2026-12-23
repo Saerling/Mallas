@@ -1,5 +1,7 @@
 package com.saerling.mallas
 
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -220,7 +222,7 @@ fun PortadaVista(m: Malla?) {
         val alto = maxHeight; val ancho = maxWidth
         Box(Modifier.fillMaxSize().graphicsLayer { translationY = -Portada.p.floatValue * size.height; alpha = if (saltar) 1f - Portada.p.floatValue else 1f }
             .background(Verde.A)
-            .clearAndSetSemantics { contentDescription = "Portada: $pct de tu carrera, $cr. Toca o desliza para ver tu malla"; role = Role.Button; onClick { Portada.entrar(); true } }
+            .clearAndSetSemantics { contentDescription = "Portada: " + (if (pct.isBlank()) "Mallas, no oficial" else "$pct de tu carrera, $cr") + ". Toca o desliza para ver tu malla"; role = Role.Button; onClick { Portada.entrar(); true } }
             .pointerInput(Unit) { detectTapGestures { Portada.entrar() } }
             .pointerInput(Unit) {
                 val vt = androidx.compose.ui.input.pointer.util.VelocityTracker(); var y = 0f
@@ -261,8 +263,9 @@ fun creditosDe(m: Malla): String { val x = Regex("(\\d+)\\s*/\\s*(\\d+)").find(m
 // ---------- Puntos en órbita (cargar) ----------
 /** Tres puntos que dan vueltas mientras algo carga. Solo corre mientras se ve. */
 @Composable fun Orbita(c: Color, modifier: Modifier = Modifier) {
-    val t = bucle(true, 1100)
-    Canvas(modifier) {
+    var ve by remember { mutableStateOf(true) }   // fuera de la vista no da vueltas
+    val t = bucle(ve, 1100)
+    Canvas(modifier.onGloballyPositioned { val b = it.boundsInWindow(); val v = b.width > 0f && b.height > 0f; if (v != ve) ve = v }) {
         val r = size.minDimension * .36f; val v = if (Est.reducido) 0f else t.floatValue
         for (k in 0 until 3) { val a = (v + k / 3f) * 2f * Math.PI.toFloat(); drawCircle(c.copy(alpha = c.alpha * (1f - k * .28f)), size.minDimension * .11f, Offset(center.x + cos(a) * r, center.y + sin(a) * r)) }
     }

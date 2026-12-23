@@ -98,29 +98,6 @@ fun Rueda(valor: String, style: TextStyle, modifier: Modifier = Modifier) {
     }
 }
 
-/** Frase en serif con una cifra que rueda en medio, en cursiva: «Llevas *42,3 %* de tu carrera». Se parte en líneas como un texto normal. */
-@Composable
-fun FraseRueda(antes: String, valor: String, despues: String, size: Int, c: Color, modifier: Modifier = Modifier, acc: Color = c) {
-    val base = TextStyle(fontFamily = Serif, fontSize = size.sp, color = c, letterSpacing = (-0.01f * size).sp, lineHeight = (size * 1.15f).sp)
-    val cifra = base.copy(fontStyle = FontStyle.Italic, color = acc, lineHeight = androidx.compose.ui.unit.TextUnit.Unspecified)
-    if (Est.reducido) {
-        BasicText(buildAnnotatedString { append(antes); withStyle(SpanStyle(fontStyle = FontStyle.Italic, color = acc)) { append(valor) }; append(despues) }, modifier, base)
-        return
-    }
-    val medidor = rememberTextMeasurer()
-    val dens = LocalDensity.current
-    // El hueco mide lo mismo que la Rueda: suma de cada carácter medido aparte (así se dibuja), para que el «%» nunca quede apretado
-    val tam = remember(valor, size, c, dens.fontScale, dens.density) {
-        var w = 0; var h = 0
-        valor.forEach { ch -> val t = medidor.measure(ch.toString(), cifra).size; w += t.width; h = maxOf(h, t.height) }
-        androidx.compose.ui.unit.IntSize(w, h)
-    }
-    val hueco = with(dens) { Placeholder(tam.width.toSp(), tam.height.toSp(), PlaceholderVerticalAlign.TextCenter) }
-    val texto = remember(antes, despues) { buildAnnotatedString { append(antes); appendInlineContent("cifra", valor); append(despues) } }
-    BasicText(texto, modifier.clearAndSetSemantics { contentDescription = antes + valor + despues }, base,
-        inlineContent = mapOf("cifra" to InlineTextContent(hueco) { Rueda(valor, cifra, Modifier.wrapContentWidth(Alignment.Start, unbounded = true)) }))
-}
-
 // =================================================================================================
 // Pulido (fase 19): lo mismo de siempre, con más cuidado. Nada nuevo a la vista.
 // =================================================================================================

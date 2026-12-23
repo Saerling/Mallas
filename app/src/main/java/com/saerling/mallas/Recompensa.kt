@@ -149,7 +149,7 @@ fun VentanaRecompensa(pal: Pal, a: Acciones) {
                                     Box(Modifier.size(8.dp).clip(CircleShape).background(c))
                                     Spacer(Modifier.height(10.dp))
                                     T(t, ts(12, 600, if (i == 0) n.inkOn else n.text), max = 1)
-                                    T("4 CR", ts(9, 500, if (i == 0) n.inkOn.copy(alpha = 0.7f) else n.faint, 0.8f, true), max = 1)
+                                    T("4 CR", ts(12, 500, if (i == 0) n.inkOn.copy(alpha = 0.7f) else n.faint, 0.8f, true), max = 1)
                                 }
                             }
                         }

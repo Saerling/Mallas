@@ -507,6 +507,7 @@ class MainActivity : ComponentActivity() {
         if (System.currentTimeMillis() - p.getLong("primera", System.currentTimeMillis()) < 2L * 24 * 3600 * 1000) return
         pantalla.postDelayed({
             val m = Est.malla
+            if (Portada.visible) { quizasOfrecer(); return@postDelayed }   // espera a que entres: nunca encima de la portada
             if (m == null || m.landing || Est.bienvenida || Est.recorrido >= 0 || Est.focoA != null || Est.capa || Est.drawer || Est.foco != null || Est.menu != null || Est.respaldo || Est.picker != null || Est.horDet != null || Est.kb) return@postDelayed
             p.edit().putBoolean("anuncio_ofrecido", true).apply()
             Est.anuncioEstado = ""; Est.anuncio = true

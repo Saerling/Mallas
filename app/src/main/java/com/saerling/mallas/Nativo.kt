@@ -196,15 +196,17 @@ fun parseMalla(json: String): Malla? = runCatching {
 /** Apariencia guardada en la página (viaja con el respaldo): modo (noche, dia, auto) y color. */
 @androidx.compose.runtime.Immutable data class Apar(val modo: String, val color: String)
 fun colorDe(hex: String): Color? = if (hex.isBlank()) null else runCatching { Color(android.graphics.Color.parseColor(hex)) }.getOrNull()
+/** La tinta que más contrasta sobre un color. */
+fun sobre(c: Color): Color { val l = c.luminance() + 0.05f; return if (l / (Color(0xFF0B1020).luminance() + 0.05f) > 1.05f / l) Color(0xFF0B1020) else Color.White }
 fun paleta(): Pal {
     if (Est.nord) return if (Est.dark) NordOscuro else NordClaro
     val b = if (Est.dark) Oscuro else Claro
     val t = Est.malla?.tema ?: return b
     val ok = t.ok
     // Sin color elegido manda la luz verde; «Blanco y negro» la deja en tinta lisa; cualquier otro color tiñe lo encendido
-    if (ok == null) return if (Est.malla?.apar?.color == "Blanco y negro") b.copy(apr = b.ink, aprOn = b.inkOn, luz = false, late = t.req ?: b.late) else b.copy(late = t.req ?: b.late)
-    return b.copy(luz = false, apr = ok, aprOn = t.okOn ?: if (ok.luminance() > 0.45f) Color(0xFF0B1020) else Color.White, ink = ok ?: b.ink, inkOn = if (ok != null) (t.okOn ?: if (ok.luminance() > 0.45f) Color(0xFF0B1020) else Color.White) else b.inkOn, late = t.req ?: b.late,
-        acc = if (ok == null || esGris(ok)) b.acc else legible(ok, Est.dark))
+    if (ok == null) return if (Est.malla?.apar?.color == "Blanco y negro") b.copy(apr = b.ink, aprOn = b.inkOn, luz = false, acc = if (Est.dark) Color(0xFFD8C8A2) else Color(0xFF85652F), late = t.req ?: b.late) else b.copy(late = t.req ?: b.late)
+    return b.copy(luz = false, apr = ok, aprOn = sobre(ok), ink = ok, inkOn = sobre(ok), late = t.req ?: b.late,
+        acc = if (esGris(ok)) b.acc else legible(ok, Est.dark))
 }
 
 fun parseMenu(json: String): Menu? = runCatching {
@@ -456,7 +458,7 @@ fun Pantalla(a: Acciones) {
     // Fondo del tema detrás del cambio de pestaña: sin destello de otro color (p. ej. con Nord)
     val fondo = paleta().bg
     // Con la portada a la vista, la malla espera justo debajo y sube con ella
-    Box(Modifier.fillMaxSize().graphicsLayer { translationY = if (Portada.visible) (1f - Portada.p.floatValue) * size.height else 0f }.background(fondo).veloTema(fondo)) {
+    Box(Modifier.fillMaxSize().graphicsLayer { translationY = if (Portada.visible) (1f - Portada.p.floatValue) * size.height else 0f }.then(if (Est.vivo) Modifier else Modifier.clearAndSetSemantics { }).background(fondo).veloTema(fondo)) {
     androidx.compose.animation.AnimatedContent(tab, Modifier.fillMaxSize(), transitionSpec = {
         // La pantalla nueva entra desde el lado hacia el que va la píldora (de Plata): barra y pantalla se mueven como una sola cosa
         val dir = if (TABS.indexOfFirst { it.first == targetState } >= TABS.indexOfFirst { it.first == initialState }) 1 else -1
@@ -607,6 +609,8 @@ fun PantallaMalla(m: Malla, a: Acciones) {
 /** El avance: la barra, los botones de la malla, los cinco estados y las cuatro cifras, sin tarjetas alrededor. */
 @Composable fun Avance(m: Malla, pal: Pal, a: Acciones) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        val falta = Regex("(\\d+)\\s*/\\s*(\\d+)").find(m.total)?.let { (it.groupValues[2].toIntOrNull() ?: 0) - (it.groupValues[1].toIntOrNull() ?: 0) }
+        if (m.pct > 0f && falta != null) T("Llevas ${pctTexto(m.pct)} de tu carrera. " + if (falta > 0) "Te faltan $falta créditos." else "Completaste los créditos del plan.", ts(14, 400, pal.dim, lh = 19f))
         Box(Modifier.semantics { contentDescription = pctTexto(m.pct) + " completado" }) { BarraLuz(m.pct / 100f, pal) }
         val botones: List<@Composable () -> Unit> = m.acc.map { ac -> @Composable {
             val (ic, t0) = sinEmoji(ac.t); val lineas = t0.startsWith("Líneas")
@@ -625,6 +629,7 @@ fun PantallaMalla(m: Malla, a: Acciones) {
             m.kpis.forEach { k -> Column(Modifier.weight(1f).semantics(mergeDescendants = true) { contentDescription = "${k.l}: ${k.v}. ${k.s.replace("Calculadora", "Promedio")}" }) {
                 Rueda(k.v, TextStyle(fontFamily = Serif, fontSize = 28.sp, color = pal.text, letterSpacing = (-0.4).sp))
                 T(corta(k.l), ts(14, 400, pal.dim), max = 1)
+                Regex("^de \\d+").find(k.s)?.value?.let { T(it, ts(12, 400, pal.faint, 0.3f, true), max = 1) }
             } }
         }
     }
@@ -961,7 +966,7 @@ private fun CuerpoTarjeta(m: Mat, k: Color, pal: Pal, okC: Boolean) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(6.dp).clip(CircleShape).background(punto))
             Spacer(Modifier.width(6.dp))
-            T("${m.c} CRÉDITOS" + if (m.st == "failed") " · REPROBADA" else "", ts(12, 500, if (okC) texto.copy(alpha = 0.86f) else if (m.st == "failed") pal.alert else pal.dim, 0.5f, true), max = 1)
+            T("${m.c} CRÉDITOS" + if (m.st == "failed") " · REPROBADA" else "", ts(12, 500, if (okC) texto else if (m.st == "failed") pal.alert else pal.dim, 0.5f, true), max = 1)
         }
         if (m.lib.isNotBlank()) Box(Modifier.clip(RoundedCornerShape(10.dp)).background(if (okC) texto.copy(alpha = 0.14f) else pal.chip).padding(horizontal = 8.dp, vertical = 5.dp)) {
             T(m.lib, ts(14, 500, if (okC) texto else pal.dim), max = 2)
@@ -1132,9 +1137,10 @@ fun MiniBarra(p: Prox, pal: Pal, onTap: () -> Unit) {
 /** «Mañana · 404» y «07:00» → «mañana a las 7». */
 fun fraseClase(p: Prox): String {
     val c = p.cuando.substringBefore(" · ").trim().replaceFirstChar { it.lowercase() }
+    val salon = p.cuando.substringAfter(" · ", "").trim().let { if (it.isBlank() || it.startsWith("hasta")) "" else ", $it" }
     val h = p.hora.substringBefore(':').toIntOrNull(); val mm = p.hora.substringAfter(':', "00")
     val h12 = h?.let { ((it + 11) % 12 + 1).toString() + if (mm != "00") ":$mm" else "" }
-    return when { p.cls == "now" -> "ahora" + (Regex("hasta [0-9:]+").find(p.cuando)?.value?.let { " $it" } ?: ""); p.cls == "soon" -> c; h12 == null -> c; else -> "$c a la${if ((h + 11) % 12 + 1 == 1) "" else "s"} $h12" }
+    return when { p.cls == "now" -> "ahora" + (Regex("hasta [0-9:]+").find(p.cuando)?.value?.let { " $it" } ?: ""); p.cls == "soon" -> c + salon; h12 == null -> c + salon; else -> "$c a la${if ((h + 11) % 12 + 1 == 1) "" else "s"} $h12$salon" }
 }
 
 /** La flecha se corre 3 dp hacia adelante mientras presionas (como «Ver todo el catálogo →» en Semilleros); se lee al dibujar. */
@@ -1302,7 +1308,7 @@ fun HojaMenu(pal: Pal, a: Acciones) {
                         "note" -> T(sinEmoji(it.l).second, ts(14, 400, pal.dim, lh = 19f), Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
                         else -> { val (ic, t) = sinEmoji(it.l)
                             Row(Modifier.fillMaxWidth().height(48.dp).alpha(if (it.off) 0.5f else 1f).clip(RoundedCornerShape(12.dp)).background(if (it.on) pal.chip else Color.Transparent)
-                                .semantics { role = Role.Button; selected = it.on }.toque(it.i, enabled = !it.off) { Tacto.tic(); Est.menu = null; a.js("mallasNativo.elegir(${it.i})") }.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                .semantics { role = Role.Button; selected = it.on }.toque(it.i) { Tacto.tic(); Est.menu = null; a.js("mallasNativo.elegir(${it.i})") }.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) { if (ic != null) Ico(ic, pal.text, 19.dp, 1.9f) }
                                 Spacer(Modifier.width(12.dp))
                                 T(t, ts(16, 500, pal.text, -0.15f), Modifier.weight(1f), max = 1)

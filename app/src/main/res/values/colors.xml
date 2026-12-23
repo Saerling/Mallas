@@ -1,7 +1,4 @@
 <resources>
-    <color name="bg">#F4F2EC</color>
-    <color name="bg_oscuro">#000000</color>
-    <color name="bg_claro">#F4F2EC</color>
     <!-- Fondo del arranque y de la portada: el verde hondo de la luz de Mallas -->
     <color name="arranque">#04140E</color>
 </resources>

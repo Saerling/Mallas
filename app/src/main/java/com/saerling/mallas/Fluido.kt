@@ -96,10 +96,6 @@ object Mov {
     val seleccionar = spring<Float>(dampingRatio = 0.76f, stiffness = 750f)
     /** Volver de un toque. */
     val presionar = spring<Float>(dampingRatio = 0.75f, stiffness = 1220f)
-    /** Aparecer sin rebote. */
-    val aparecer = spring<Float>(dampingRatio = 1f, stiffness = 450f)
-    /** Salida que hereda la velocidad del dedo (se usa con initialVelocity). */
-    val salida = spring<Float>(dampingRatio = 1f, stiffness = 500f)
 }
 
 /**
@@ -136,7 +132,7 @@ fun SinEstiron(content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalOverscrollConfiguration provides null) { content() }
 }
 
-/** ¿Se ve la pantalla de abajo? Con una hoja, Ajustes o una ventana encima, los bucles de adorno se detienen. */
+/** ¿Se ve la pantalla de abajo? Con una hoja, Ajustes o una ventana encima, ni el lector de pantalla ni los adornos se quedan abajo. */
 val Est.vivo: Boolean get() = !drawer && foco == null && focoA == null && recorrido < 0 && menu == null && !capa && !anuncio && !respaldo && picker == null && horDet == null
 
 /**

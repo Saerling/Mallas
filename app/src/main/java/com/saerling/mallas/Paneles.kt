@@ -1,5 +1,8 @@
 package com.saerling.mallas
 
+import androidx.compose.ui.semantics.dismiss
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
@@ -151,6 +154,7 @@ fun HojaBase(visible: Boolean, pal: Pal, onCerrar: () -> Unit, conFondo: Boolean
                 detectDragGestures(onDragStart = { vt.resetTracking(); crudo = arr.value }, onDragEnd = { val v = vt.calculateVelocity(); soltar(v) },
                     onDragCancel = { soltar(Velocity.Zero) }) { ch, d -> crudo += d; vt.addPosition(ch.uptimeMillis, crudo); scope.launch { arr.snapTo(crudo) } }
             }
+            .semantics { paneTitle = "Panel"; dismiss { cerrar(); true } }
             .sombra(FORMA_HOJA).clip(FORMA_HOJA).background(pal.sheet).filoDock(FORMA_HOJA, pal)) {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 18.dp)) { content() }
         }
@@ -216,7 +220,7 @@ fun PantallaDe(visible: Boolean, pal: Pal, onCerrar: () -> Unit, content: @Compo
         if (v < .999f) { clip = true; shape = DelBoton(o, 24.dp.toPx(), v) }
         translationY = baja.value * .35f
         alpha = (ab.value * 5f).coerceIn(0f, 1f)
-    }.background(pal.bg).pointerInput(Unit) { detectTapGestures { } }) {
+    }.semantics { paneTitle = "Pantalla"; dismiss { cerrar(); true } }.background(pal.bg).pointerInput(Unit) { detectTapGestures { } }) {
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = ((ab.value - .2f) / .5f).coerceIn(0f, 1f) }.nestedScroll(anidado)) { content() }
     }
 }
