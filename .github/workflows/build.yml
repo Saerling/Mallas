@@ -1,6 +1,6 @@
 name: APK Android
 on:
-  push: { branches: [main] }
+  push: { branches: [main], paths: ["app/**", "*.kts", "gradle.properties", ".github/workflows/build.yml"] }
   workflow_dispatch:
 permissions: { contents: write }
 concurrency: { group: apk, cancel-in-progress: true }
