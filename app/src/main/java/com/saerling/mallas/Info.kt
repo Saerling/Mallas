@@ -174,7 +174,7 @@ fun Calendario(c: ICal, pal: Pal, a: Acciones) {
             c.next?.let { (id, dis) -> Box(Modifier.size(48.dp).clip(CircleShape).background(pal.chip).semantics { role = Role.Button }.toque(id, enabled = !dis) { tocar(id) }, contentAlignment = Alignment.Center) { Ico(P.chev, if (dis) pal.faint else pal.text, 18.dp) } }
             if (c.hoy.isNotBlank()) { Spacer(Modifier.width(6.dp)); Chip("Hoy", pal) { tocar(c.hoy) } }
         }
-        c.com?.let { cm -> Spacer(Modifier.height(8.dp)); Chip(cm.t.ifBlank { "Fechas de solicitudes" }, pal, cm.on) { tocar(cm.id) } }
+        c.com?.let { cm -> Spacer(Modifier.height(8.dp)); Chip(sinEmoji(cm.t).second.ifBlank { "Fechas de solicitudes" }, pal, cm.on) { tocar(cm.id) } }
         Spacer(Modifier.height(10.dp))
         Row { listOf("SEM", "D", "L", "M", "M", "J", "V", "S").forEach { T(it, ts(12, 600, pal.faint, 0.6f, true), Modifier.weight(1f), align = TextAlign.Center) } }
         c.celdas.chunked(8).forEach { fila ->
