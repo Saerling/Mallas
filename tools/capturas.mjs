@@ -64,7 +64,7 @@ for (const tema of ['dark', 'light']) {
   await p.waitForTimeout(3000);
   const cdp = await p.context().newCDPSession(p); await cdp.send('Performance.enable');
   const met = async () => Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map(m => [m.name, m.value]));
-  const vivas = await p.evaluate(() => ({ css: document.getAnimations({ subtree: true }).filter(a => a.playState === 'running').map(a => (a.animationName || a.transitionProperty || 'js') + ' ' + (a.effect.target.id || a.effect.target.className.baseVal || a.effect.target.className) + (a.effect.pseudoElement || '')).slice(0, 20), svg: document.querySelectorAll('animate,animateMotion,animateTransform').length }));
+  const vivas = await p.evaluate(() => ({ html: document.documentElement.className, css: document.getAnimations({ subtree: true }).filter(a => a.playState === 'running').map(a => (a.animationName || a.transitionProperty || 'js') + ' ' + (a.effect.target.id || a.effect.target.className.baseVal || a.effect.target.className) + (a.effect.pseudoElement || '')).slice(0, 20), svg: document.querySelectorAll('animate,animateMotion,animateTransform').length }));
   const m0 = await met(); await p.waitForTimeout(6000); const m1 = await met();
   console.log('REPOSO', JSON.stringify(vivas), 'ms/s:', ((m1.TaskDuration - m0.TaskDuration) * 1000 / 6).toFixed(1), 'estilos/s:', ((m1.RecalcStyleCount - m0.RecalcStyleCount) / 6).toFixed(1), 'guion ms/s:', ((m1.ScriptDuration - m0.ScriptDuration) * 1000 / 6).toFixed(1));
   await p.evaluate(() => { mallasNativo.modo(false); mallasNativo.ir('calc'); }); await p.waitForTimeout(1200);

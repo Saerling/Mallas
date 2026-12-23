@@ -374,3 +374,4 @@ html[data-app] .fx-cmd-in input { outline: none !important; box-shadow: none !im
 html[data-app] .nv-cta { min-height: 48px; border-radius: 24px !important; font: 500 16px/1 var(--ui) !important; } html[data-app] .nv-t .ei { margin-right: 8px; }
 /* con la interfaz nativa encima, lo que la página dejaba en bucle (puntas de las líneas, flechas de aviso) da una vuelta y para: así no redibuja sin que se vea */
 html.nativo:not(.app-modal) *, html.nativo:not(.app-modal) *::before, html.nativo:not(.app-modal) *::after { animation-iteration-count: 1 !important; }
+html.nativo:not(.app-modal) :is(header h1, #app-eb), html.nativo:not(.app-modal) header::before { animation: none !important; }
