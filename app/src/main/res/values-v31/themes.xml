@@ -1,9 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Android 12+: la pantalla de arranque del sistema también en negro, como la entrada de la app. -->
+    <!-- Android 12+: la pantalla de arranque del sistema también con el verde de la portada. -->
     <style name="Theme.Mallas" parent="android:Theme.Material.NoActionBar">
-        <item name="android:windowBackground">@color/bg_oscuro</item>
-        <item name="android:windowSplashScreenBackground">@color/bg_oscuro</item>
+        <item name="android:windowBackground">@color/arranque</item>
+        <item name="android:windowSplashScreenBackground">@color/arranque</item>
+        <!-- El signo solo, en el centro: la portada lo recibe en ese mismo lugar y lo sube -->
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_launcher_fg</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>

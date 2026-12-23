@@ -245,43 +245,6 @@ fun Rebote?.crece(densidad: Float): Float {
  */
 val CURVA_ATRAS = CubicBezierEasing(0.1f, 0.1f, 0f, 1f)
 
-// ---------- Luz bajo el dedo ----------
-/**
- * Un brillo radial suave que sigue al dedo en lo que flota y, al soltar, se abre en un destello que se apaga
- * (de Shiori, Vida.kt «destelloToque», código del dueño). Solo dibuja: no recompone ni toma el toque.
- */
-@Composable
-fun Modifier.luzDedo(tinta: Color): Modifier {
-    if (Est.reducido) return this
-    var pos by remember { mutableStateOf(Offset.Unspecified) }
-    val brillo = remember { Animatable(0f) }
-    val abre = remember { Animatable(0f) }
-    val scope = rememberCoroutineScope()
-    val fuerza = if (Est.dark) 0.16f else 0.07f
-    return this.pointerInput(Unit) {
-        awaitEachGesture {
-            val d = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-            pos = d.position
-            scope.launch { abre.snapTo(0f); brillo.animateTo(1f, tween(140, easing = SALIDA)) }
-            while (true) {
-                val e = awaitPointerEvent(PointerEventPass.Initial)
-                val c = e.changes.firstOrNull { it.id == d.id } ?: break
-                if (!c.pressed) break
-                pos = c.position
-            }
-            scope.launch {
-                launch { abre.animateTo(1f, tween(560, easing = SALIDA)) }
-                brillo.animateTo(0f, tween(560, easing = SALIDA))
-            }
-        }
-    }.drawBehind {
-        val b = brillo.value; val p = pos
-        if (b <= 0.002f || p == Offset.Unspecified) return@drawBehind
-        val r = size.height * (1.1f + abre.value * 1.4f)
-        drawCircle(Brush.radialGradient(listOf(tinta.copy(alpha = fuerza * b), tinta.copy(alpha = 0f)), center = p, radius = r), r, p)
-    }
-}
-
 // ---------- Palomita que se traza ----------
 /** La palomita de 24×24 (M5 12.5 l4.5 4.5 L19 7.5) dibujada como un trazo que avanza en 220 ms (de ArsNova, código del dueño). */
 @Composable
@@ -298,75 +261,10 @@ fun CheckTrazado(c: Color, tam: Dp, grosor: Float, animar: Boolean = true, retra
     }
 }
 
-// ---------- Cargador de 12 radios ----------
-/**
- * Cargador al estilo de iOS (de Rutas, ui/Expresivo.kt «IndicadorCarga», código del dueño): doce radios redondeados que
- * se apagan en círculo, a saltos de 1/12 cada ~83 ms. Se dibuja en 16 dp centrado en su caja (que no cambia de tamaño).
- */
+// ---------- Cargador ----------
+/** Mientras algo carga: puntos en órbita (Signo.kt), solo mientras se ve. */
 @Composable
-fun Cargador12(c: Color, modifier: Modifier = Modifier, diametro: Dp = 16.dp) {
-    val t = bucle(Est.vivo, 1000)
-    Canvas(modifier) {
-        val paso = if (Est.reducido) 0 else (t.floatValue * 12f).toInt() % 12
-        val r = diametro.toPx() / 2f
-        val cen = Offset(size.width / 2f, size.height / 2f)
-        val g = r * 0.2f
-        for (k in 0 until 12) {
-            val edad = (paso - k + 12) % 12
-            val a = (1f - edad / 12f).coerceAtLeast(0.2f)
-            val ang = (k / 12f) * 2f * PI.toFloat() - PI.toFloat() / 2f
-            val dx = cos(ang); val dy = sin(ang)
-            drawLine(c.copy(alpha = c.alpha * a), Offset(cen.x + dx * r * 0.45f, cen.y + dy * r * 0.45f),
-                Offset(cen.x + dx * (r - g / 2f), cen.y + dy * (r - g / 2f)), strokeWidth = g, cap = StrokeCap.Round)
-        }
-    }
-}
-
-// ---------- Halo en la punta de la barra de avance ----------
-/** Un halo radial del color de la barra en su punta (de Shiori, Flujo.kt «BarraLuminosa»). [p] se lee al dibujar. */
-fun Modifier.haloPunta(c: Color, p: () -> Float): Modifier = this.then(Modifier.drawWithCache {
-    val fuerza = if (Est.dark) 0.42f else 0.2f
-    val r = size.height * 3.2f
-    onDrawWithContent {
-        drawContent()
-        val v = p()
-        if (v < 0.02f) return@onDrawWithContent
-        val x = (size.width * v).coerceIn(r * 0.2f, size.width)
-        val cen = Offset(x - size.height / 2f, size.height / 2f)
-        drawCircle(Brush.radialGradient(listOf(c.copy(alpha = fuerza), c.copy(alpha = 0f)), center = cen, radius = r), r, cen)
-    }
-})
-
-// ---------- Grano de papel ----------
-private var granoMosaico: androidx.compose.ui.graphics.ImageBitmap? = null
-private fun mosaicoGrano(): androidx.compose.ui.graphics.ImageBitmap = granoMosaico ?: run {
-    val n = 128
-    val b = android.graphics.Bitmap.createBitmap(n, n, android.graphics.Bitmap.Config.ARGB_8888)
-    val r = java.util.Random(21)
-    val px = IntArray(n * n) { val v = r.nextInt(256); android.graphics.Color.argb(255, v, v, v) }
-    b.setPixels(px, 0, n, 0, 0, n, n)
-    b.asImageBitmap().also { granoMosaico = it }
-}
-
-/** Grano B/N muy tenue (de codice, Componentes.kt «papel»): el crema de Día se siente papel; en Noche casi no se ve y quita bandas. */
-fun Modifier.grano(oscuro: Boolean): Modifier = this.then(Modifier.drawWithCache {
-    val pincel = ShaderBrush(ImageShader(mosaicoGrano(), TileMode.Repeated, TileMode.Repeated))
-    val a = if (oscuro) 0.018f else 0.045f
-    onDrawBehind { drawRect(pincel, alpha = a) }
-})
-
-// ---------- Punto «ahora» que respira ----------
-/** Un aro del mismo color crece a 2,6× y se apaga en 1,6 s, en bucle, mientras [activo] (de Rutas, dot.tsx). */
-@Composable
-fun Modifier.respira(c: Color, activo: Boolean): Modifier {
-    val t = bucle(activo && Est.vivo, 1600)
-    if (!activo || Est.reducido) return this
-    return this.drawBehind {
-        val v = t.floatValue
-        val r0 = size.minDimension / 2f
-        drawCircle(c.copy(alpha = 0.55f * (1f - v) * (1f - v)), r0 * (1f + 1.6f * v), center)
-    }
-}
+fun Cargador12(c: Color, modifier: Modifier = Modifier.size(20.dp)) = Orbita(c, modifier)
 
 // ---------- Origen del cambio de tema ----------
 /** Dónde tocaste Noche o Día (en coordenadas de la ventana), para que el tema nuevo se abra desde ahí. */

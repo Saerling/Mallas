@@ -198,13 +198,13 @@ private fun CuerpoBienvenida(pal: Pal, a: Acciones, lista: List<Carrera>) {
     androidx.activity.compose.BackHandler(enabled = eligiendo == null && !Est.kb && (q.isNotEmpty() || doble)) {
         when { q.isNotEmpty() -> q = ""; segunda != null -> segunda = null; principal != null -> principal = null; else -> modo = "una" }
     }
-    Box(Modifier.fillMaxSize().background(pal.bg).grano(Est.dark).pointerInput(Unit) { detectTapGestures { } }) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).reticula(pal).padding(horizontal = 18.dp)) {
+    Box(Modifier.fillMaxSize().background(pal.bg).pointerInput(Unit) { detectTapGestures { } }) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp)) {
             Spacer(Modifier.height(Est.top + 26.dp))
-            Row(Modifier.aparece("Bienvenida", 0).padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Eyebrow("Facultad de Ingeniería · UNAL Bogotá", pal.faint, Modifier.weight(1f, fill = false).puntoColgado(pal.acento))
+            Row(Modifier.aparece("Bienvenida", 0), verticalAlignment = Alignment.CenterVertically) {
+                Eyebrow("Facultad de Ingeniería · UNAL Bogotá", pal.faint, Modifier.weight(1f, fill = false))
                 Spacer(Modifier.width(9.dp))
-                Box(Modifier.clip(CircleShape).background(pal.chip).padding(horizontal = 8.dp, vertical = 5.dp)) { T("NO OFICIAL", ts(9, 500, pal.dim, 1.2f, true), max = 1) }
+                Box(Modifier.clip(CircleShape).background(pal.chip).padding(horizontal = 8.dp, vertical = 5.dp)) { T("NO OFICIAL", ts(12, 500, pal.dim, 0.4f, true), max = 1) }
             }
             Spacer(Modifier.height(12.dp))
             TS("¿Qué *estudias*?", 46, pal.text, Modifier.revela("Bienvenida"))
@@ -220,7 +220,7 @@ private fun CuerpoBienvenida(pal: Pal, a: Acciones, lista: List<Carrera>) {
                 T(when { principal == null -> "Toca primero tu carrera principal, la que estudias hoy."
                         segunda == null -> "Ahora toca la segunda carrera."
                         else -> "Listo: ${nombre(principal)} + ${nombre(segunda)}. Podrás pasar de una malla a la otra con un toque." },
-                    ts(13, 500, pal.acento, lh = 19f), Modifier.padding(horizontal = 4.dp))
+                    ts(14, 500, pal.acento, lh = 19f), Modifier.padding(horizontal = 4.dp))
             }
             if (lista.size > 6) {
                 Spacer(Modifier.height(12.dp))
@@ -258,7 +258,7 @@ private fun CuerpoBienvenida(pal: Pal, a: Acciones, lista: List<Carrera>) {
                 Box(Modifier.padding(top = 6.dp).size(7.dp).clip(CircleShape).background(pal.late))
                 Spacer(Modifier.width(10.dp))
                 T("Mallas no es oficial: la hacen estudiantes, gratis e independiente. No es un sitio de la Universidad Nacional de Colombia; confirma siempre tu información en el SIA y con tu coordinación curricular.",
-                    ts(12, 400, pal.dim, lh = 18f))
+                    ts(14, 400, pal.dim, lh = 18f))
             }
             Spacer(Modifier.height(Est.bottom + if (doble) 104.dp else 28.dp))
         }
@@ -296,7 +296,7 @@ private fun TarjetaCarrera(c: Carrera, pal: Pal, rol: String?, eligiendo: String
             }
             Spacer(Modifier.width(10.dp))
             Box(Modifier.clip(CircleShape).background(pal.chip).padding(horizontal = 8.dp, vertical = 5.dp)) {
-                T((if (c.pct > 0) "${c.pct} %" else c.sello).uppercase(), ts(9, 500, pal.dim, 1f, true), max = 1)
+                T((if (c.pct > 0) "${c.pct} %" else c.sello).uppercase(), ts(12, 500, pal.dim, 0.4f, true), max = 1)
             }
         }
         Spacer(Modifier.height(12.dp))
@@ -309,7 +309,7 @@ private fun TarjetaCarrera(c: Carrera, pal: Pal, rol: String?, eligiendo: String
         }
         Spacer(Modifier.height(12.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            T("${c.cr} créditos · ${c.mats} materias · ${c.sems.size} semestres".uppercase(), ts(10, 500, pal.faint, 0.8f, true), Modifier.weight(1f), max = 1)
+            T("${c.cr} créditos · ${c.mats} materias · ${c.sems.size} semestres".uppercase(), ts(12, 500, pal.faint, 0.4f, true), Modifier.weight(1f), max = 1)
             if (eligiendo == c.k) Cargador12(pal.text) else FlechaQueAvanza(pr) { Ico(P.chev, pal.faint, 16.dp) }
         }
     }
@@ -322,7 +322,7 @@ private class Paso(val claves: List<String>, val etiqueta: String, val titulo: S
                    val radio: Dp = 22.dp, val margen: Dp = 8.dp, val bajar: Float? = null)
 
 private val PASOS = listOf(
-    Paso(listOf("materia"), "Tocar", "Toca una *materia*", "Un toque la marca como aprobada: se llena de tinta desde tu dedo. Otro toque la desmarca.", radio = 24.dp, bajar = 0.34f),
+    Paso(listOf("materia"), "Tocar", "Toca una *materia*", "Un toque la marca como aprobada: se llena de luz verde desde tu dedo. Otro toque la desmarca.", radio = 24.dp, bajar = 0.34f),
     Paso(listOf("materia"), "Mantener presionado", "Mantén *presionado*", "Ves qué necesita y qué abre. ¿Cómo prefieres verlo?", ab = true, radio = 24.dp, bajar = 0.15f),
     Paso(listOf("frase", "kpis"), "Tu avance", "Todo se pone *al día*", "La frase y las cifras cambian cada vez que apruebas: porcentaje, créditos y materias."),
     Paso(listOf("barra"), "Pestañas", "Cada pestaña, *lo suyo*", "Promedio, Programa, Libre, Horario e Info. Malla siempre te trae de vuelta aquí.", radio = 34.dp, margen = 6.dp),
@@ -411,8 +411,8 @@ private fun CuerpoRecorrido(pal: Pal, a: Acciones, i: Int) {
                     val q = PASOS[k]
                     Column {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Eyebrow(q.etiqueta, pal.faint, Modifier.weight(1f).padding(start = 12.dp).puntoColgado(pal.acento))
-                            T("${k + 1} / ${PASOS.size}", ts(11, 500, pal.faint, 0.6f, true))
+                            Eyebrow(q.etiqueta, pal.faint, Modifier.weight(1f).padding(start = 0.dp))
+                            T("${k + 1} / ${PASOS.size}", ts(12, 500, pal.faint, 0.6f, true))
                         }
                         Spacer(Modifier.height(6.dp))
                         TS(q.titulo, 28, pal.text)
@@ -479,7 +479,7 @@ private fun CajaAB(letra: String, linea: String, on: Boolean, pal: Pal, modifier
                 if (on) CheckTrazado(if (pal.acento.luminance() > 0.5f) Color(0xFF111111) else Color.White, 18.dp, 2.6f)
             }
         }
-        T(linea, ts(12, 500, pal.dim, lh = 16f), Modifier.padding(start = 4.dp, end = 4.dp, bottom = 4.dp), max = 2)
+        T(linea, ts(14, 500, pal.dim, lh = 16f), Modifier.padding(start = 4.dp, end = 4.dp, bottom = 4.dp), max = 2)
     }
 }
 
@@ -611,16 +611,16 @@ fun BarraFocoA(pal: Pal) {
             exit = slideOutVertically(spring(dampingRatio = 1f, stiffness = 500f)) { it } + fadeOut()) {
             val u = ultimo; val r = relU
             if (u != null && r != null) {
-                Row(Modifier.padding(start = 12.dp, end = 12.dp, bottom = Est.bottom + 12.dp).fillMaxWidth().height(68.dp).sombra(FORMA_PANEL).clip(FORMA_PANEL)
+                Row(Modifier.padding(start = 12.dp, end = 12.dp, bottom = Est.bottom + 12.dp).fillMaxWidth().height(72.dp).sombra(FORMA_PANEL).clip(FORMA_PANEL)
                     .background(pal.dock).filoDock(FORMA_PANEL, pal).pointerInput(Unit) { detectTapGestures { } }.padding(start = 16.dp, end = 10.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.size(6.dp).clip(CircleShape).background(pal.late)); Spacer(Modifier.width(5.dp))
-                            T((if (r.req.isNotEmpty()) "Necesitas ${r.req.size}" else "Sin requisitos").uppercase(), ts(10, 500, pal.faint, 0.8f, true), max = 1)
+                            T((if (r.req.isNotEmpty()) "Necesitas ${r.req.size}" else "Sin requisitos").uppercase(), ts(12, 500, pal.faint, 0.4f, true), max = 1)
                             Spacer(Modifier.width(10.dp))
                             Box(Modifier.size(6.dp).clip(CircleShape).background(pal.text)); Spacer(Modifier.width(5.dp))
-                            T((if (r.abre.isNotEmpty()) "Abre ${r.abre.size}" else "No abre otras").uppercase(), ts(10, 500, pal.faint, 0.8f, true), max = 1)
+                            T((if (r.abre.isNotEmpty()) "Abre ${r.abre.size}" else "No abre otras").uppercase(), ts(12, 500, pal.faint, 0.4f, true), max = 1)
                         }
                         T(u.n, ts(15, 600, pal.text, -0.25f), max = 1)
                     }

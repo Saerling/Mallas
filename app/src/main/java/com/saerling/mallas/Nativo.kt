@@ -200,7 +200,9 @@ fun paleta(): Pal {
     val b = if (Est.dark) Oscuro else Claro
     val t = Est.malla?.tema ?: return b
     val ok = t.ok
-    return b.copy(ink = ok ?: b.ink, inkOn = if (ok != null) (t.okOn ?: if (ok.luminance() > 0.45f) Color(0xFF0B1020) else Color.White) else b.inkOn, late = t.req ?: b.late,
+    // Sin color elegido manda la luz verde; «Blanco y negro» la deja en tinta lisa; cualquier otro color tiñe lo encendido
+    if (ok == null) return if (Est.malla?.apar?.color == "Blanco y negro") b.copy(apr = b.ink, aprOn = b.inkOn, luz = false, late = t.req ?: b.late) else b.copy(late = t.req ?: b.late)
+    return b.copy(luz = false, apr = ok, aprOn = t.okOn ?: if (ok.luminance() > 0.45f) Color(0xFF0B1020) else Color.White, ink = ok ?: b.ink, inkOn = if (ok != null) (t.okOn ?: if (ok.luminance() > 0.45f) Color(0xFF0B1020) else Color.White) else b.inkOn, late = t.req ?: b.late,
         acc = if (ok == null || esGris(ok)) b.acc else legible(ok, Est.dark))
 }
 
@@ -220,6 +222,9 @@ object Est {
     var drawer by mutableStateOf(false)
     var menu by mutableStateOf<Menu?>(null)
     var foco by mutableStateOf<String?>(null)
+    var dice by mutableStateOf<Pair<String, String>?>(null)      // lo que dice el signo (se cierra, abre los ojos y lo cuenta)
+    var diceN by mutableIntStateOf(0)
+    fun decir(t: String, s: String) { dice = t to s; diceN++ }
     var aviso by mutableStateOf<Pair<String, String>?>(null)
     var avisoN by mutableIntStateOf(0)
     var top by mutableStateOf(0.dp)
@@ -265,6 +270,8 @@ interface Acciones {
     fun verAnuncio()
     fun anuncioNo()
     fun nord(on: Boolean)
+    /** La portada es oscura: mientras se ve, los íconos del sistema van en claro. */
+    fun barrasSistema(portada: Boolean)
     /** Apariencia: modo "noche", "dia" o "auto" (sigue al teléfono). */
     fun modo(m: String)
     /** Apariencia: una de las paletas de COLORES ("Nord" pide el video si aún no lo tienes). */
@@ -284,7 +291,9 @@ interface Acciones {
                val faint: Color, val ink: Color, val inkOn: Color, val live: Color, val late: Color, val alert: Color, val off: Color,
                val F: Color, val D: Color, val L: Color, val N: Color, val dock: Color, val dockEdge: Color, val scrim: Color, val sheet: Color,
                /** Acento de la cursiva de los títulos y del puntito de las etiquetas (como el verde de Semilleros UNAL). Sin definir = ink. */
-               val acc: Color = Color.Unspecified)
+               val acc: Color = Color.Unspecified,
+               /** Lo encendido (materia aprobada, avance): un color liso o, si [luz], la luz verde de Mallas. */
+               val apr: Color = ink, val aprOn: Color = inkOn, val luz: Boolean = false)
 /** El acento que se usa de verdad: el propio de la paleta o, en Nord, su ink (azul escarcha). */
 val Pal.acento: Color get() = if (acc != Color.Unspecified) acc else ink
 
@@ -302,13 +311,13 @@ fun esGris(c: Color): Boolean = maxOf(c.red, c.green, c.blue) - minOf(c.red, c.g
 
 val Oscuro = Pal(Color(0xFF000000), Color(0xFF141416), Color(0xFF1C1C1F), Color(0x14FFFFFF), Color(0x14FFFFFF), Color(0xFFF5F5F7), Color(0xFF9A9AA1),
     Color(0xFF86868D), Color(0xFFF5F5F7), Color(0xFF000000), Color(0xFF34C759), Color(0xFFF2A33D), Color(0xFFFF6369), Color(0xFF4A4A50),
-    Color(0xFF6E8FE6), Color(0xFFE8636C), Color(0xFFD9B04A), Color(0xFF4DB3AA), Color(0xF51A1A1D), Color(0x1AFFFFFF), Color(0x8C000000), Color(0xFF141416),
-    Color(0xFFD8C8A2))
+    Color(0xFF6E8FE6), Color(0xFFE8636C), Color(0xFFD9B04A), Color(0xFF4DB3AA), Color(0xF2202024), Color(0x24FFFFFF), Color(0x99000000), Color(0xFF17171A),
+    Color(0xFFD3EBA4), Verde.B, Color.White, true)
 // Día: el crema cálido de Semilleros UNAL (#F3F1EA) con tarjetas un tono más claras y tinta verdinegra
 val Claro = Pal(Color(0xFFF4F2EC), Color(0xFFFBFAF7), Color(0xFFEEECE5), Color(0xFFEBE8E0), Color(0xFFE4E1D8), Color(0xFF151714), Color(0xFF57574F),
     Color(0xFF63625A), Color(0xFF151714), Color(0xFFFFFFFF), Color(0xFF34C759), Color(0xFFF2A33D), Color(0xFFE5484D), Color(0xFFA9A59B),
-    Color(0xFF3D63C9), Color(0xFFC8323C), Color(0xFFB8891F), Color(0xFF2C8C84), Color(0xF5F4F2EC), Color(0x14151714), Color(0x47151714), Color(0xFFF4F2EC),
-    Color(0xFF85652F))
+    Color(0xFF3D63C9), Color(0xFFC8323C), Color(0xFFB8891F), Color(0xFF2C8C84), Color(0xF5F4F2EC), Color(0x14151714), Color(0x47151714), Color(0xFFFBFAF7),
+    Verde.B, Verde.B, Color.White, true)
 
 private fun geist(w: Int) = Font(R.font.geist, FontWeight(w), variationSettings = FontVariation.Settings(FontVariation.weight(w)))
 private fun mono(w: Int) = Font(R.font.geist_mono, FontWeight(w), variationSettings = FontVariation.Settings(FontVariation.weight(w)))
@@ -342,7 +351,7 @@ fun cursivaFinal(t: String): String { val s = t.replace("*", "").trim(); val i =
 @Composable fun T(text: String, style: TextStyle, modifier: Modifier = Modifier, max: Int = Int.MAX_VALUE, align: TextAlign? = null) =
     BasicText(text, modifier, style.let { if (align != null) it.copy(textAlign = align) else it }, maxLines = max, overflow = TextOverflow.Ellipsis)
 
-@Composable fun Eyebrow(text: String, c: Color, modifier: Modifier = Modifier) = T(text.uppercase(), ts(10, 500, c, 1.2f, mono = true), modifier, 1)
+@Composable fun Eyebrow(text: String, c: Color, modifier: Modifier = Modifier) = T(text.uppercase(), ts(12, 500, c, 0.6f, mono = true), modifier, 1)
 
 // Resortes con un poco de rebote, como en iOS
 val resorte = spring<Float>(dampingRatio = 0.82f, stiffness = 420f)
@@ -353,22 +362,27 @@ private val SUELTA2 = spring<Float>(dampingRatio = 0.75f, stiffness = 500f)
 
 // ---------- Iconos (trazos de 24×24) ----------
 private val iconCache = HashMap<String, ImageVector>()
-fun icono(d: String, w: Float = 1.8f): ImageVector = iconCache.getOrPut("$d|$w") {
+fun icono(d: String, w: Float = 1.8f, lleno: Boolean = false): ImageVector = iconCache.getOrPut("$d|$w|$lleno") {
     ImageVector.Builder(defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f).addPath(
-        pathData = PathParser().parsePathString(d).toNodes(), fill = null, stroke = SolidColor(Color.Black),
+        pathData = PathParser().parsePathString(d).toNodes(), fill = if (lleno) SolidColor(Color.Black) else null, stroke = SolidColor(Color.Black),
         strokeLineWidth = w, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round).build()
 }
-@Composable fun Ico(d: String, c: Color, size: Dp = 22.dp, w: Float = 1.8f) =
-    Image(rememberVectorPainter(icono(d, w)), null, Modifier.size(size), colorFilter = ColorFilter.tint(c))
+@Composable fun Ico(d: String, c: Color, size: Dp = 22.dp, w: Float = 1.8f, lleno: Boolean = false) =
+    Image(rememberVectorPainter(icono(d, w, lleno)), null, Modifier.size(size), colorFilter = ColorFilter.tint(c))
 
 object P {
     const val malla = "M4 6h4v4H4zM10 14h4v4h-4zM16 6h4v4h-4zM8 8h8M12 10v4"
     const val calc = "M8 3h8a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3zM8 7h8M8 12h2M14 12h2M8 16h2M14 16h2"
     const val agrup = "M6 4h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM15 4h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-3a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM6 13h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2zM15 13h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-3a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2z"
-    const val libre = "M20 12a8 8 0 1 1-16 0a8 8 0 1 1 16 0zM16 12a4 4 0 1 1-8 0a4 4 0 1 1 8 0zM12.6 12a.6.6 0 1 1-1.2 0a.6.6 0 1 1 1.2 0z"
+    const val libre = "M20.5 12a8.5 8.5 0 1 1-17 0a8.5 8.5 0 1 1 17 0zM15.500 8.500l-2 5-5 2 2-5z"
     const val horario = "M7 5h10a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3zM4 10h16M9 3v4M15 3v4"
     const val info = "M20.5 12a8.5 8.5 0 1 1-17 0a8.5 8.5 0 1 1 17 0zM12 11v5M12 8h.01"
     const val buscar = "M18 11a7 7 0 1 1-14 0a7 7 0 1 1 14 0zM20 20l-3.5-3.5"
+    const val reloj = "M20.5 12a8.5 8.5 0 1 1-17 0a8.5 8.5 0 1 1 17 0zM12 7v5l3 2"
+    const val enlace = "M10 14a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.700-5.700l-1.500 1.500M14 10a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.700 5.700l1.500-1.500"
+    const val volver = "M4 5v5h5M4.600 10a8 8 0 1 1-.6 4"
+    const val lapiz = "M4 20h4L19 9a2.100 2.100 0 0 0-4-4L4 16zM13.500 6.500l4 4"
+    const val borrar = "M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"
     const val gear = "M15 12a3 3 0 1 1-6 0a3 3 0 1 1 6 0zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"
     const val chev = "M9 6l6 6-6 6"
     const val cerrar = "M6 6l12 12M18 6L6 18"
@@ -437,13 +451,12 @@ val NATIVAS = setOf("malla", "calc", "agrupaciones", "horario", "libre", "info")
 fun Pantalla(a: Acciones) {
     val m = Est.malla ?: return
     val tab = if (Est.tab in NATIVAS) Est.tab else "malla"
-    // Al terminar la entrada, la app se asienta (de un poco más grande a su tamaño), como al abrir una app en iOS
-    val asentar by animateFloatAsState(if (Est.entradaFin || Est.reducido) 1f else 1.04f, spring(dampingRatio = 1f, stiffness = 300f), label = "asentar")
     // Cambio de pestaña con fundido de paso: la anterior se va rápido y la nueva entra con un leve ascenso (sin doble imagen)
     // Fondo del tema detrás del cambio de pestaña: sin destello de otro color (p. ej. con Nord)
     val fondo = paleta().bg
-    Box(Modifier.fillMaxSize().background(fondo).veloTema(fondo)) {
-    androidx.compose.animation.AnimatedContent(tab, Modifier.fillMaxSize().graphicsLayer { scaleX = asentar; scaleY = asentar }, transitionSpec = {
+    // Con la portada a la vista, la malla espera justo debajo y sube con ella
+    Box(Modifier.fillMaxSize().graphicsLayer { translationY = if (Portada.visible) (1f - Portada.p.floatValue) * size.height else 0f }.background(fondo).veloTema(fondo)) {
+    androidx.compose.animation.AnimatedContent(tab, Modifier.fillMaxSize(), transitionSpec = {
         // La pantalla nueva entra desde el lado hacia el que va la píldora (de Plata): barra y pantalla se mueven como una sola cosa
         val dir = if (TABS.indexOfFirst { it.first == targetState } >= TABS.indexOfFirst { it.first == initialState }) 1 else -1
         (fadeIn(tween(220, delayMillis = 70)) + androidx.compose.animation.slideInHorizontally(tween(260, delayMillis = 70, easing = androidx.compose.animation.core.CubicBezierEasing(0.22f, 1f, 0.36f, 1f))) { dir * it / 12 })
@@ -461,71 +474,91 @@ fun Pantalla(a: Acciones) {
     }
 }
 
-/** Marco común: cabecera grande (fecha, título, carrera) que se encoge al bajar y barra compacta arriba. */
+/** Lo que va en cursiva al lado del título de cada pestaña. */
+private fun detalle(m: Malla, titulo: String): String = when (titulo) {
+    "Mallas" -> creditosDe(m)
+    "Promedio" -> "PAPA y PAPI"
+    "Programa" -> "por agrupaciones"
+    "Libre" -> m.lib?.items?.size?.takeIf { it > 0 }?.let { "$it asignaturas" } ?: "elección"
+    "Horario" -> m.hor?.items?.sumOf { it.cred }?.let { "$it créditos" } ?: ""
+    "Info" -> "no oficial"
+    else -> ""
+}
+
+/** Lo que dice el signo: «Aprobada» y la materia. Se va solo a los 2,4 s. */
+@Composable private fun Dicho(pal: Pal, modifier: Modifier = Modifier) {
+    val d = Est.dice; var u by remember { mutableStateOf<Pair<String, String>?>(null) }
+    if (d != null) u = d
+    Column(modifier.semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite }) { u?.let { TS(it.first, 20, pal.text, max = 1, md = false); T(it.second, ts(14, 400, pal.dim), max = 1) } }
+}
+
+/** Marco común: el signo y el engranaje, la fecha, el título con su detalle y la carrera; al bajar queda una barra compacta. */
 @Composable
 fun Marco(m: Malla, a: Acciones, titulo: String, scroll: ScrollState = remember(titulo) { DESPLAZAMIENTOS.getOrPut(titulo) { ScrollState(0) } }, escalonar: Boolean = true, content: @Composable (ScrollState) -> Unit) {
     val pal = paleta()
     val density = LocalDensity.current
     val yf = { scroll.value / density.density }
+    val nombre = if (titulo == "Mallas") "Tu malla" else titulo
     val compactaOn by remember(density) { derivedStateOf { (scroll.value / density.density - 56f) / 30f > 0.5f } }
-    // Rebote de iOS al llegar arriba o abajo (en lugar del estirón de Android) y grano de papel tenue en el fondo
+    val hablando = Est.dice != null
+    LaunchedEffect(Est.diceN) { if (Est.dice != null) { kotlinx.coroutines.delay(2400); Est.dice = null } }
+    // Rebote de iOS al llegar arriba o abajo (en lugar del estirón de Android)
     val rebote = rememberRebote()
-    Box(Modifier.fillMaxSize().background(pal.bg).grano(Est.dark).nestedScroll(rebote).onSizeChanged { rebote.alto = it.height.toFloat() }) {
+    Box(Modifier.fillMaxSize().background(pal.bg).nestedScroll(rebote).onSizeChanged { rebote.alto = it.height.toFloat() }) {
         androidx.compose.runtime.CompositionLocalProvider(LocalRebote provides rebote) {
-        // La retícula va dentro del contenido que se desplaza: sube sola con él, sin redibujar el fondo en cada cuadro
-        Column(Modifier.fillMaxSize().graphicsLayer { translationY = rebote.desplazamiento }.verticalScroll(scroll).reticula(pal)) {
+        Column(Modifier.fillMaxSize().graphicsLayer { translationY = rebote.desplazamiento }.verticalScroll(scroll)) {
             Spacer(Modifier.height(Est.top + 12.dp))
-            Column(Modifier.padding(horizontal = 18.dp).aparece(titulo, 0)) {
-                Eyebrow(fecha(), pal.faint, Modifier.graphicsLayer {
-                    // Sin capa aparte al desvanecerse: el puntito vive fuera del texto y una capa lo recortaría en cuanto bajas
-                    compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha
-                    alpha = (1f - yf() / 40f).coerceIn(0f, 1f) }.puntoColgado(pal.acento))
-                Spacer(Modifier.height(6.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    // Con letra grande, el título se corta antes de empujar el engranaje fuera de la pantalla
-                    Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                        TS(titulo, 42, pal.text, Modifier.weight(1f, fill = false).revela(titulo).graphicsLayer { val sc = (1f - 0.38f * (yf() / 64f).coerceIn(0f, 1f)) * rebote.crece(this.density); scaleX = sc; scaleY = sc; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f) }, max = 1)
-                        Spacer(Modifier.width(9.dp))
-                        Box(Modifier.clip(CircleShape).background(pal.chip).padding(horizontal = 8.dp, vertical = 5.dp)) { T("NO OFICIAL", ts(9, 500, pal.dim, 1.2f, true), max = 1) }
-                    }
-                    Spacer(Modifier.width(8.dp))
-                    Box(Modifier.then(if (titulo == "Mallas") Modifier.guia("ajustes") else Modifier)) { Redondo(P.gear, pal, 46.dp, "Ajustes") { Est.drawer = true } }
-                }
-                Spacer(Modifier.height(10.dp))
-                Row(Modifier.clip(CircleShape).background(pal.chip).toque { a.js("openProgramas()") }.padding(start = 12.dp, end = 14.dp, top = 13.dp, bottom = 13.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(8.dp).clip(RoundedCornerShape(2.dp)).background(pal.text))
-                    Spacer(Modifier.width(8.dp))
-                    T(m.prog, ts(13, 500, pal.text, -0.1f), max = 1)
-                    Spacer(Modifier.width(6.dp))
-                    T("▾", ts(11, 500, pal.dim))
-                }
-                if (m.dt.isNotEmpty()) {
-                    Spacer(Modifier.height(10.dp))
-                    Row(Modifier.clip(CircleShape).background(pal.chip).padding(4.dp)) {
-                        m.dt.forEach { d ->
-                            val on = d.on
-                            Box(Modifier.weight(1f).clip(CircleShape).background(if (on) pal.surface else Color.Transparent).toque { a.js("mallasNativo.dt(${d.i})") }
-                                .padding(vertical = 12.dp, horizontal = 10.dp), contentAlignment = Alignment.Center) {
-                                T(d.t, ts(12, if (on) 600 else 500, if (on) pal.text else pal.dim), max = 1)
+            Column(Modifier.padding(horizontal = 20.dp).aparece(titulo, 0)) {
+                Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
+                    // El signo vive aquí: en reposo está cortado; cuando pasa algo se cierra, abre los ojos y lo dice
+                    Box(Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).drawBehind { drawRect(Verde.A); drawImage(Luz.verde, dstSize = androidx.compose.ui.unit.IntSize(size.width.roundToInt(), size.height.roundToInt()), alpha = 0.75f, filterQuality = androidx.compose.ui.graphics.FilterQuality.Low) },
+                        contentAlignment = Alignment.Center) { SignoVivo(Color.White, 27.dp, hablando) }
+                    Spacer(Modifier.width(12.dp))
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                        androidx.compose.animation.AnimatedVisibility(!hablando, enter = fadeIn(tween(200, delayMillis = 60)), exit = fadeOut(tween(110))) {
+                            Row(Modifier.height(48.dp).clip(CircleShape).semantics { contentDescription = "Carrera: ${m.prog}. Cambiar de carrera o doble titulación"; role = Role.Button }.toque { a.js("openProgramas()") }.padding(end = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically) {
+                                T(m.prog, ts(16, 500, pal.text, -0.1f), Modifier.weight(1f, fill = false), max = 1)
+                                Spacer(Modifier.width(4.dp)); Ico("M6 9l6 6 6-6", pal.dim, 16.dp, 2f)
                             }
                         }
+                        androidx.compose.animation.AnimatedVisibility(hablando, enter = fadeIn(tween(200, delayMillis = 90)) + slideInVertically(SUELTA_I) { it / 3 }, exit = fadeOut(tween(110))) { Dicho(pal) }
                     }
+                    Spacer(Modifier.width(8.dp))
+                    Box(Modifier.then(if (titulo == "Mallas") Modifier.guia("ajustes") else Modifier)) { Redondo(P.gear, pal, 48.dp, "Ajustes") { Est.drawer = true } }
+                }
+                Spacer(Modifier.height(20.dp))
+                Eyebrow(fecha() + " · no oficial", pal.faint)
+                Spacer(Modifier.height(4.dp))
+                Row(Modifier.then(if (titulo == "Mallas") Modifier.guia("frase") else Modifier).graphicsLayer { val sc = rebote.crece(this.density); scaleX = sc; scaleY = sc; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f) }, verticalAlignment = Alignment.Bottom) {
+                    TS(nombre, 40, pal.text, Modifier.alignByBaseline(), max = 1)
+                    val det = detalle(m, titulo)
+                    if (det.isNotBlank()) { Spacer(Modifier.width(9.dp))
+                        if (titulo == "Mallas") Rueda(det, TextStyle(fontFamily = Serif, fontSize = 22.sp, color = pal.dim), Modifier.alignByBaseline())
+                        else TS(det, 22, pal.dim, Modifier.weight(1f, fill = false).alignByBaseline(), max = 1, md = false) }
+                }
+                if (m.dt.isNotEmpty()) {
+                    Spacer(Modifier.height(12.dp))
+                    Segmentos(m.dt.map { it.i.toString() to it.t }, (m.dt.firstOrNull { it.on } ?: m.dt[0]).i.toString(), pal) { a.js("mallasNativo.dt($it)") }
                 }
             }
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(16.dp))
             if (escalonar) Column(Modifier.fillMaxWidth().aparece(titulo, 1)) { content(scroll) } else content(scroll)
             Spacer(Modifier.height(Est.bottom + 150.dp))
         }
         }
-        // Barra superior compacta (aparece al bajar)
-        // Lo que pasa por debajo se desvanece en un degradado (sin línea dura)
+        // Barra compacta: aparece al bajar y lo que pasa por debajo se desvanece
         Column(Modifier.fillMaxWidth().graphicsLayer { alpha = ((yf() - 56f) / 30f).coerceIn(0f, 1f) }) {
-            Box(Modifier.fillMaxWidth().height(Est.top + 50.dp).background(pal.bg.copy(alpha = 0.96f)).padding(top = Est.top)) {
-                T(titulo, ts(17, 600, pal.text, -0.4f), Modifier.align(Alignment.Center))
-                Box(Modifier.align(Alignment.CenterEnd).padding(end = 12.dp)) { if (compactaOn) Redondo(P.gear, pal, 46.dp, "Ajustes") { Est.drawer = true } }
+            Box(Modifier.fillMaxWidth().height(Est.top + 52.dp).background(pal.bg.copy(alpha = 0.97f)).padding(top = Est.top)) {
+                if (compactaOn) {
+                    Row(Modifier.align(Alignment.Center).padding(horizontal = 72.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (hablando) { SignoVivo(pal.text, 24.dp, true); Spacer(Modifier.width(9.dp)); TS(Est.dice?.let { it.first + ", " + it.second } ?: "", 19, pal.text, max = 1, md = false) }
+                        else TS(nombre, 22, pal.text, max = 1)
+                    }
+                    Box(Modifier.align(Alignment.CenterEnd).padding(end = 14.dp)) { Redondo(P.gear, pal, 48.dp, "Ajustes") { Est.drawer = true } }
+                }
             }
-            Box(Modifier.fillMaxWidth().desvanece(pal.bg.copy(alpha = 0.96f), 18.dp))
+            Box(Modifier.fillMaxWidth().desvanece(pal.bg.copy(alpha = 0.97f), 18.dp))
         }
         if (!compactaOn) Column(Modifier.fillMaxWidth().graphicsLayer { alpha = (yf() / 12f).coerceIn(0f, 1f) }) {
             Box(Modifier.fillMaxWidth().height(Est.top).background(pal.bg))
@@ -533,6 +566,7 @@ fun Marco(m: Malla, a: Acciones, titulo: String, scroll: ScrollState = remember(
         }
     }
 }
+private val SUELTA_I = spring(dampingRatio = 0.7f, stiffness = 420f, visibilityThreshold = IntOffset(1, 1))
 
 @Composable
 fun PantallaMalla(m: Malla, a: Acciones) {
@@ -543,26 +577,10 @@ fun PantallaMalla(m: Malla, a: Acciones) {
     val focoA = Est.focoA
     val relA = remember(m, focoA) { if (focoA != null && m.mats.containsKey(focoA)) relaciones(m, focoA) else sinFoco }
     Marco(m, a, "Mallas", escalonar = false) { scroll ->
-        // Una frase en serif arriba, como «Hoy puedes gastar» en Plata
-        val pctTxt = String.format(java.util.Locale("es", "CO"), "%.1f %%", m.pct.toDouble())
-        val rb = LocalRebote.current
-        // Al tirar desde arriba, la frase crece unos puntos con el título (anclada arriba a la izquierda)
-        val fm = Modifier.guia("frase").graphicsLayer { val c = rb.crece(this.density); scaleX = c; scaleY = c; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0f) }.aparece("Mallas", 1).padding(start = 20.dp, end = 20.dp, bottom = 16.dp).revela("Mallas", 1)
-        if (m.pct <= 0f) TS("Tu carrera *empieza* aquí", 30, pal.text, fm)
-        else FraseRueda("Llevas ", pctTxt, " de tu carrera", 30, pal.text, fm, acc = pal.acento)   // el porcentaje rueda al aprobar
-        Column(Modifier.padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            m.kpis.chunked(2).forEachIndexed { i, fila ->
-                Row(Modifier.then(if (i == 0) Modifier.guia("kpis") else Modifier).aparece("Mallas", 2 + i), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    fila.forEach { k -> KpiCard(k, pal, Modifier.weight(1f)) }
-                    if (fila.size == 1) Spacer(Modifier.weight(1f))
-                }
-            }
-            Box(Modifier.aparece("Mallas", 4)) { Avance(m, pal, a) }
-        }
-        Spacer(Modifier.height(14.dp))
-        if (m.hint.isNotBlank() && Est.pista) T("Toca = aprobada · mantén presionado = conexiones · ⋮ = más opciones".uppercase(), ts(10, 500, pal.faint, 0.8f, true, 16f), Modifier.aparece("Mallas", 5).fillMaxWidth().padding(horizontal = 24.dp), align = TextAlign.Center)
-        Spacer(Modifier.height(10.dp))
-        Box(Modifier.aparece("Mallas", 5)) { Cuadricula(m, pal, relA, a, scroll, irA = Est.foco ?: focoA) }
+        Column(Modifier.padding(horizontal = 20.dp).aparece("Mallas", 1)) { Avance(m, pal, a) }
+        if (m.hint.isNotBlank() && Est.pista) T("Toca para aprobar. Mantén presionado para ver qué necesita y qué abre.", ts(14, 400, pal.faint, lh = 20f), Modifier.aparece("Mallas", 2).fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 14.dp))
+        Spacer(Modifier.height(18.dp))
+        Box(Modifier.aparece("Mallas", 2)) { Cuadricula(m, pal, relA, a, scroll, irA = Est.foco ?: focoA) }
     }
 }
 
@@ -571,36 +589,59 @@ fun PantallaMalla(m: Malla, a: Acciones) {
         contentAlignment = Alignment.Center) { Ico(d, pal.text, size * 0.48f) }
 }
 
-@Composable fun KpiCard(k: Kpi, pal: Pal, modifier: Modifier) {
-    Column(modifier.clip(FORMA_PANEL).background(pal.surface).filo(FORMA_PANEL, pal)
-        .padding(horizontal = 16.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Eyebrow(k.l, pal.faint)
-        Rueda(k.v, ts(34, 540, pal.text, -1.7f, tnum = true))   // un poco menos de peso, como las cifras de Semilleros
-        if (k.s.isNotBlank()) T(k.s.replace("Calculadora", "Promedio"), ts(12, 400, pal.dim, lh = 16f), max = 2)
+/** Barra con luz: lo avanzado va encendido y lo que falta queda en gris, separados por un respiro. */
+@Composable fun BarraLuz(p: Float, pal: Pal, alto: Dp = 14.dp, color: Color? = null) {
+    val v by animateFloatAsState(p.coerceIn(0f, 1f), spring(dampingRatio = 0.8f, stiffness = 120f), label = "barra")
+    Canvas(Modifier.fillMaxWidth().height(alto)) {
+        val r = androidx.compose.ui.geometry.CornerRadius(size.height / 2f); val sep = 5.dp.toPx()
+        val lleno = if (v <= 0f) 0f else max(size.height * 0.9f, size.width * v)
+        if (size.width - lleno - sep > size.height * 0.5f) drawRoundRect(pal.surface2, Offset(if (lleno > 0f) lleno + sep else 0f, 0f), androidx.compose.ui.geometry.Size(size.width - lleno - (if (lleno > 0f) sep else 0f), size.height), r)
+        if (lleno > 0f) {
+            if (color != null || !pal.luz) drawRoundRect(color ?: pal.apr, Offset.Zero, androidx.compose.ui.geometry.Size(lleno, size.height), r)
+            else clipPath(Path().apply { addRoundRect(androidx.compose.ui.geometry.RoundRect(0f, 0f, lleno, size.height, r)) }) { drawImage(Luz.verde, dstSize = androidx.compose.ui.unit.IntSize(size.width.roundToInt(), size.height.roundToInt()), filterQuality = androidx.compose.ui.graphics.FilterQuality.Low) }
+        }
     }
 }
 
+/** El avance: la barra, los botones de la malla, los cinco estados y las cuatro cifras, sin tarjetas alrededor. */
 @Composable fun Avance(m: Malla, pal: Pal, a: Acciones) {
-    Column(Modifier.fillMaxWidth().clip(FORMA_PANEL).background(pal.surface)
-        .filo(FORMA_PANEL, pal).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        T(m.total.uppercase(), ts(11, 500, pal.dim, 0.9f, true))
-        T(m.perc.uppercase(), ts(11, 500, pal.text, 0.9f, true))
-        val p by animateFloatAsState((m.pct / 100f).coerceIn(0f, 1f), spring(dampingRatio = 0.9f, stiffness = 120f), label = "avance")
-        // Un halo suave en la punta de la barra (de Shiori): el avance «brilla» sin neón
-        Box(Modifier.fillMaxWidth().height(8.dp).haloPunta(pal.ink) { p }) {
-            Box(Modifier.fillMaxSize().clip(CircleShape).background(pal.surface2)) {
-                Box(Modifier.fillMaxWidth(p.coerceAtLeast(0.015f)).fillMaxHeight().clip(CircleShape).background(pal.ink))
-            }
-        }
-        // Leyenda con puntos de estado
-        val ley = listOf("Bloqueada" to pal.off, "Parcial" to pal.late, "Disponible" to pal.live, "Reprobada" to pal.alert, "Aprobada" to pal.ink)
-        val leyenda: List<@Composable () -> Unit> = ley.map { (t, c) -> @Composable { Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(8.dp).clip(CircleShape).background(c)); Spacer(Modifier.width(7.dp)); T(t.uppercase(), ts(10, 500, pal.dim, 0.8f, true)) } } }
-        FlujoFilas(leyenda)
-        val botones: List<@Composable () -> Unit> = m.acc.map { ac -> @Composable { Box(Modifier.clip(CircleShape).background(if (ac.on) pal.ink else pal.chip).toque(ac.id) { a.js("mallasNativo.accion('${ac.id}')") }
-            .padding(horizontal = 14.dp, vertical = 13.dp)) { T(ac.t, ts(12, 500, if (ac.on) pal.inkOn else pal.text), max = 1) } } }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Box(Modifier.semantics { contentDescription = pctTexto(m.pct) + " completado" }) { BarraLuz(m.pct / 100f, pal) }
+        val botones: List<@Composable () -> Unit> = m.acc.map { ac -> @Composable {
+            val (ic, t0) = sinEmoji(ac.t); val lineas = t0.startsWith("Líneas")
+            // Planificar es lo principal: va lleno; los demás se llenan cuando están puestos
+            val pri = t0 == "Planificar" || ac.on
+            Row(Modifier.height(48.dp).clip(CircleShape).background(if (pri) pal.ink else pal.surface2).semantics { role = Role.Button; if (lineas) { selected = ac.on } }.toque(ac.id) { Tacto.tic(); a.js("mallasNativo.accion('${ac.id}')") }.padding(horizontal = 18.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                if (ic != null && ac.on) { Ico(ic, pal.inkOn, 17.dp, 2f); Spacer(Modifier.width(7.dp)) }
+                T(if (lineas) "Líneas entre materias" else t0, ts(16, 500, if (pri) pal.inkOn else pal.text, -0.1f), max = 1) } } }
         FlujoFilas(botones)
+        val ley = listOf("Bloqueada" to pal.off, "Parcial" to pal.late, "Disponible" to pal.live, "Reprobada" to pal.alert, "Aprobada" to pal.apr)
+        val leyenda: List<@Composable () -> Unit> = ley.map { (t, c) -> @Composable { Row(Modifier.padding(end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(9.dp).clip(CircleShape).background(c)); Spacer(Modifier.width(7.dp)); T(t, ts(14, 400, pal.dim)) } } }
+        FlujoFilas(leyenda)
+        if (m.kpis.isNotEmpty()) Row(Modifier.fillMaxWidth().guia("kpis").padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            m.kpis.forEach { k -> Column(Modifier.weight(1f).semantics(mergeDescendants = true) { contentDescription = "${k.l}: ${k.v}. ${k.s.replace("Calculadora", "Promedio")}" }) {
+                Rueda(k.v, TextStyle(fontFamily = Serif, fontSize = 28.sp, color = pal.text, letterSpacing = (-0.4).sp))
+                T(corta(k.l), ts(14, 400, pal.dim), max = 1)
+            } }
+        }
     }
+}
+private fun corta(l: String) = when { l.startsWith("Materias") -> "Aprobadas"; l.startsWith("Disponibles") -> "Disponibles"; l.contains("isciplinar") -> "Disciplin."; else -> l }
+
+/** Quita el emoji del principio de un texto de la página y dice qué ícono de trazo le corresponde. */
+fun sinEmoji(t: String): Pair<String?, String> {
+    val s = t.trim(); val i = s.indexOfFirst { it.isLetterOrDigit() || it == '¿' || it == '¡' || it == '«' || it == '(' || it == '+' }
+    if (i <= 0) return null to s
+    val e = s.substring(0, i)
+    val ic = when {
+        "✅" in e || "✔" in e || "✓" in e -> P.check; "❌" in e || "✖" in e || "✕" in e -> P.cerrar; "⏳" in e || "⌛" in e -> P.reloj
+        "\uD83D\uDD17" in e -> P.enlace; "\uD83D\uDCCC" in e -> P.novedades; "\uD83E\uDDED" in e -> P.recorrido; "\uD83D\uDD04" in e || "↺" in e || "♻" in e -> P.volver
+        "\uD83D\uDCCA" in e || "\uD83D\uDC65" in e || "\uD83C\uDFAB" in e -> P.agrup; "✏" in e || "\uD83D\uDCDD" in e -> P.lapiz; "\uD83D\uDDD1" in e -> P.borrar; "\uD83D\uDCC5" in e || "\uD83D\uDCC6" in e -> P.horario
+        "\uD83D\uDCAC" in e || "⭐" in e -> P.comentarios; "\uD83D\uDD0D" in e || "\uD83D\uDD0E" in e -> P.buscar; "\uD83C\uDFAF" in e -> P.libre; "ℹ" in e || "\uD83D\uDCD6" in e -> P.info
+        else -> null }
+    return ic to s.substring(i)
 }
 
 /** Filas que se parten solas (como un flex-wrap sencillo). */
@@ -804,7 +845,7 @@ fun Cuadricula(m: Malla, pal: Pal, rel: Rel, a: Acciones, vs: ScrollState, irA: 
             Column(Modifier.width(176.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     TS(cursivaFinal(s.t), 25, pal.text, Modifier.weight(1f), max = 1)
-                    if (s.cr.isNotBlank()) Box(Modifier.clip(CircleShape).background(pal.chip).padding(horizontal = 7.dp, vertical = 5.dp)) { T(s.cr.uppercase(), ts(10, 500, pal.faint, 1f, true)) }
+                    if (s.cr.isNotBlank()) Box(Modifier.clip(CircleShape).background(pal.chip).padding(horizontal = 7.dp, vertical = 5.dp)) { T(s.cr.uppercase(), ts(12, 500, pal.dim, 0.4f, true), max = 1) }
                 }
                 s.items.forEach { it ->
                     when (it) {
@@ -824,7 +865,7 @@ fun Cuadricula(m: Malla, pal: Pal, rel: Rel, a: Acciones, vs: ScrollState, irA: 
                                         fun adelantar(v: String) { Est.opt[id] = v; PRINCIPAL.postDelayed({ if (Est.opt[id] == v) Est.opt.remove(id) }, 1500) }
                                         if (st == "ready" && !mt.calc) { adelantar("ok")
                                             // Háptica ligera al aprobar (la de la vista respeta si la apagaste en el teléfono)
-                                            Tacto.confirmar(); Frecuencia.pulso(vista, 500) }
+                                            Tacto.confirmar(); Frecuencia.pulso(vista, 500); Est.decir("Aprobada", mt.n) }
                                         else if (st == "ok") { if (mt.st == "ready") adelantar("ready")
                                             Tacto.tic(); Frecuencia.pulso(vista, 400) }
                                         a.js("mallasNativo.tocar(${JSONObject.quote(mt.id)})")
@@ -882,7 +923,7 @@ fun Tarjeta(m0: Mat, pal: Pal, foco: Int, modifier: Modifier, onTap: () -> Unit,
         .toque(m.id to foco, onLong = onLong, onTap = onTap)
         .clip(forma).drawBehind {
             drawRect(fondo)
-            if (tinta.value >= 0.999f) drawRect(pal.ink)
+            if (tinta.value >= 0.999f) encendido(pal)
         }.then(if (borde == Color.Transparent && Est.dark && !lleno) Modifier.filo(forma, pal) else Modifier.border(if (foco > 0) 1.5.dp else 1.dp, borde, forma))) {
         CuerpoTarjeta(m, k, pal, lleno)
         // Mientras la tinta crece, encima va la tarjeta ya aprobada recortada al círculo: cada letra se lee sobre su propio fondo
@@ -891,16 +932,16 @@ fun Tarjeta(m0: Mat, pal: Pal, foco: Int, modifier: Modifier, onTap: () -> Unit,
             val o = if (origen.isSpecified) origen else center
             val r = maxOf(o.getDistance(), (o - Offset(size.width, 0f)).getDistance(), (o - Offset(0f, size.height)).getDistance(), (o - Offset(size.width, size.height)).getDistance())
             corte.reset(); corte.addOval(androidx.compose.ui.geometry.Rect(o, r * t))
-            clipPath(corte) { drawRect(pal.ink); this@drawWithContent.drawContent() }
+            clipPath(corte) { encendido(pal); this@drawWithContent.drawContent() }
         }) {
             CuerpoTarjeta(m, k, pal, true)
-            Box(Modifier.align(Alignment.TopEnd).size(44.dp), contentAlignment = Alignment.Center) { Puntos(pal.inkOn.copy(alpha = 0.6f)) }
+            Box(Modifier.align(Alignment.TopEnd).size(44.dp), contentAlignment = Alignment.Center) { Puntos(pal.aprOn.copy(alpha = 0.7f)) }
         }
         if (foco == 2 || foco == 3) Box(Modifier.align(Alignment.TopStart).offset(x = 12.dp, y = (-1).dp).clip(CircleShape).background(if (foco == 2) pal.late else pal.text)
-            .padding(horizontal = 8.dp, vertical = 2.dp)) { T(if (foco == 2) "REQUISITO" else "ABRE", ts(9, 600, if (foco == 2) Color(0xFF1A1206) else pal.bg, 1f, true)) }
+            .padding(horizontal = 8.dp, vertical = 2.dp)) { T(if (foco == 2) "REQUISITO" else "ABRE", ts(12, 600, if (foco == 2) Color(0xFF1A1206) else pal.bg, 0.2f, true)) }
         Box(Modifier.align(Alignment.TopEnd).size(44.dp).clip(CircleShape).semantics { contentDescription = "Más opciones de ${m.n}"; role = Role.Button }
             .toque(onTap = onMenu), contentAlignment = Alignment.Center) {
-            Puntos(if (lleno) pal.inkOn.copy(alpha = 0.6f) else pal.faint)
+            Puntos(if (lleno) pal.aprOn.copy(alpha = 0.7f) else pal.faint)
         }
     }
 }
@@ -908,21 +949,21 @@ fun Tarjeta(m0: Mat, pal: Pal, foco: Int, modifier: Modifier, onTap: () -> Unit,
 /** Lo de adentro de una tarjeta, en colores de aprobada ([okC]) o de su estado. */
 @Composable
 private fun CuerpoTarjeta(m: Mat, k: Color, pal: Pal, okC: Boolean) {
-    val texto = if (okC) pal.inkOn else pal.text
-    val punto = when { okC -> pal.inkOn; else -> when (m.st) { "ok", "ready" -> pal.live; "partial" -> pal.late; "failed" -> pal.alert; else -> pal.off } }
+    val texto = if (okC) pal.aprOn else pal.text
+    val punto = when { okC -> pal.aprOn; else -> when (m.st) { "ok", "ready" -> pal.live; "partial" -> pal.late; "failed" -> pal.alert; else -> pal.off } }
     Column(Modifier.padding(start = 12.dp, end = 38.dp, top = 12.dp, bottom = 11.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
         Row(verticalAlignment = Alignment.Top) {
-            Marca(m.k, k, Modifier.padding(top = 4.dp))
+            Marca(m.k, if (okC && pal.luz) Color.White else k, Modifier.padding(top = 4.dp))
             Spacer(Modifier.width(7.dp))
-            T(m.n, ts(14, 600, texto, -0.2f, lh = 18f), max = 4)
+            T(m.n, ts(15, 600, texto, -0.2f, lh = 19f), max = 4)
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(6.dp).clip(CircleShape).background(punto))
             Spacer(Modifier.width(6.dp))
-            T("${m.c} CRÉDITOS" + if (m.st == "failed") " · REPROBADA" else "", ts(10, 500, if (okC) texto.copy(alpha = 0.72f) else if (m.st == "failed") pal.alert else pal.dim, 1.0f, true), max = 1)
+            T("${m.c} CRÉDITOS" + if (m.st == "failed") " · REPROBADA" else "", ts(12, 500, if (okC) texto.copy(alpha = 0.86f) else if (m.st == "failed") pal.alert else pal.dim, 0.5f, true), max = 1)
         }
         if (m.lib.isNotBlank()) Box(Modifier.clip(RoundedCornerShape(10.dp)).background(if (okC) texto.copy(alpha = 0.14f) else pal.chip).padding(horizontal = 8.dp, vertical = 5.dp)) {
-            T(m.lib, ts(11, 500, if (okC) texto else pal.dim), max = 2)
+            T(m.lib, ts(14, 500, if (okC) texto else pal.dim), max = 2)
         }
     }
 }
@@ -931,11 +972,11 @@ private fun CuerpoTarjeta(m: Mat, k: Color, pal: Pal, okC: Boolean) {
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) { repeat(3) { Box(Modifier.size(3.dp).clip(CircleShape).background(c)) } }
 }
 
-val FORMA_TARJETA = RoundedCornerShape(18.dp)
-val FORMA_HOJA = RoundedCornerShape(30.dp)
+val FORMA_TARJETA = RoundedCornerShape(20.dp)
+val FORMA_HOJA = RoundedCornerShape(28.dp)
 val FORMA_GRUPO = RoundedCornerShape(20.dp)
 /** Paneles de 22 dp: con 16 dp de margen, lo de adentro (chips de 13 dp de alto medio) queda concéntrico. */
-val FORMA_PANEL = RoundedCornerShape(22.dp)
+val FORMA_PANEL = RoundedCornerShape(20.dp)
 /** Dónde y cuándo cayó el último dedo en una tarjeta (no es estado: no recompone). */
 class UltimoToque { var p = Offset.Unspecified; var t = 0L }
 /** Un solo manejador del hilo principal para los pequeños retrasos (no uno nuevo en cada toque). */
@@ -970,8 +1011,15 @@ val TAB_ICON = mapOf("malla" to P.malla, "calc" to P.calc, "agrupaciones" to P.a
 fun Capa(a: Acciones) {
     val pal = paleta()
     val m = Est.malla
-    val oculto = m == null || !Est.listo || Est.respaldo || Est.anuncio || Est.picker != null || Est.horDet != null || Est.capa || Est.foco != null || Est.focoA != null || Est.kb || m?.landing == true || Est.menu != null || Est.bienvenida
+    val oculto = m == null || !Est.listo || Est.drawer || Est.respaldo || Est.anuncio || Est.picker != null || Est.horDet != null || Est.capa || Est.foco != null || Est.focoA != null || Est.kb || m?.landing == true || Est.menu != null || Est.bienvenida
+    val enPortada = Portada.visible
+    // La portada se retira cuando algo pide la pantalla (una ventana de la página, el recorrido, una pestaña)
+    LaunchedEffect(Est.capa, Est.recorrido, Est.tab, Est.bienvenida, Est.focoA) { if (Portada.visible && Est.listo && (Est.capa || Est.recorrido >= 0 || Est.tab != "malla" || Est.focoA != null)) Portada.entrar() }
+    LaunchedEffect(enPortada) { a.barrasSistema(enPortada) }
+    // Sobre la portada, que siempre es oscura, la barra va en su versión oscura
+    val palB = if (enPortada) Oscuro.copy(dock = Color(0xD920332B)) else pal
     Box(Modifier.fillMaxSize()) {
+        PortadaVista(m)
         // Mini barra y barra de pestañas
         AnimatedVisibility(!oculto, Modifier.align(Alignment.BottomCenter),
             enter = slideInVertically(spring(dampingRatio = 0.8f, stiffness = 380f)) { it } + fadeIn(),
@@ -979,18 +1027,17 @@ fun Capa(a: Acciones) {
             // La barra recibe la hoja que cae: al cerrarla con el dedo se hunde un pelo y rebota una vez (idea de Convx, reescrita)
             val caida = remember { Animatable(0f) }
             LaunchedEffect(Est.aterriza) { if (Est.aterriza > 0 && !Est.reducido) { kotlinx.coroutines.delay(150); caida.snapTo(0f); caida.animateTo(0f, spring(dampingRatio = 0.5f, stiffness = 140f), initialVelocity = 55f) } }
-            val luz = if (Est.dark) Color.White else pal.text
             Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = Est.bottom + 12.dp).graphicsLayer {
                 val c = caida.value.coerceAtLeast(0f); translationY = c * this.density; scaleY = 1f - 0.01f * c
                 transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f) }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 val px = m?.prox
-                if (px != null && Est.tab != "horario") MiniBarra(px, pal) { a.ir("horario") }
+                if (px != null && Est.tab != "horario") MiniBarra(px, palB) { Portada.entrar(); a.ir("horario") }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    BarraTabs(pal, Modifier.weight(1f).guia("barra")) { a.ir(it) }
+                    BarraTabs(palB, Modifier.weight(1f).guia("barra")) { Portada.entrar(); a.ir(it) }
                     Spacer(Modifier.width(8.dp))
-                    Box(Modifier.guia("lupa").size(62.dp).sombra(CircleShape).clip(CircleShape).background(pal.dock).luzDedo(luz).filoDock(CircleShape, pal)
+                    Box(Modifier.guia("lupa").size(ALTO_BARRA).sombra(CircleShape).clip(CircleShape).background(palB.dock).filoDock(CircleShape, palB)
                         .semantics { contentDescription = "Buscar materia, pestaña o acción"; role = Role.Button }
-                        .toque { Tacto.tic(); a.js("mallasNativo.buscar()") }, contentAlignment = Alignment.Center) { Ico(P.buscar, pal.text, 22.dp, 2f) }
+                        .toque { Tacto.tic(); a.js("mallasNativo.buscar()") }, contentAlignment = Alignment.Center) { Ico(P.buscar, palB.text, 23.dp, 2f) }
                 }
             }
         }
@@ -1007,8 +1054,8 @@ fun Capa(a: Acciones) {
             LaunchedEffect(Unit) { kotlinx.coroutines.delay(250); ver = true }
             AnimatedVisibility(ver, Modifier.align(Alignment.Center), enter = fadeIn(tween(200)) + androidx.compose.animation.scaleIn(tween(220), initialScale = 0.94f)) {
                 Row(Modifier.sombra(CircleShape).clip(CircleShape).background(pal.dock).filoDock(CircleShape, pal).padding(horizontal = 18.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(8.dp).clip(CircleShape).background(pal.live)); Spacer(Modifier.width(10.dp))
-                    T("Cambiando de malla…", ts(13, 600, pal.text))
+                    Orbita(pal.text, Modifier.size(18.dp)); Spacer(Modifier.width(10.dp))
+                    T("Cambiando de malla…", ts(15, 600, pal.text))
                 }
             }
         }
@@ -1016,199 +1063,83 @@ fun Capa(a: Acciones) {
         Aviso(pal, oculto)
         Recorrido(pal, a)
         Bienvenida(pal, a)
-        Entrada(pal)
     }
 }
 
+/**
+ * La barra: una píldora de vidrio donde la pestaña elegida muestra su palabra y las demás solo su ícono. Al cambiar,
+ * la píldora viaja y se estira hasta la palabra nueva. Solo se vuelve a medir la barra; nada más se recompone.
+ */
 @Composable
 fun BarraTabs(pal: Pal, modifier: Modifier, ir: (String) -> Unit) {
     val actual = Est.tab
     val idx = TABS.indexOfFirst { it.first == actual }.coerceAtLeast(0)
-    // La píldora se estira como una gota: el borde que va adelante corre (0,82/700) y el de atrás lo alcanza (0,82/320).
-    // Mientras se estira se aplasta en alto, y al frenar se ensancha un poco: como una gota con masa (idea reescrita).
-    val izq = remember { Animatable(idx.toFloat()) }
-    val der = remember { Animatable(idx + 1f) }
-    LaunchedEffect(idx) {
-        if (Est.reducido) { izq.snapTo(idx.toFloat()); der.snapTo(idx + 1f); return@LaunchedEffect }
-        val haciaDerecha = idx > izq.value
-        val rapido = spring<Float>(dampingRatio = 0.82f, stiffness = 700f); val lento = spring<Float>(dampingRatio = 0.82f, stiffness = 320f)
-        launch { der.animateTo(idx + 1f, if (haciaDerecha) rapido else lento) }
-        launch { izq.animateTo(idx.toFloat(), if (haciaDerecha) lento else rapido) }
-    }
-    PideFrecuencia(idx, 700)
-    // Con letra muy grande, las etiquetas no se cortan: la barra la limita a 1,15×
+    val pesos = remember { List(TABS.size) { Animatable(if (it == idx) 1f else 0f) } }
+    LaunchedEffect(idx) { pesos.forEachIndexed { i, p -> val meta = if (i == idx) 1f else 0f
+        if (p.targetValue != meta || p.value != meta) launch { if (Est.reducido) p.snapTo(meta) else p.animateTo(meta, if (meta == 1f) spring(dampingRatio = 0.74f, stiffness = 430f) else spring(dampingRatio = 1f, stiffness = 520f)) } } }
+    PideFrecuencia(idx, 600)
+    // Con letra muy grande, la palabra no se corta: la barra la limita a 1,15×
     val base = LocalDensity.current
     val dens = remember(base) { androidx.compose.ui.unit.Density(base.density, min(base.fontScale, 1.15f)) }
-    val luz = if (Est.dark) Color.White else pal.text
+    val pildora = remember { floatArrayOf(0f, 0f) }
+    val relleno = pal.text.copy(alpha = 0.16f)
     androidx.compose.runtime.CompositionLocalProvider(LocalDensity provides dens) {
-    androidx.compose.foundation.layout.BoxWithConstraints(modifier.height(62.dp).sombra(CircleShape).clip(CircleShape).background(pal.dock).luzDedo(luz).filoDock(CircleShape, pal).padding(5.dp)) {
-        // La píldora lleva un brillo de 1 px arriba, como un vidrio con luz (solo en oscuro: en claro sería una línea oscura)
-        val brillo = remember(pal.text) { androidx.compose.ui.graphics.Brush.verticalGradient(listOf(pal.text.copy(alpha = 0.16f), pal.text.copy(alpha = 0.02f))) }
-        val relleno = pal.text.copy(alpha = 0.1f)
-        val oscuro = Est.dark
-        Box(Modifier.fillMaxSize().drawBehind {
-            val ancho = size.width / TABS.size
-            val l = izq.value * ancho; val r = der.value * ancho
-            // Cuánto se estira por segundo: positivo al arrancar (se aplasta), negativo al frenar (se ensancha)
-            val ritmo = der.velocity - izq.velocity
-            val d = (ritmo * 0.025f).coerceIn(-0.12f, 0.12f)
-            val h = size.height * (1f - d).coerceAtMost(1.06f)
-            val y = (size.height - h) / 2f
-            val w = (r - l).coerceAtLeast(h * 0.5f)
-            val rad = androidx.compose.ui.geometry.CornerRadius(h / 2f)
-            drawRoundRect(relleno, Offset(l, y), androidx.compose.ui.geometry.Size(w, h), rad)
-            if (oscuro) { val m = 0.5.dp.toPx()
-                drawRoundRect(brillo, Offset(l + m, y + m), androidx.compose.ui.geometry.Size(w - 2 * m, h - 2 * m), androidx.compose.ui.geometry.CornerRadius(h / 2f - m), style = Stroke(1.dp.toPx())) }
-        })
-        Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-            TABS.forEach { (id, nombre) ->
-                val on = id == actual
-                val col by animateColorAsState(if (on) pal.text else pal.faint, tween(180), label = "tabc")
-                // El ícono da un saltito al activarse: 0,82 → 1,12 → 1 con resorte (de Shiori)
-                val salto = remember { Animatable(1f) }
-                val antes = remember { booleanArrayOf(on) }
-                LaunchedEffect(on) {
-                    if (on && !antes[0] && !Est.reducido) { salto.snapTo(0.82f); salto.animateTo(1f, spring(dampingRatio = 0.42f, stiffness = 520f)) }
-                    antes[0] = on
-                }
-                Column(Modifier.weight(1f).fillMaxHeight().clip(CircleShape)
-                    .semantics { contentDescription = nombre; role = Role.Tab; selected = on }
-                    .toque(id) { if (id != Est.tab) Tacto.tic(); ir(id) }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                    Box(Modifier.graphicsLayer { scaleX = salto.value; scaleY = salto.value }) { Ico(TAB_ICON[id] ?: P.malla, col, 20.dp, if (on) 2.1f else 1.8f) }
-                    Spacer(Modifier.height(3.dp))
-                    T(nombre, ts(9, if (on) 600 else 500, col, 0.1f), max = 1)
-                }
+    androidx.compose.ui.layout.Layout(modifier = modifier.height(ALTO_BARRA).sombra(CircleShape).clip(CircleShape).background(pal.dock).filoDock(CircleShape, pal).padding(5.dp).drawBehind {
+        pesos.forEach { it.value }   // la píldora sigue a los anchos mientras cambian
+        drawRoundRect(relleno, Offset(pildora[0], 0f), androidx.compose.ui.geometry.Size(pildora[1], size.height), androidx.compose.ui.geometry.CornerRadius(size.height / 2f))
+    }, content = {
+        TABS.forEachIndexed { i, (id, nombre) ->
+            val on = id == actual
+            Box(Modifier.fillMaxHeight().clip(CircleShape).semantics { contentDescription = nombre; role = Role.Tab; selected = on }.toque(id) { if (id != Est.tab) Tacto.tic(); ir(id) }, contentAlignment = Alignment.Center) {
+                Box(Modifier.graphicsLayer { val v = pesos[i].value.coerceIn(0f, 1f); alpha = 1f - v; scaleX = 1f - 0.3f * v; scaleY = scaleX }) { Ico(TAB_ICON[id] ?: P.malla, pal.text.copy(alpha = 0.86f), 23.dp, 1.8f) }
+                BasicText(nombre, Modifier.graphicsLayer { val v = pesos[i].value.coerceIn(0f, 1f); alpha = ((v - 0.35f) / 0.65f).coerceIn(0f, 1f); scaleX = 0.8f + 0.2f * v; scaleY = scaleX }.layout { me, _ -> val p = me.measure(androidx.compose.ui.unit.Constraints()); layout(p.width, p.height) { p.place(0, 0) } },
+                    TextStyle(fontFamily = Serif, fontSize = 19.sp, color = pal.text), maxLines = 1, softWrap = false)
             }
         }
+    }) { ms, c ->
+        val h = c.maxHeight; val n = ms.size
+        // La elegida mide su palabra más 28 dp; las otras se reparten lo que queda
+        val palabra = 28.dp.roundToPx()
+        val w = IntArray(n); var libre = c.maxWidth.toFloat(); val v = FloatArray(n) { pesos[it].value.coerceIn(0f, 1.15f) }
+        val anchoTxt = FloatArray(n) { ms[it].maxIntrinsicWidth(h) + palabra.toFloat() }
+        val chico = ((c.maxWidth - anchoTxt[idx]) / (n - 1)).coerceAtLeast(30.dp.toPx())
+        var suma = 0f; val f = FloatArray(n) { val x = chico + (max(anchoTxt[it], chico) - chico) * v[it]; suma += x; x }
+        val k = libre / suma; var x = 0f
+        for (i in 0 until n) { w[i] = (f[i] * k).roundToInt() }
+        val ps = ms.mapIndexed { i, m -> m.measure(androidx.compose.ui.unit.Constraints.fixed(w[i], h)) }
+        // La píldora va en el centro de masa de los pesos: se desliza de una a otra
+        var sx = 0f; var sw = 0f; var sv = 0f; var ac = 0f
+        for (i in 0 until n) { val q = v[i].coerceIn(0f, 1f); sx += ac * q; sw += w[i] * q; sv += q; ac += w[i] }
+        if (sv > 0f) { pildora[0] = sx / sv; pildora[1] = sw / sv }
+        layout(c.maxWidth, h) { x = 0f; ps.forEachIndexed { i, p -> p.place(x.roundToInt(), 0); x += w[i] } }
     }
     }
 }
+val ALTO_BARRA = 56.dp
 
+/** Mini barra: lo que sigue, en una frase («Cálculo Diferencial, mañana a las 7»). Abre el horario. */
 @Composable
 fun MiniBarra(p: Prox, pal: Pal, onTap: () -> Unit) {
-    var pr by remember { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth().height(58.dp).sombra(FORMA_PANEL).clip(FORMA_PANEL).background(pal.dock).luzDedo(if (Est.dark) Color.White else pal.text).filoDock(FORMA_PANEL, pal)
+    Row(Modifier.fillMaxWidth().height(52.dp).sombra(CircleShape).clip(CircleShape).background(pal.dock).filoDock(CircleShape, pal)
         .semantics { contentDescription = "Próxima clase: ${p.nombre}, ${p.cuando}, ${p.hora}. Abre el horario"; role = Role.Button }
-        .toque(alPresionar = { pr = it }, onTap = onTap).padding(start = 8.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.width(50.dp).height(42.dp).clip(RoundedCornerShape(14.dp)).background(pal.ink), contentAlignment = Alignment.Center) { T(p.hora, ts(12, 600, pal.inkOn, mono = true)) }
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                // En curso, el punto respira: un aro que crece y se apaga (de Rutas)
-                Box(Modifier.size(6.dp).respira(pal.live, p.cls == "now").clip(CircleShape).background(when (p.cls) { "now" -> pal.live; "soon" -> pal.late; else -> pal.faint }))
-                Spacer(Modifier.width(6.dp)); Eyebrow(p.cuando, pal.faint)
-            }
-            T(p.nombre, ts(14, 600, pal.text, -0.25f), max = 1)
-        }
-        FlechaQueAvanza(pr) { Ico(P.chev, pal.faint, 18.dp) }
+        .toque(onTap = onTap).padding(start = 20.dp, end = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (p.cls == "now" || p.cls == "soon") { Box(Modifier.size(9.dp).clip(CircleShape).background(if (p.cls == "now") pal.live else pal.late)); Spacer(Modifier.width(9.dp)) }
+        TS(p.nombre + ", " + fraseClase(p), 19, pal.text, Modifier.weight(1f), max = 1, md = false)
+        Spacer(Modifier.width(10.dp)); Ico(P.horario, pal.text, 22.dp)
     }
+}
+/** «Mañana · 404» y «07:00» → «mañana a las 7». */
+fun fraseClase(p: Prox): String {
+    val c = p.cuando.substringBefore(" · ").trim().replaceFirstChar { it.lowercase() }
+    val h = p.hora.substringBefore(':').toIntOrNull(); val mm = p.hora.substringAfter(':', "00")
+    val h12 = h?.let { ((it + 11) % 12 + 1).toString() + if (mm != "00") ":$mm" else "" }
+    return when { p.cls == "now" -> "ahora" + (Regex("hasta [0-9:]+").find(p.cuando)?.value?.let { " $it" } ?: ""); p.cls == "soon" -> c; h12 == null -> c; else -> "$c a la${if ((h + 11) % 12 + 1 == 1) "" else "s"} $h12" }
 }
 
 /** La flecha se corre 3 dp hacia adelante mientras presionas (como «Ver todo el catálogo →» en Semilleros); se lee al dibujar. */
 @Composable fun FlechaQueAvanza(presionado: Boolean, content: @Composable () -> Unit) {
     val dx = animateFloatAsState(if (presionado && !Est.reducido) 1f else 0f, if (presionado) tween(130, easing = SALIDA) else SUELTA, label = "flecha")
     Box(Modifier.graphicsLayer { translationX = dx.value * 3.dp.toPx() }) { content() }
-}
-
-/** Hoja que se baja con el dedo (con impulso) y vuelve con resorte. */
-@Composable
-fun HojaBase(visible: Boolean, pal: Pal, onCerrar: () -> Unit, conFondo: Boolean = true, content: @Composable () -> Unit) {
-    val scope = rememberCoroutineScope()
-    val dy = remember { Animatable(0f) }
-    // Gesto atrás predictivo: 0 = quieta, 1 = el dedo llegó al final del gesto
-    val atras = remember { Animatable(0f) }
-    val cerrando = remember { booleanArrayOf(false) }
-    LaunchedEffect(visible) { if (visible) { cerrando[0] = false; dy.snapTo(0f); atras.snapTo(0f) } }
-    PideFrecuencia(visible, 800)
-    val cerrar by androidx.compose.runtime.rememberUpdatedState(onCerrar)
-    val dens = LocalDensity.current.density
-    val umbralPx = 120f
-    // Al cerrar con el dedo, la hoja sale con la velocidad que traía (y la barra la «recibe»)
-    fun soltarCerrando(v: Float) {
-        cerrando[0] = true
-        Est.aterriza++
-        scope.launch { dy.animateTo(dy.value + 900f * dens, Mov.salida, initialVelocity = v.coerceAtLeast(0f)) }
-        cerrar()
-    }
-    // Si adentro hay algo que se desplaza, al llegar arriba y seguir bajando el dedo, la hoja baja y se cierra
-    val anidado = remember { object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
-        override fun onPreScroll(available: Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): Offset {
-            if (available.y < 0f && dy.value > 0f) { val c = max(available.y, -dy.value); scope.launch { dy.snapTo(dy.value + c) }; return Offset(0f, c) }
-            return Offset.Zero
-        }
-        override fun onPostScroll(consumed: Offset, available: Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): Offset {
-            if (available.y > 0f) { scope.launch { dy.snapTo(dy.value + available.y) }; return Offset(0f, available.y) }
-            return Offset.Zero
-        }
-        override suspend fun onPostFling(consumed: androidx.compose.ui.unit.Velocity, available: androidx.compose.ui.unit.Velocity): androidx.compose.ui.unit.Velocity {
-            if (dy.value > umbralPx || (dy.value > 0f && available.y > 1200f)) soltarCerrando(available.y) else if (dy.value != 0f) dy.animateTo(0f, resorte, initialVelocity = available.y)
-            return available
-        }
-    } }
-    // Atrás con el gesto del sistema: la hoja encoge un poco siguiendo el dedo; si sueltas se pliega, si te arrepientes vuelve
-    androidx.activity.compose.PredictiveBackHandler(enabled = visible && !Est.recargando) { progreso: kotlinx.coroutines.flow.Flow<androidx.activity.BackEventCompat> ->
-        try {
-            progreso.collect { e -> atras.snapTo(CURVA_ATRAS.transform(e.progress)) }
-            cerrar()
-        } catch (e: kotlin.coroutines.cancellation.CancellationException) {
-            scope.launch { atras.animateTo(0f, resorte) }
-            throw e
-        }
-    }
-    // El asa se dobla en «⌄» cuando ya se va a cerrar si sueltas, con una háptica al cruzar ese punto (idea de Mochy, reescrita)
-    val pasado by remember { derivedStateOf { dy.value > umbralPx } }
-    val doblez = animateFloatAsState(if (pasado && !Est.reducido) 1f else 0f, spring(dampingRatio = 0.82f, stiffness = 420f), label = "asa")
-    val visibleAhora by androidx.compose.runtime.rememberUpdatedState(visible)
-    LaunchedEffect(Unit) { androidx.compose.runtime.snapshotFlow { dy.value > umbralPx }.collect { if (it && visibleAhora && !cerrando[0]) Tacto.umbral() } }
-    // La hoja nunca pasa del alto disponible: con letra grande o pantalla baja, lo de adentro se desplaza
-    val altoMax = ((LocalView.current.height / LocalDensity.current.density).dp - Est.top - Est.bottom - 24.dp).coerceAtLeast(200.dp)
-    Box(Modifier.fillMaxSize()) {
-        if (conFondo) AnimatedVisibility(visible, enter = fadeIn(tween(240, easing = SALIDA)), exit = fadeOut(tween(180))) {
-            Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - 0.35f * atras.value }.background(pal.scrim).pointerInput(Unit) { detectTapGestures { onCerrar() } })
-        }
-        AnimatedVisibility(visible, Modifier.align(Alignment.BottomCenter),
-            enter = slideInVertically(spring(dampingRatio = 0.82f, stiffness = 360f)) { it } ,
-            exit = slideOutVertically(tween(200, easing = androidx.compose.animation.core.FastOutLinearInEasing)) { it } + fadeOut(tween(200, delayMillis = 60))) {
-            Box(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = Est.bottom + 8.dp).offset { IntOffset(0, dy.value.roundToInt()) }
-                .graphicsLayer {
-                    // Encoge 48 dp de ancho y 24 de alto, anclada abajo, como las hojas del sistema con el gesto atrás
-                    val p = atras.value
-                    if (p > 0f) { scaleX = 1f - p * (48.dp.toPx() / size.width); scaleY = 1f - p * (24.dp.toPx() / size.height)
-                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f) }
-                }
-                .nestedScroll(anidado)
-                .pointerInput(Unit) {
-                    val vt = androidx.compose.ui.input.pointer.util.VelocityTracker()
-                    var crudo = 0f
-                    detectVerticalDragGestures(
-                        onDragStart = { vt.resetTracking(); crudo = dy.value.coerceAtLeast(0f) },
-                        onDragEnd = { val v = vt.calculateVelocity().y
-                            if (dy.value > umbralPx || v > 1200f) soltarCerrando(v) else scope.launch { dy.animateTo(0f, resorte, initialVelocity = v) } },
-                        onDragCancel = { scope.launch { dy.animateTo(0f, resorte) } }) { ch: androidx.compose.ui.input.pointer.PointerInputChange, d: Float ->
-                        crudo += d
-                        vt.addPosition(ch.uptimeMillis, Offset(0f, crudo))
-                        // Hacia arriba resiste como el rebote de iOS (más tiras, menos sube)
-                        val nuevo = if (crudo < 0f) -banda(-crudo, size.height.toFloat(), density) else crudo
-                        scope.launch { dy.snapTo(nuevo) }
-                    }
-                }
-                .heightIn(max = altoMax)
-                .sombra(FORMA_HOJA).clip(FORMA_HOJA).background(pal.sheet).filoDock(FORMA_HOJA, pal)) {
-                Column(Modifier.fillMaxWidth().padding(top = 10.dp)) {
-                    val asa = pal.border
-                    Box(Modifier.align(Alignment.CenterHorizontally).width(38.dp).height(5.dp).drawBehind {
-                        val g = size.height; val k = doblez.value * 4.dp.toPx()
-                        val camino = Path().apply { moveTo(g / 2f, g / 2f); lineTo(size.width / 2f, g / 2f + k); lineTo(size.width - g / 2f, g / 2f) }
-                        drawPath(camino, asa, style = Stroke(g, cap = StrokeCap.Round, join = StrokeJoin.Round))
-                    })
-                    Spacer(Modifier.height(12.dp))
-                    Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 16.dp, bottom = 18.dp)) {
-                        content()
-                    }
-                }
-            }
-        }
-    }
 }
 
 @Composable
@@ -1225,15 +1156,15 @@ fun HojaFoco(pal: Pal, a: Acciones) {
     HojaBase(mt != null, pal, { Est.foco = null }) {
         if (mostrar != null && m != null && rel != null) {
             Box(Modifier.fillMaxWidth()) {
-                Column(Modifier.fillMaxWidth().padding(horizontal = 44.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(Modifier.fillMaxWidth().padding(end = 56.dp)) {
                     Eyebrow("Conexiones", pal.faint)
                     Spacer(Modifier.height(4.dp))
-                    TS(mostrar.n, 27, pal.text, max = 2, align = TextAlign.Center, md = false)
+                    TS(mostrar.n, 28, pal.text, max = 2, md = false)
                 }
-                Box(Modifier.align(Alignment.TopEnd)) { Redondo(P.cerrar, pal, 44.dp, "Cerrar") { Est.foco = null } }
+                Box(Modifier.align(Alignment.TopEnd)) { Redondo(P.cerrar, pal, 48.dp, "Cerrar") { Est.foco = null } }
             }
             Spacer(Modifier.height(10.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 val nq = rel.req.size; val na = rel.abre.size
                 Pastilla(if (nq > 0) "Necesitas $nq" else "Sin requisitos", pal.late, pal)
                 Pastilla(if (na > 0) "Abre $na" else "No abre otras", pal.text, pal)
@@ -1241,7 +1172,7 @@ fun HojaFoco(pal: Pal, a: Acciones) {
             Spacer(Modifier.height(14.dp))
             VistaConexiones(m, rel, pal, a)
             Spacer(Modifier.height(14.dp))
-            Box(Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(18.dp)).background(pal.ink).toque("listo") { Est.foco = null },
+            Box(Modifier.fillMaxWidth().height(48.dp).clip(CircleShape).background(pal.ink).toque("listo") { Est.foco = null },
                 contentAlignment = Alignment.Center) { T("Listo", ts(16, 600, pal.inkOn)) }
         }
     }
@@ -1346,7 +1277,7 @@ class Trazo(val path: Path, val pm: androidx.compose.ui.graphics.PathMeasure, va
 
 @Composable fun Pastilla(t: String, punto: Color, pal: Pal) {
     Row(Modifier.clip(CircleShape).background(pal.chip).padding(horizontal = 10.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(8.dp).clip(CircleShape).background(punto)); Spacer(Modifier.width(7.dp)); T(t.uppercase(), ts(11, 500, pal.dim, 0.8f, true))
+        Box(Modifier.size(8.dp).clip(CircleShape).background(punto)); Spacer(Modifier.width(7.dp)); T(t, ts(14, 500, pal.dim), max = 1)
     }
 }
 
@@ -1356,22 +1287,26 @@ fun HojaMenu(pal: Pal, a: Acciones) {
     var ultimo by remember { mutableStateOf<Menu?>(null) }
     if (mn != null) ultimo = mn
     val mostrar = ultimo
-    HojaBase(mn != null, pal, { Est.menu = null; a.js("mallasNativo.cerrarMenu()") }) {
+    HojaBase(mn != null, pal, { Est.menu = null; a.js("mallasNativo.cerrarMenu()") }, ancho = 308.dp) {
         if (mostrar != null) {
             Eyebrow("Materia", pal.faint)
-            Spacer(Modifier.height(6.dp))
-            TS(mostrar.n, 28, pal.text, max = 3, md = false)
-            Spacer(Modifier.height(12.dp))
-            Column(Modifier.clip(RoundedCornerShape(20.dp)).background(pal.surface2)) {
+            Spacer(Modifier.height(4.dp))
+            TS(mostrar.n, 26, pal.text, max = 3, md = false)
+            Spacer(Modifier.height(10.dp))
+            // Las filas llegan casi al borde del panel, como en un menú: 8 dp de margen y esquinas de 12
+            Column(Modifier.layout { me, c -> val x = 12.dp.roundToPx(); val p = me.measure(c.copy(minWidth = c.maxWidth + 2 * x, maxWidth = c.maxWidth + 2 * x)); layout(c.maxWidth, p.height) { p.place(-x, 0) } }) {
                 mostrar.items.forEach { it ->
                     when (it.t) {
-                        "sep" -> Box(Modifier.fillMaxWidth().height(6.dp).background(pal.sheet))
-                        "note" -> T(it.l, ts(13, 400, pal.dim, lh = 18f), Modifier.padding(horizontal = 16.dp, vertical = 12.dp))
-                        else -> Row(Modifier.fillMaxWidth().height(52.dp).alpha(if (it.off) 0.5f else 1f).toque(it.i) {
-                            Est.menu = null; a.js("mallasNativo.elegir(${it.i})") }.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                            T(it.l, ts(15, 500, pal.text, -0.15f), Modifier.weight(1f), max = 1)
-                            if (it.on) CheckTrazado(pal.text, 18.dp, 2.2f, retraso = 160L)   // se dibuja mientras sube la hoja
-                        }
+                        "sep" -> Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp).height(1.dp).background(pal.border))
+                        "note" -> T(sinEmoji(it.l).second, ts(14, 400, pal.dim, lh = 19f), Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
+                        else -> { val (ic, t) = sinEmoji(it.l)
+                            Row(Modifier.fillMaxWidth().height(48.dp).alpha(if (it.off) 0.5f else 1f).clip(RoundedCornerShape(12.dp)).background(if (it.on) pal.chip else Color.Transparent)
+                                .semantics { role = Role.Button; selected = it.on }.toque(it.i, enabled = !it.off) { Tacto.tic(); Est.menu = null; a.js("mallasNativo.elegir(${it.i})") }.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) { if (ic != null) Ico(ic, pal.text, 19.dp, 1.9f) }
+                                Spacer(Modifier.width(12.dp))
+                                T(t, ts(16, 500, pal.text, -0.15f), Modifier.weight(1f), max = 1)
+                                if (it.on) CheckTrazado(pal.text, 18.dp, 2.2f, retraso = 160L)
+                            } }
                     }
                 }
             }
@@ -1379,94 +1314,45 @@ fun HojaMenu(pal: Pal, a: Acciones) {
     }
 }
 
-// ---------- Ajustes: panel lateral que entra por la derecha y sigue el dedo ----------
+// ---------- Ajustes: pantalla completa que nace del engranaje y vuelve a él ----------
 @Composable
 fun Ajustes(pal: Pal, a: Acciones) {
-    val abierto = Est.drawer
-    val scope = rememberCoroutineScope()
-    val dx = remember { Animatable(0f) }
-    val atras = remember { Animatable(0f) }
-    LaunchedEffect(abierto) { if (abierto) { dx.snapTo(0f); atras.snapTo(0f) } }
-    PideFrecuencia(abierto, 700)
-    // Gesto atrás: el panel encoge hacia su borde (0,92), se corre 16 dp y se apaga un 15 % siguiendo el dedo (idea de PixelPlayer, reescrita)
-    androidx.activity.compose.PredictiveBackHandler(enabled = abierto && !Est.recargando) { progreso: kotlinx.coroutines.flow.Flow<androidx.activity.BackEventCompat> ->
-        try {
-            progreso.collect { e -> atras.snapTo(CURVA_ATRAS.transform(e.progress)) }
-            Est.drawer = false
-        } catch (e: kotlin.coroutines.cancellation.CancellationException) {
-            scope.launch { atras.animateTo(0f, resorte) }
-            throw e
-        }
-    }
-    val rebote = rememberRebote()
-    Box(Modifier.fillMaxSize()) {
-        AnimatedVisibility(abierto, enter = fadeIn(tween(220)), exit = fadeOut(tween(200))) {
-            Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - 0.3f * atras.value }.background(pal.scrim).pointerInput(Unit) { detectTapGestures { Est.drawer = false } })
-        }
-        AnimatedVisibility(abierto, Modifier.align(Alignment.CenterEnd),
-            enter = androidx.compose.animation.slideInHorizontally(spring(dampingRatio = 0.85f, stiffness = 380f)) { it },
-            exit = androidx.compose.animation.slideOutHorizontally(tween(220)) { it }) {
-            BoxWithConstraints {
-                val anchoPanel = minOf(maxWidth * 0.88f, 380.dp)
-                val fondoPanel = pal.sheet
-                Column(Modifier.fillMaxHeight().width(anchoPanel).offset { IntOffset(dx.value.roundToInt(), 0) }
-                    .graphicsLayer {
-                        val p = atras.value
-                        if (p > 0f) { val s = 1f - 0.08f * p; scaleX = s; scaleY = s; translationX = 16.dp.toPx() * p; alpha = 1f - 0.15f * p
-                            transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 0.5f) }
-                    }
-                    .pointerInput(Unit) {
-                        // La velocidad sale de un VelocityTracker (como en JetLagged) y el panel se va con ella
-                        val vt = androidx.compose.ui.input.pointer.util.VelocityTracker()
-                        var crudo = 0f
-                        detectHorizontalDragGestures(onDragStart = { vt.resetTracking(); crudo = dx.value },
-                            onDragEnd = { val v = vt.calculateVelocity().x
-                                if (dx.value > 110f || v > 1000f) { Est.drawer = false; scope.launch { dx.animateTo(size.width.toFloat() * 1.1f, Mov.salida, initialVelocity = v.coerceAtLeast(0f)) } }
-                                else scope.launch { dx.animateTo(0f, resorte, initialVelocity = v) } },
-                            onDragCancel = { scope.launch { dx.animateTo(0f, resorte) } }) { ch: androidx.compose.ui.input.pointer.PointerInputChange, d: Float ->
-                            crudo += d
-                            vt.addPosition(ch.uptimeMillis, Offset(crudo, 0f))
-                            scope.launch { dx.snapTo(crudo.coerceAtLeast(0f)) }
-                        }
-                    }
-                    // Se pinta 60 dp más allá del borde: si el resorte se pasa al volver, no asoma un hueco
-                    .drawBehind { drawRect(fondoPanel, Offset(size.width - 30.dp.toPx(), 0f), androidx.compose.ui.geometry.Size(90.dp.toPx(), size.height)) }
-                    .clip(RoundedCornerShape(topStart = 28.dp, bottomStart = 28.dp)).background(pal.sheet).veloTema(pal.sheet)
-                    .nestedScroll(rebote).onSizeChanged { rebote.alto = it.height.toFloat() }
-                    .verticalScroll(rememberScrollState()).graphicsLayer { translationY = rebote.desplazamiento }
-                    .padding(start = 18.dp, end = 18.dp, top = Est.top + 18.dp, bottom = Est.bottom + 22.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(48.dp).clip(RoundedCornerShape(15.dp)).background(pal.ink), contentAlignment = Alignment.Center) { Logo(pal.inkOn, 30.dp) }
-                        Spacer(Modifier.width(12.dp))
-                        Column { Eyebrow("Mallas ${Est.version} · no oficial", pal.faint); Spacer(Modifier.height(5.dp)); TS("Ajustes", 36, pal.text) }
-                    }
-                    Grupo("Apariencia", pal) { Apariencia(pal, a) }
-                    Grupo("Tu carrera", pal) {
-                        Fila(P.carrera, "Cambiar de carrera", null, pal) { Est.drawer = false; a.js("mallasNativo.ajuste('carrera')") }
-                        Fila(P.respaldo, "Respaldo de tu avance", null, pal) { Est.drawer = false; Est.respaldo = true }
-                        Box(Modifier.fillMaxWidth().padding(start = 56.dp).height(1.dp).background(pal.border))
-                        PresionAjuste(pal, a)
-                        Box(Modifier.fillMaxWidth().padding(start = 56.dp).height(1.dp).background(pal.border))
-                        Fila(P.recorrido, "Ver recorrido otra vez", null, pal) { Est.drawer = false; a.ir("malla"); Est.recorrido = 0 }
-                    }
-                    Grupo("Mallas", pal) {
-                        Fila(P.novedades, "Novedades", null, pal) { Est.drawer = false; a.js("mallasNativo.ajuste('novedades')") }
-                        Fila(P.comentarios, "Comentarios", null, pal) { Est.drawer = false; a.js("mallasNativo.ajuste('comentarios')") }
-                        Fila(P.cafe, "Invítame un café", null, pal) { Est.drawer = false; a.js("mallasNativo.ajuste('cafe')") }
-                        // La versión va como valor de esta fila (ya no tiene fila propia)
-                        Fila(P.upd, "Buscar actualizaciones", Est.upd.ifBlank { Est.version.ifBlank { null } }, pal, false) { a.buscarActualizacion() }
-                    }
-                    Spacer(Modifier.height(18.dp))
-                    T("Mallas no es oficial: la hace un estudiante para estudiantes. Es gratis e independiente e incluye un video opcional a cambio de un tema. No es un sitio de la Universidad Nacional de Colombia. Tu avance se guarda en este teléfono.",
-                        ts(12, 400, pal.dim, lh = 18f), Modifier.padding(horizontal = 6.dp))
+    PantallaDe(Est.drawer, pal, { Est.drawer = false }) {
+        Box(Modifier.fillMaxSize()) {
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, top = Est.top + 12.dp, bottom = Est.bottom + 28.dp)) {
+                Row(Modifier.height(48.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Eyebrow("Mallas ${Est.version} · no oficial", pal.faint, Modifier.weight(1f))
+                    Redondo(P.cerrar, pal, 48.dp, "Cerrar ajustes") { Est.drawer = false }
                 }
+                Spacer(Modifier.height(8.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) { TS("Ajustes", 40, pal.text, Modifier.weight(1f)); Signo(pal.text, 38.dp) }
+                Grupo("Apariencia", pal) { Apariencia(pal, a) }
+                Grupo("Tu carrera", pal) {
+                    Fila(P.carrera, "Cambiar de carrera", null, pal) { Est.drawer = false; a.js("mallasNativo.ajuste('carrera')") }
+                    Fila(P.respaldo, "Respaldo de tu avance", null, pal) { Est.drawer = false; Est.respaldo = true }
+                    Raya(pal); PresionAjuste(pal, a); Raya(pal)
+                    Fila(P.recorrido, "Ver recorrido otra vez", null, pal) { Est.drawer = false; a.ir("malla"); Est.recorrido = 0 }
+                }
+                Grupo("Mallas", pal) {
+                    Fila(P.novedades, "Novedades", null, pal) { Est.drawer = false; a.js("mallasNativo.ajuste('novedades')") }
+                    Fila(P.comentarios, "Comentarios", null, pal) { Est.drawer = false; a.js("mallasNativo.ajuste('comentarios')") }
+                    Fila(P.cafe, "Invítame un café", null, pal) { Est.drawer = false; a.js("mallasNativo.ajuste('cafe')") }
+                    // La versión va como valor de esta fila (ya no tiene fila propia)
+                    Fila(P.upd, "Buscar actualizaciones", Est.upd.ifBlank { Est.version.ifBlank { null } }, pal, false) { a.buscarActualizacion() }
+                }
+                Spacer(Modifier.height(20.dp))
+                T("Mallas no es oficial: la hace un estudiante para estudiantes. Es gratis e independiente e incluye un video opcional a cambio de un tema. No es un sitio de la Universidad Nacional de Colombia. Tu avance se guarda en este teléfono.",
+                    ts(14, 400, pal.dim, lh = 20f), Modifier.padding(horizontal = 4.dp))
             }
+            Column(Modifier.fillMaxWidth()) { Box(Modifier.fillMaxWidth().height(Est.top).background(pal.bg)); Box(Modifier.fillMaxWidth().desvanece(pal.bg, 12.dp)) }
         }
     }
 }
+@Composable fun Raya(pal: Pal) { Box(Modifier.fillMaxWidth().padding(start = 56.dp).height(1.dp).background(pal.border)) }
 
 /** Paletas de la página que tienen sentido en la app (la de modo noche y la de modo día). «Original» era igual a Blanco y negro. */
 val COLORES = listOf(
+    Triple("Luz verde", Color(0xFF0F8558), Color(0xFF0C7D52)),
     Triple("Blanco y negro", Color(0xFFF2F2F2), Color(0xFF141414)),
     Triple("Azul", Color(0xFF6EA8FF), Color(0xFF2F6FED)),
     Triple("Esmeralda", Color(0xFF5FD3A6), Color(0xFF2F8F6A)),
@@ -1481,7 +1367,7 @@ val COLORES = listOf(
 fun Apariencia(pal: Pal, a: Acciones) {
     val ap = Est.malla?.apar
     val modo = ap?.modo?.takeIf { it in setOf("noche", "dia", "auto") } ?: if (Est.dark) "noche" else "dia"
-    val color = if (Est.nord) "Nord" else (ap?.color?.ifBlank { null } ?: "Blanco y negro")
+    val color = if (Est.nord) "Nord" else (ap?.color?.ifBlank { null } ?: "Luz verde")
     Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(30.dp).clip(RoundedCornerShape(10.dp)).background(pal.chip), contentAlignment = Alignment.Center) { Ico(P.tema, pal.text, 17.dp, 1.9f) }
@@ -1503,17 +1389,17 @@ fun Apariencia(pal: Pal, a: Acciones) {
             Box(Modifier.size(30.dp).clip(RoundedCornerShape(10.dp)).background(pal.chip), contentAlignment = Alignment.Center) { Ico(P.estilo, pal.text, 17.dp, 1.9f) }
             Spacer(Modifier.width(12.dp))
             T("Color", ts(15, 500, pal.text, -0.15f), Modifier.weight(1f))
-            if (!Est.nordOk) T("NORD CON UN VIDEO", ts(10, 500, pal.faint, 0.8f, true), max = 1)
+            if (!Est.nordOk) T("Nord con un video", ts(14, 400, pal.faint), max = 1)
         }
     }
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 8.dp, end = 8.dp, bottom = 10.dp)) {
         COLORES.forEach { (n, noche, dia) -> Muestra(if (Est.dark) noche else dia, n, n == color, pal, bloqueada = n == "Nord" && !Est.nordOk) { Tacto.tic(); a.color(n) } }
     }
     Box(Modifier.fillMaxWidth().padding(start = 56.dp).height(1.dp).background(pal.border))
-    Fila(P.respaldo, "Restablecer colores", null, pal, false) { a.color("Blanco y negro") }
+    Fila(P.volver, "Restablecer colores", null, pal, false) { a.color("Luz verde") }
 }
 
-@Composable fun Segmentos(ops: List<Pair<String, String>>, sel: String, pal: Pal, onSel: (String) -> Unit) {
+@Composable fun Segmentos(ops: List<Pair<String, String>>, sel: String, pal: Pal, serif: Boolean = false, onSel: (String) -> Unit) {
     // Una sola píldora que se desliza a la opción elegida (se dibuja, no recompone); el texto cambia de color con ella
     val i = ops.indexOfFirst { it.first == sel }.coerceAtLeast(0)
     val pos = animateFloatAsState(i.toFloat(), Mov.seleccionar, label = "seg")
@@ -1527,14 +1413,14 @@ fun Apariencia(pal: Pal, a: Acciones) {
             val col by animateColorAsState(if (on) pal.inkOn else pal.dim, tween(200, easing = SALIDA), label = "segt")
             Box(Modifier.weight(1f).heightIn(min = 44.dp).clip(CircleShape)
                 .semantics { role = Role.RadioButton; selected = on }.toque(id) { if (id != sel) Tacto.tic(); onSel(id) }, contentAlignment = Alignment.Center) {
-                T(t, ts(13, if (on) 600 else 500, col), max = 1)
+                if (serif) TS(t, 20, col, max = 1) else T(t, ts(14, if (on) 600 else 500, col), max = 1)
             }
         }
     }
 }
 
 @Composable fun Muestra(c: Color, nombre: String, on: Boolean, pal: Pal, bloqueada: Boolean, onTap: () -> Unit) {
-    Column(Modifier.width(62.dp).semantics { contentDescription = nombre + if (bloqueada) ", se obtiene con un video" else ""; role = Role.RadioButton; selected = on }
+    Column(Modifier.width(76.dp).semantics { contentDescription = nombre + if (bloqueada) ", se obtiene con un video" else ""; role = Role.RadioButton; selected = on }
         .toque(nombre, onTap = onTap).padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         val aro by animateColorAsState(if (on) pal.text else pal.border, tween(220, easing = SALIDA), label = "aro")
         val dentro by animateFloatAsState(if (on) 0.92f else 1f, SUELTA2, label = "dentro")
@@ -1547,7 +1433,7 @@ fun Apariencia(pal: Pal, a: Acciones) {
             if (on) CheckTrazado(marca, 18.dp, 2.4f, animar = !estaba[0]) else if (bloqueada) Ico("M9 7.5v9l7.5-4.5z", marca, 16.dp, 2f)
         }
         Spacer(Modifier.height(5.dp))
-        T(nombre, ts(10, if (on) 600 else 500, if (on) pal.text else pal.dim), max = 1, align = TextAlign.Center)
+        T(nombre, ts(12, if (on) 600 else 500, if (on) pal.text else pal.dim), max = 1, align = TextAlign.Center)
     }
 }
 
@@ -1561,12 +1447,12 @@ fun Apariencia(pal: Pal, a: Acciones) {
 @Composable fun Fila(ic: String, t: String, valor: String?, pal: Pal, flecha: Boolean = true, activa: Boolean = true, onTap: () -> Unit) {
     // Una fila de lado a lado apenas baja (0,985): se siente el toque sin que la lista entera parezca moverse
     var pr by remember { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth().height(52.dp).then(if (activa) Modifier.semantics { role = Role.Button }.toque(t, escala = 0.985f, alPresionar = { pr = it }, onTap = onTap) else Modifier).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().height(50.dp).then(if (activa) Modifier.semantics { role = Role.Button }.toque(t, escala = 0.985f, alPresionar = { pr = it }, onTap = onTap) else Modifier).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(30.dp).clip(RoundedCornerShape(10.dp)).background(pal.chip), contentAlignment = Alignment.Center) { Ico(ic, pal.text, 17.dp, 1.9f) }
         Spacer(Modifier.width(12.dp))
-        T(t, ts(15, 500, pal.text, -0.15f), Modifier.weight(1f), max = 1)
-        if (!valor.isNullOrBlank()) T(valor, ts(12, 500, pal.dim, 0.4f, true), max = 1)
-        if (flecha) { Spacer(Modifier.width(6.dp)); FlechaQueAvanza(pr) { Ico(P.chev, pal.faint, 16.dp) } }
+        T(t, ts(16, 500, pal.text, -0.15f), Modifier.weight(1f), max = 1)
+        if (!valor.isNullOrBlank()) T(valor, ts(14, 400, pal.dim), max = 1)
+        if (flecha) { Spacer(Modifier.width(6.dp)); FlechaQueAvanza(pr) { Ico(P.chev, pal.faint, 18.dp) } }
     }
 }
 
@@ -1585,8 +1471,8 @@ fun Aviso(pal: Pal, sinBarra: Boolean = false) {
             val u = ultimo
             if (u != null) Column(Modifier.widthIn(max = 340.dp).clip(RoundedCornerShape(22.dp)).background(pal.ink).padding(horizontal = 18.dp, vertical = 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally) {
-                T(u.first, ts(14, 600, pal.inkOn, -0.1f), align = TextAlign.Center)
-                if (u.second.isNotBlank()) { Spacer(Modifier.height(3.dp)); T(u.second, ts(12, 400, pal.inkOn.copy(alpha = 0.75f)), max = 3, align = TextAlign.Center) }
+                T(u.first, ts(15, 600, pal.inkOn, -0.1f), align = TextAlign.Center)
+                if (u.second.isNotBlank()) { Spacer(Modifier.height(3.dp)); T(u.second, ts(14, 400, pal.inkOn.copy(alpha = 0.8f)), max = 3, align = TextAlign.Center) }
             }
         }
     }
@@ -1599,137 +1485,14 @@ fun HojaRespaldo(pal: Pal, a: Acciones) {
         Eyebrow("Tu avance", pal.faint)
         TS("Tu *respaldo*", 30, pal.text)
         Spacer(Modifier.height(6.dp))
-        T("Guarda un archivo con tu avance, notas y horarios para pasarlo a otro teléfono, o recupéralo desde uno que ya tengas.", ts(13, 400, pal.dim, lh = 19f))
+        T("Guarda un archivo con tu avance, notas y horarios para pasarlo a otro teléfono, o recupéralo desde uno que ya tengas.", ts(14, 400, pal.dim, lh = 20f))
         Spacer(Modifier.height(14.dp))
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(pal.surface2)) {
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(pal.surface2)) {
             Fila(P.upd, "Exportar respaldo", null, pal) { Est.respaldo = false; a.js("respaldoExportar()") }
-            Box(Modifier.fillMaxWidth().padding(start = 56.dp).height(1.dp).background(pal.border))
-            Fila(P.respaldo, "Importar un respaldo", null, pal) { Est.respaldo = false; a.importarRespaldo() }
+            Raya(pal)
+            Fila(P.volver, "Importar un respaldo", null, pal) { Est.respaldo = false; a.importarRespaldo() }
         }
         Spacer(Modifier.height(8.dp))
-        T("Importar reemplaza el avance que tienes ahora en este teléfono.", ts(11, 400, pal.faint))
-    }
-}
-
-/** Geometría del ícono «dos aprobadas abren una» (lienzo de 108, todo dentro de r33 desde el centro 54,54). */
-object Icono {
-    val A = Offset(38f, 38f); val B = Offset(70f, 38f); val C = Offset(54f, 68f)
-    val LA = Offset(49.29f, 59.18f); val LB = Offset(58.71f, 59.18f)
-}
-
-/** El ícono de la app dibujado (Ajustes): dos puntos llenos que se unen en un anillo. */
-@Composable fun Logo(c: Color, size: Dp) {
-    Canvas(Modifier.size(size)) {
-        val u = this.size.minDimension / 66f
-        fun pt(o: Offset) = Offset(center.x + (o.x - 54f) * u, center.y + (o.y - 54f) * u)
-        drawLine(c, pt(Icono.A), pt(Icono.LA), 5f * u, StrokeCap.Round); drawLine(c, pt(Icono.B), pt(Icono.LB), 5f * u, StrokeCap.Round)
-        drawCircle(c, 8f * u, pt(Icono.A)); drawCircle(c, 8f * u, pt(Icono.B))
-        drawCircle(c, 7.5f * u, pt(Icono.C), style = Stroke(5f * u))
-    }
-}
-
-/**
- * Entrada al abrir la app, continua desde el ícono: el primer cuadro es idéntico a la pantalla de inicio del sistema
- * (fondo negro y el ícono a 288 dp en el centro). Las dos materias aprobadas toman impulso, mandan una bolita por su
- * línea, el anillo se llena (la materia queda aprobada, con un toque háptico), aparece «Mallas» y un círculo se abre
- * desde el anillo para descubrir la Malla. Con «quitar animaciones» del sistema: solo un fundido corto.
- */
-@Composable
-fun Entrada(pal: Pal) {
-    var visible by remember { mutableStateOf(true) }
-    val listo = Est.listo
-    val reducido = Est.reducido
-    val vista = LocalView.current
-    LaunchedEffect(Unit) { Frecuencia.pulso(vista, 3200) }   // la entrada corre a la frecuencia más alta de la pantalla
-    val ab = remember { Animatable(1f) }        // escala de los dos puntos (A y B)
-    val bola = remember { Animatable(0f) }      // recorrido de las bolitas por las líneas
-    val hueco = remember { Animatable(5f) }     // radio interior del anillo (5 = vacío, 0 = lleno)
-    val cEsc = remember { Animatable(1f) }      // escala del anillo
-    val txt = remember { Animatable(0f) }       // «Mallas»
-    val lema = remember { Animatable(0f) }
-    val sal = remember { Animatable(0f) }       // el texto se va
-    val abre = remember { Animatable(0f) }      // círculo que se abre (o fundido, sin animaciones)
-    var introLista by remember { mutableStateOf(false) }
-    LaunchedEffect(Est.cargas) {
-        introLista = false
-        ab.snapTo(1f); bola.snapTo(0f); cEsc.snapTo(1f); sal.snapTo(0f); abre.snapTo(0f)
-        if (reducido) { hueco.snapTo(0f); txt.snapTo(1f); lema.snapTo(1f); introLista = true; return@LaunchedEffect }
-        hueco.snapTo(5f); txt.snapTo(0f); lema.snapTo(0f)
-        launch { kotlinx.coroutines.delay(60); ab.animateTo(0.90f, tween(130, easing = androidx.compose.animation.core.CubicBezierEasing(0.4f, 0f, 0.6f, 1f))); ab.animateTo(1f, spring(dampingRatio = 0.5f, stiffness = 600f)) }
-        launch { kotlinx.coroutines.delay(200); bola.animateTo(1f, tween(240, easing = androidx.compose.animation.core.CubicBezierEasing(0.4f, 0f, 0.2f, 1f))) }
-        launch {
-            kotlinx.coroutines.delay(440)
-            runCatching { vista.performHapticFeedback(if (android.os.Build.VERSION.SDK_INT >= 30) android.view.HapticFeedbackConstants.CONFIRM else android.view.HapticFeedbackConstants.CONTEXT_CLICK) }
-            launch { hueco.animateTo(0f, spring(dampingRatio = 0.6f, stiffness = 700f)) }
-            cEsc.animateTo(1.10f, tween(90, easing = androidx.compose.animation.core.FastOutSlowInEasing))
-            cEsc.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = 500f))
-        }
-        launch { kotlinx.coroutines.delay(380); txt.animateTo(1f, tween(320, easing = androidx.compose.animation.core.CubicBezierEasing(0.22f, 1f, 0.36f, 1f))) }
-        launch { kotlinx.coroutines.delay(480); lema.animateTo(1f, tween(280)) }
-        kotlinx.coroutines.delay(760)
-        introLista = true
-    }
-    // Si la página aún no responde, el anillo respira hasta que esté lista
-    LaunchedEffect(introLista, listo) {
-        if (introLista && !listo && !reducido) while (true) {
-            cEsc.animateTo(1.05f, tween(700, easing = androidx.compose.animation.core.FastOutSlowInEasing))
-            cEsc.animateTo(1f, tween(700, easing = androidx.compose.animation.core.FastOutSlowInEasing))
-        }
-    }
-    LaunchedEffect(listo, introLista) {
-        if (listo && introLista) {
-            if (reducido) { Est.entradaFin = true; abre.animateTo(1f, tween(200)) }
-            else {
-                if (cEsc.value != 1f) launch { cEsc.animateTo(1f, tween(120)) }
-                sal.animateTo(1f, tween(120))
-                Est.entradaFin = true
-                abre.animateTo(1f, tween(400, easing = androidx.compose.animation.core.CubicBezierEasing(0.65f, 0f, 0.35f, 1f)))
-            }
-            visible = false
-        } else if (!listo) { visible = true; Est.entradaFin = false }
-    }
-    if (visible) {
-        Box(Modifier.fillMaxSize()
-            .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen; alpha = if (reducido) 1f - abre.value else 1f }
-            .drawWithContent {
-                drawContent()
-                // El círculo que se abre desde el anillo borra la entrada y deja ver la Malla
-                val r = abre.value
-                if (!reducido && r > 0f) {
-                    val u = 288.dp.toPx() / 108f
-                    val cc = Offset(center.x + (Icono.C.x - 54f) * u, center.y + (Icono.C.y - 54f) * u)
-                    val lejos = listOf(Offset(0f, 0f), Offset(size.width, 0f), Offset(0f, size.height), Offset(size.width, size.height)).maxOf { (it - cc).getDistance() }
-                    drawCircle(Color.Black, lejos * r, cc, blendMode = androidx.compose.ui.graphics.BlendMode.Clear)
-                }
-            }
-            .background(Color.Black).pointerInput(Unit) { detectTapGestures { } }) {
-            Canvas(Modifier.fillMaxSize()) {
-                // Geometría del ícono en la pantalla de inicio del sistema: el lienzo de 108 a 288 dp, en el centro
-                val u = 288.dp.toPx() / 108f
-                fun pt(o: Offset) = Offset(center.x + (o.x - 54f) * u, center.y + (o.y - 54f) * u)
-                val a = pt(Icono.A); val b = pt(Icono.B); val c = pt(Icono.C); val la = pt(Icono.LA); val lb = pt(Icono.LB)
-                val blanco = Color.White
-                drawLine(blanco, a, la, 5f * u, StrokeCap.Round)
-                drawLine(blanco, b, lb, 5f * u, StrokeCap.Round)
-                val e = ab.value
-                drawCircle(blanco, 8f * u * e, a)
-                drawCircle(blanco, 8f * u * e, b)
-                // Bolitas que bajan por cada línea hasta el anillo
-                val t = bola.value
-                if (t > 0f && t < 1f) {
-                    drawCircle(blanco, 3.5f * u, a + (la - a) * t)
-                    drawCircle(blanco, 3.5f * u, b + (lb - b) * t)
-                }
-                // Anillo que se llena: el hueco se cierra (materia aprobada)
-                val h = hueco.value.coerceIn(0f, 5f); val k = cEsc.value
-                drawCircle(blanco, (10f + h) / 2f * u * k, c, style = Stroke((10f - h) * u * k))
-            }
-            Column(Modifier.align(Alignment.Center).padding(top = 300.dp).graphicsLayer { alpha = txt.value * (1f - sal.value); translationY = (1f - txt.value) * 12.dp.toPx() },
-                horizontalAlignment = Alignment.CenterHorizontally) {
-                TS("*Mallas*", 40, Color.White, acento = false)
-                Spacer(Modifier.height(6.dp))
-                T("NO OFICIAL · DE ESTUDIANTES PARA ESTUDIANTES", ts(9, 500, Color.White, 1.4f, true), Modifier.graphicsLayer { alpha = 0.55f * lema.value })
-            }
-        }
+        T("Importar reemplaza el avance que tienes ahora en este teléfono.", ts(14, 400, pal.faint, lh = 19f))
     }
 }

@@ -1,7 +1,4 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <!-- «Dos aprobadas abren una»: dos materias aprobadas (puntos llenos) se unen en la que abren (anillo). Todo dentro del círculo seguro (r33). -->
-    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="5" android:strokeLineCap="round" android:pathData="M38,38L49.29,59.18M70,38L58.71,59.18" />
-    <path android:fillColor="#FFFFFFFF" android:pathData="M38,38m-8,0a8,8 0,1 1,16 0a8,8 0,1 1,-16 0" />
-    <path android:fillColor="#FFFFFFFF" android:pathData="M70,38m-8,0a8,8 0,1 1,16 0a8,8 0,1 1,-16 0" />
-    <path android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="5" android:pathData="M54,68m-7.5,0a7.5,7.5 0,1 1,15 0a7.5,7.5 0,1 1,-15 0" />
+    <!-- El signo de Mallas: un lado del hexágono, seis veces -->
+    <path android:fillColor="#FFFFFFFF" android:strokeColor="#FFFFFFFF" android:strokeWidth="1.00" android:strokeLineJoin="round" android:pathData="M56.90,34.93L65.01,34.93L70.58,44.56L51.33,44.56ZM71.97,46.97L76.02,54.00L70.46,63.64L60.84,46.97ZM69.07,66.05L65.01,73.07L53.88,73.07L63.50,56.41ZM51.10,73.07L42.99,73.07L37.42,63.44L56.67,63.44ZM36.03,61.03L31.98,54.00L37.54,44.36L47.16,61.03ZM38.93,41.95L42.99,34.93L54.12,34.93L44.50,51.59Z" />
 </vector>

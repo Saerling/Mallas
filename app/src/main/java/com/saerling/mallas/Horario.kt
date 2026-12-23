@@ -150,6 +150,7 @@ fun parseHor(o: JSONObject) = Hor(o.optString("plan", "A"), o.optString("mejor")
     o.optJSONArray("busq").objs { HorBusq(it.optString("id"), it.optString("nombre"), it.optString("libre")) })
 
 private val DIAS = listOf("LUN" to "Lun", "MAR" to "Mar", "MIE" to "Mié", "JUE" to "Jue", "VIE" to "Vie", "SAB" to "Sáb")
+private const val CORAZON = "M12 20s-7.500-4.600-9-9.300C2 7.500 4 5 6.800 5c2 0 3.700 1.100 5.200 3 1.500-1.900 3.200-3 5.200-3C20 5 22 7.500 21 10.700 19.500 15.400 12 20 12 20z"
 private fun q(s: String) = JSONObject.quote(s)
 
 /** Color suave y estable para cada materia (mismo código, mismo color). */
@@ -170,28 +171,20 @@ fun PantallaHorario(m: Malla, a: Acciones) {
     Marco(m, a, "Horario") {
         if (h == null) { T("Cargando tu horario…", ts(14, 400, pal.dim), Modifier.padding(24.dp)); return@Marco }
         Column(Modifier.padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            // Planes
-            Row(Modifier.fillMaxWidth().clip(CircleShape).background(pal.chip).padding(4.dp)) {
-                h.planes.forEach { p ->
-                    val on = p.p == h.plan
-                    Column(Modifier.weight(1f).clip(CircleShape).background(if (on) pal.surface else Color.Transparent).toque(p.p) { a.js("mallasNativo.hor.plan(${q(p.p)})") }
-                        .padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        T("Plan ${p.p}", ts(13, if (on) 600 else 500, if (on) pal.text else pal.dim), max = 1)
-                        T(if (p.n == 0) "vacío" else "${p.n} mat · ${p.cred} cr", ts(10, 500, pal.faint, 0.4f, true), max = 1)
-                    }
-                }
-            }
+            // Planes A/B/C: un selector, con lo que lleva cada uno debajo
+            Segmentos(h.planes.map { it.p to "Plan ${it.p}" }, h.plan, pal, serif = true) { a.js("mallasNativo.hor.plan(${q(it)})") }
+            Row(Modifier.fillMaxWidth()) { h.planes.forEach { p -> T(if (p.n == 0) "vacío" else "${p.n} mat · ${p.cred} cr", ts(14, 400, if (p.p == h.plan) pal.text else pal.dim), Modifier.weight(1f), max = 1, align = TextAlign.Center) } }
             val tot = h.items.sumOf { it.cred }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                T("${h.items.size} materias · $tot créditos", ts(13, 500, pal.dim), Modifier.weight(1f))
-                if (h.estado.isNotBlank()) T(h.estado, ts(11, 500, pal.faint), max = 2)
+                T("${h.items.size} materias · $tot créditos", ts(14, 500, pal.dim), Modifier.weight(1f))
+                if (h.estado.isNotBlank()) T(h.estado, ts(12, 500, pal.faint), max = 2)
             }
             val ausentes = h.items.filter { it.ausente }
             if (ausentes.isNotEmpty()) Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(pal.late.copy(alpha = 0.14f)).padding(12.dp)) {
-                T("Ya no aparece en el SIA: " + ausentes.joinToString(" · ") { "${it.nombre} (${it.grupo})" }, ts(13, 500, pal.late, lh = 18f))
+                T("Ya no aparece en el SIA: " + ausentes.joinToString(" · ") { "${it.nombre} (${it.grupo})" }, ts(14, 500, pal.late, lh = 18f))
             }
             if (h.pares.isNotEmpty()) Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(pal.alert.copy(alpha = 0.12f)).padding(12.dp)) {
-                T("Se cruzan: " + h.pares.joinToString(" · "), ts(13, 500, pal.alert, lh = 18f))
+                T("Se cruzan: " + h.pares.joinToString(" · "), ts(14, 500, pal.alert, lh = 18f))
             }
             Semana(h, pal)
             // Herramientas
@@ -221,20 +214,20 @@ fun PantallaHorario(m: Malla, a: Acciones) {
                         .padding(vertical = 11.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         T("Buscar el código $cod en el SIA", ts(14, 500, pal.text), Modifier.weight(1f)); Ico("M12 5v14M5 12h14", pal.text, 18.dp)
                     }
-                } else if (h.busq.isEmpty()) T("Nada con ese nombre en la malla, las agrupaciones o la libre elección que ya cargaste.", ts(13, 400, pal.dim, lh = 18f))
+                } else if (h.busq.isEmpty()) T("Nada con ese nombre en la malla, las agrupaciones o la libre elección que ya cargaste.", ts(14, 400, pal.dim, lh = 18f))
                 h.busq.forEach { b ->
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).toque(b.id) { foco.clearFocus(); busca = ""; Tacto.tic(); a.js("mallasNativo.hor.agregar(${q(b.id)})") }
                         .padding(vertical = 11.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             T(b.nombre, ts(14, 500, pal.text), max = 2)
-                            T(b.id + if (b.libre.isNotBlank()) " · ${b.libre}" else "", ts(10, 500, pal.faint, 0.6f, true), max = 1)
+                            T(b.id + if (b.libre.isNotBlank()) " · ${b.libre}" else "", ts(12, 500, pal.faint, 0.6f, true), max = 1)
                         }
                         Ico("M12 5v14M5 12h14", pal.text, 18.dp)
                     }
                 }
             }
             if (h.lista.isEmpty()) T("Busca una materia arriba: verás sus grupos con cupos, profesores y horario, y con un toque la pones en tu semana.",
-                ts(13, 400, pal.dim, lh = 19f), Modifier.padding(horizontal = 6.dp))
+                ts(14, 400, pal.dim, lh = 19f), Modifier.padding(horizontal = 6.dp))
             h.lista.forEach { mt -> key(mt.codigo) { MateriaHorario(mt, h, pal, a) } }
         }
     }
@@ -247,15 +240,27 @@ fun Semana(h: Hor, pal: Pal) {
     val h0 = minOf(7, (todas.minOfOrNull { it.s } ?: 420) / 60)
     val h1 = maxOf(18, ((todas.maxOfOrNull { it.e } ?: 1080) + 59) / 60)
     val alto = 46.dp
+    // La tira de días es el encabezado: la fecha de esta semana, hoy encendido y un punto donde hay clase
+    val hoy = java.util.Calendar.getInstance(); val lunes = remember(hoy.get(java.util.Calendar.DAY_OF_YEAR)) { (hoy.clone() as java.util.Calendar).apply { add(java.util.Calendar.DAY_OF_YEAR, -((get(java.util.Calendar.DAY_OF_WEEK) + 5) % 7)) } }
+    val hoyI = (hoy.get(java.util.Calendar.DAY_OF_WEEK) + 5) % 7
     Tarjeta2(pal) {
         Row {
             Spacer(Modifier.width(30.dp))
-            dias.forEach { d -> T(d.second.uppercase(), ts(10, 600, pal.faint, 0.8f, true), Modifier.weight(1f), align = TextAlign.Center) }
+            dias.forEachIndexed { i, d ->
+                val num = remember(lunes, i) { (lunes.clone() as java.util.Calendar).apply { add(java.util.Calendar.DAY_OF_YEAR, i) }.get(java.util.Calendar.DAY_OF_MONTH) }
+                val clases = h.items.sumOf { it.slots.count { s -> s.d == d.first } }; val es = i == hoyI
+                Column(Modifier.weight(1f).semantics(mergeDescendants = true) { contentDescription = "${d.second} $num, " + (if (es) "hoy, " else "") + if (clases == 1) "1 clase" else "$clases clases" }, horizontalAlignment = Alignment.CenterHorizontally) {
+                    TS(d.second.take(1), 19, if (es) pal.text else pal.dim, max = 1)
+                    Spacer(Modifier.height(4.dp))
+                    Box(Modifier.size(34.dp).clip(CircleShape).drawBehind { if (es) encendido(pal) }, contentAlignment = Alignment.Center) { T("$num", ts(16, if (es) 600 else 500, if (es) pal.aprOn else pal.text), max = 1) }
+                    Box(Modifier.padding(top = 4.dp).size(5.dp).clip(CircleShape).background(if (clases > 0) pal.live else Color.Transparent))
+                }
+            }
         }
         Spacer(Modifier.height(6.dp))
         Row(Modifier.height(alto * (h1 - h0))) {
             Column(Modifier.width(30.dp)) {
-                (h0 until h1).forEach { hr -> Box(Modifier.height(alto)) { T("%02d".format(hr), ts(9, 500, pal.faint, mono = true)) } }
+                (h0 until h1).forEach { hr -> Box(Modifier.height(alto)) { T("%02d".format(hr), ts(12, 500, pal.faint, mono = true), max = 1) } }
             }
             dias.forEach { d ->
                 Box(Modifier.weight(1f).fillMaxHeight().padding(horizontal = 1.5.dp).drawBehind {
@@ -264,22 +269,22 @@ fun Semana(h: Hor, pal: Pal) {
                 }) {
                     h.items.forEach { it2 ->
                         it2.slots.filter { it.d == d.first && it.e > it.s }.forEach { s ->
-                            val c = colorMateria(it2.codigo, Est.dark)
+                            val c = colorMateria(it2.codigo, Est.dark); val punto = colorMateria(it2.codigo, false)
                             val y = alto * ((s.s - h0 * 60) / 60f); val alt = alto * ((s.e - s.s) / 60f)
-                            Column(Modifier.offset(y = y).fillMaxWidth().height(alt).padding(vertical = 1.dp).clip(RoundedCornerShape(9.dp)).background(c)
-                                .border(if (it2.conf) 1.5.dp else 0.dp, if (it2.conf) pal.alert else Color.Transparent, RoundedCornerShape(9.dp))
+                            Column(Modifier.offset(y = y).fillMaxWidth().height(alt).padding(vertical = 1.dp).clip(RoundedCornerShape(10.dp)).drawBehind { if (pal.luz) encendido(pal) else drawRect(c); if (pal.luz) drawRoundRect(punto, Offset(0f, 0f), androidx.compose.ui.geometry.Size(3.dp.toPx(), size.height)) }
+                                .border(if (it2.conf) 1.5.dp else 0.dp, if (it2.conf) pal.alert else Color.Transparent, RoundedCornerShape(10.dp))
                                 .semantics { contentDescription = "${it2.nombre}, ${s.t}" }
-                                .toque(it2.key + s.d + s.s) { Est.horDet = it2.key }.padding(horizontal = 4.dp, vertical = 4.dp)) {
-                                val tc = if (Est.dark) Color.White else Color(0xFF1C1C1F)
-                                T(it2.nombre, ts(9, 600, tc, lh = 11f), max = 3)
-                                if (s.salon.isNotBlank()) T(s.salon, ts(8, 500, tc.copy(alpha = 0.75f), mono = true), max = 1)
+                                .toque(it2.key + s.d + s.s) { Est.horDet = it2.key }.padding(start = 6.dp, end = 3.dp, top = 4.dp, bottom = 4.dp)) {
+                                val tc = if (Est.dark || pal.luz) Color.White else Color(0xFF1C1C1F)
+                                T(it2.nombre, ts(11, 600, tc, -0.1f, lh = 13f), max = 3)
+                                if (s.salon.isNotBlank()) T(s.salon, ts(10, 500, tc.copy(alpha = 0.85f), mono = true), max = 1)
                             }
                         }
                     }
                 }
             }
         }
-        if (h.items.isEmpty()) T("Tu semana está libre. Agrega materias abajo.", ts(12, 400, pal.faint), Modifier.padding(top = 8.dp))
+        if (h.items.isEmpty()) T("Tu semana está libre. Agrega materias abajo.", ts(14, 400, pal.faint), Modifier.padding(top = 8.dp))
     }
 }
 
@@ -287,17 +292,17 @@ fun Semana(h: Hor, pal: Pal) {
 fun Comparar(h: Hor, pal: Pal, a: Acciones) {
     val usados = h.planes.filter { it.n > 0 }
     Tarjeta2(pal) {
-        if (usados.size < 2) { T("Arma al menos dos planes para compararlos.", ts(13, 400, pal.dim)); return@Tarjeta2 }
+        if (usados.size < 2) { T("Arma al menos dos planes para compararlos.", ts(14, 400, pal.dim)); return@Tarjeta2 }
         usados.forEachIndexed { i, p ->
             if (i > 0) Box(Modifier.fillMaxWidth().padding(vertical = 8.dp).height(1.dp).background(pal.border))
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).toque(p.p) { a.js("mallasNativo.hor.plan(${q(p.p)})") }.padding(4.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     T("Plan ${p.p}", ts(15, 600, pal.text), Modifier.weight(1f))
-                    if (p.p == h.mejor) Box(Modifier.clip(CircleShape).background(pal.live.copy(alpha = 0.16f)).padding(horizontal = 8.dp, vertical = 3.dp)) { T("MEJOR", ts(9, 600, pal.live, 1f, true)) }
-                    if (p.p == h.plan) { Spacer(Modifier.width(6.dp)); T("ACTUAL", ts(9, 600, pal.faint, 1f, true)) }
+                    if (p.p == h.mejor) Box(Modifier.clip(CircleShape).background(pal.live.copy(alpha = 0.16f)).padding(horizontal = 8.dp, vertical = 3.dp)) { T("MEJOR", ts(12, 600, pal.live, 0.4f, true)) }
+                    if (p.p == h.plan) { Spacer(Modifier.width(6.dp)); T("ACTUAL", ts(12, 600, pal.faint, 0.4f, true)) }
                 }
-                T("${p.n} materias · ${p.cred} créditos · " + (if (p.cruces > 0) "${p.cruces} cruces" else "sin cruces") + " · ${p.llenos} llenos", ts(12, 400, if (p.cruces > 0) pal.alert else pal.dim))
-                if (p.solo.isNotEmpty()) T("Solo aquí: " + p.solo.joinToString(", "), ts(12, 400, pal.faint, lh = 17f))
+                T("${p.n} materias · ${p.cred} créditos · " + (if (p.cruces > 0) "${p.cruces} cruces" else "sin cruces") + " · ${p.llenos} llenos", ts(14, 400, if (p.cruces > 0) pal.alert else pal.dim))
+                if (p.solo.isNotEmpty()) T("Solo aquí: " + p.solo.joinToString(", "), ts(14, 400, pal.faint, lh = 17f))
             }
         }
     }
@@ -311,38 +316,38 @@ fun MateriaHorario(mt: HorMat, h: Hor, pal: Pal, a: Acciones) {
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).toque(mt.codigo + mt.open) { a.js("mallasNativo.hor.abrir(${q(mt.codigo)})") }.padding(vertical = 6.dp)) {
                 T(mt.nombre, ts(15, 600, pal.text, -0.2f), max = 2)
-                T(mt.codigo + if (mt.enHor) " · en tu horario" else "", ts(10, 500, pal.faint, 0.6f, true))
+                T(mt.codigo + if (mt.enHor) " · en tu horario" else "", ts(12, 500, pal.faint, 0.6f, true))
             }
-            Redondo(if (mt.open) "M6 15l6-6 6 6" else "M6 9l6 6 6-6", pal, 44.dp, if (mt.open) "Cerrar grupos" else "Ver grupos") { a.js("mallasNativo.hor.abrir(${q(mt.codigo)})") }
+            Redondo(if (mt.open) "M6 15l6-6 6 6" else "M6 9l6 6 6-6", pal, 48.dp, if (mt.open) "Cerrar grupos" else "Ver grupos") { a.js("mallasNativo.hor.abrir(${q(mt.codigo)})") }
             Spacer(Modifier.width(6.dp))
-            Redondo(P.cerrar, pal, 44.dp, "Quitar ${mt.nombre}") { a.js("mallasNativo.hor.quitarMateria(${q(mt.codigo)})") }
+            Redondo(P.cerrar, pal, 48.dp, "Quitar ${mt.nombre}") { a.js("mallasNativo.hor.quitarMateria(${q(mt.codigo)})") }
         }
         AnimatedVisibility(mt.open) {
             Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Chip("♥ Favoritos", pal, h.soloFav) { a.js("mallasNativo.hor.flag('fav')") }
+                    Chip("Favoritos", pal, h.soloFav) { a.js("mallasNativo.hor.flag('fav')") }
                     Chip("Sin cruces", pal, h.sinCruce) { a.js("mallasNativo.hor.flag('cruce')") }
                 }
                 when {
                     mt.err.isNotBlank() && mt.grupos.isEmpty() -> Column {
                         LaunchedEffect(mt.err) { if (ERRORES_VIBRADOS.add(mt.codigo + "|" + mt.err)) Tacto.rechazar() }   // la háptica de error, una sola vez por fallo (no al volver a la pestaña ni al reabrir)
-                        T("No pude consultar el SIA: ${mt.err}", ts(13, 500, pal.alert, lh = 18f))
+                        T("No pude consultar el SIA: ${mt.err}", ts(14, 500, pal.alert, lh = 18f))
                         Spacer(Modifier.height(8.dp)); Chip("Reintentar", pal) { ERRORES_VIBRADOS.removeAll { it.startsWith(mt.codigo + "|") }; a.js("mallasNativo.hor.reintentar(${q(mt.codigo)})") }
                     }
                     mt.cargando -> Row(verticalAlignment = Alignment.CenterVertically) {
                         // Doce radios de iOS (de Rutas) en el mismo sitio: la caja sigue midiendo 8 dp y el texto no se corre
-                        Cargador12(pal.text, Modifier.size(8.dp))
+                        Orbita(pal.text, Modifier.size(20.dp))
                         Spacer(Modifier.width(10.dp))
-                        T("Consultando el SIA… la primera vez puede tardar hasta 45 s.", ts(13, 400, pal.dim, lh = 18f))
+                        T("Consultando el SIA… la primera vez puede tardar hasta 45 s.", ts(14, 400, pal.dim, lh = 18f))
                     }
-                    mt.grupos.isEmpty() -> T("No hay grupos ofertados para esta materia.", ts(13, 400, pal.dim))
+                    mt.grupos.isEmpty() -> T("No hay grupos ofertados para esta materia.", ts(14, 400, pal.dim))
                     else -> {
                         var fg by remember { mutableStateOf("") }
                         if (mt.grupos.size > 3) Campo(fg, pal, "Filtrar por grupo, profesor o día", Modifier.fillMaxWidth()) { fg = it }
                         val fq = sinTildes(fg.trim())
                         val vis = mt.grupos.filter { (!h.soloFav || it.fav) && (!h.sinCruce || it.cruces.isEmpty()) &&
                             (fq.isEmpty() || sinTildes(it.grupo + " " + it.profes + " " + it.slots.joinToString(" ")).contains(fq)) }
-                        if (vis.isEmpty()) T("Ningún grupo coincide con el filtro.", ts(13, 400, pal.dim))
+                        if (vis.isEmpty()) T("Ningún grupo coincide con el filtro.", ts(14, 400, pal.dim))
                         vis.forEach { g -> GrupoFila(mt.codigo, g, pal, a) }
                     }
                 }
@@ -354,24 +359,24 @@ fun MateriaHorario(mt: HorMat, h: Hor, pal: Pal, a: Acciones) {
 @Composable
 fun GrupoFila(code: String, g: HorGrupo, pal: Pal, a: Acciones) {
     val lleno = g.cupos == 0
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (g.enHor) pal.ink else pal.surface2)
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).drawBehind { if (g.enHor) encendido(pal) else drawRect(pal.surface2) }
         .toque(g.key + g.enHor, enabled = !g.sinHorario) { Tacto.tic(); a.js("mallasNativo.hor.grupo(${q(code)}, ${g.i}, ${q(g.key)})") }.padding(12.dp), verticalAlignment = Alignment.Top) {
-        val tc = if (g.enHor) pal.inkOn else pal.text
+        val tc = if (g.enHor) pal.aprOn else pal.text
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 T(g.grupo, ts(14, 600, tc), max = 1)
                 Spacer(Modifier.width(8.dp))
                 val (ct, cc) = when { g.cupos < 0 -> "SIN DATOS" to tc.copy(alpha = 0.6f); lleno -> "LLENO" to pal.alert; else -> "${g.cupos} CUPOS" to (if (g.enHor) tc else pal.live) }
-                T(ct, ts(10, 600, cc, 0.8f, true))
+                T(ct, ts(12, 600, cc, 0.4f, true))
             }
-            T(g.profes, ts(12, 400, tc.copy(alpha = 0.75f)), max = 2)
-            if (g.slots.isEmpty()) T("Sin horario: no se puede poner en la semana", ts(11, 500, tc.copy(alpha = 0.6f)))
-            g.slots.forEach { T(it, ts(11, 500, tc.copy(alpha = 0.8f), mono = true), max = 1) }
-            if (g.cruces.isNotEmpty()) T("Se cruza con " + g.cruces.joinToString(", "), ts(11, 600, pal.late))
+            T(g.profes, ts(14, 400, tc.copy(alpha = 0.75f)), max = 2)
+            if (g.slots.isEmpty()) T("Sin horario: no se puede poner en la semana", ts(12, 500, tc.copy(alpha = 0.6f)))
+            g.slots.forEach { T(it, ts(12, 500, tc.copy(alpha = 0.8f), mono = true), max = 1) }
+            if (g.cruces.isNotEmpty()) T("Se cruza con " + g.cruces.joinToString(", "), ts(14, 600, if (g.enHor) tc else pal.late))
         }
         Box(Modifier.size(44.dp).clip(CircleShape).semantics { contentDescription = if (g.fav) "Quitar de favoritos" else "Marcar como favorito"; role = Role.Button }
             .toque(g.key + "fav" + g.fav) { a.js("mallasNativo.hor.fav(${q(code)}, ${q(g.key)})") }, contentAlignment = Alignment.Center) {
-            T(if (g.fav) "♥" else "♡", ts(18, 500, if (g.fav) pal.alert else tc.copy(alpha = 0.6f)))
+            Ico(CORAZON, if (g.fav) pal.alert else tc.copy(alpha = 0.6f), 20.dp, if (g.fav) 2.6f else 1.8f, lleno = g.fav)
         }
     }
 }
@@ -393,10 +398,10 @@ fun HojaClase(h: Hor?, pal: Pal, a: Acciones) {
             TS(c.nombre, 28, pal.text, md = false)
             Spacer(Modifier.height(10.dp))
             if (c.profes.isNotBlank()) T(c.profes, ts(14, 400, pal.dim))
-            c.slots.forEach { s -> T(s.t + if (s.salon.isNotBlank()) " · ${s.salon}" else "", ts(13, 500, pal.text, mono = true)) }
+            c.slots.forEach { s -> T(s.t + if (s.salon.isNotBlank()) " · ${s.salon}" else "", ts(14, 500, pal.text, mono = true)) }
             T("${c.cred} créditos · " + when { c.cupos < 0 -> "cupos sin datos"; c.cupos == 0 -> "grupo lleno"; else -> "${c.cupos} cupos" } +
-                if (c.ausente) " · este grupo ya no aparece en el SIA" else "", ts(12, 400, if (c.ausente || c.cupos == 0) pal.alert else pal.dim))
-            if (c.conf) T("Se cruza con otra materia de tu horario", ts(12, 600, pal.alert))
+                if (c.ausente) " · este grupo ya no aparece en el SIA" else "", ts(14, 400, if (c.ausente || c.cupos == 0) pal.alert else pal.dim))
+            if (c.conf) T("Se cruza con otra materia de tu horario", ts(14, 600, pal.alert))
             Spacer(Modifier.height(14.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Chip("Ver cupos en el SIA", pal, modifier = Modifier.weight(1f)) { Est.horDet = null; a.js("openCuposModal(${q(c.codigo)})") }
@@ -426,7 +431,7 @@ fun PantallaLibre(m: Malla, a: Acciones) {
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(pal.chip).toque { a.js("openGrado()") }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     T("¿Prácticas o pasantía?", ts(14, 600, pal.text))
-                    T("Tus créditos de libre elección también sirven. Mira las modalidades de grado.", ts(12, 400, pal.dim, lh = 17f))
+                    T("Tus créditos de libre elección también sirven. Mira las modalidades de grado.", ts(14, 400, pal.dim, lh = 17f))
                 }
                 Ico(P.chev, pal.faint, 16.dp)
             }
@@ -458,14 +463,14 @@ fun PantallaLibre(m: Malla, a: Acciones) {
                 Spacer(Modifier.width(10.dp))
                 Chip("Actualizar", pal) { a.js("mallasNativo.lib.actualizar()") }
             }
-            if (l.estado.isNotBlank() && !l.cargando) T(l.estado, ts(12, 400, pal.faint, lh = 17f), Modifier.padding(horizontal = 4.dp))
+            if (l.estado.isNotBlank() && !l.cargando) T(l.estado, ts(14, 400, pal.faint, lh = 17f), Modifier.padding(horizontal = 4.dp))
             if (l.cargando) Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Cargador12(pal.text, Modifier.size(8.dp))
+                Orbita(pal.text, Modifier.size(20.dp))
                 Spacer(Modifier.width(10.dp))
-                T("Consultando el catálogo del SIA… la primera vez puede tardar.", ts(13, 400, pal.dim))
+                T("Consultando el catálogo del SIA… la primera vez puede tardar.", ts(14, 400, pal.dim))
             }
             if (!l.cargando && l.items.isEmpty() && l.estado.isNotBlank() && !l.estado.contains("⚠"))
-                T(if (l.q.isNotBlank() || l.ocultar) "Sin resultados para ese filtro." else "El SIA no tiene asignaturas en este filtro.", ts(13, 400, pal.dim), Modifier.padding(horizontal = 4.dp))
+                T(if (l.q.isNotBlank() || l.ocultar) "Sin resultados para ese filtro." else "El SIA no tiene asignaturas en este filtro.", ts(14, 400, pal.dim), Modifier.padding(horizontal = 4.dp))
             if (l.items.isNotEmpty()) Tarjeta2(pal) {
                 l.items.forEachIndexed { k, it ->
                     if (k > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(pal.border))
@@ -474,17 +479,17 @@ fun PantallaLibre(m: Malla, a: Acciones) {
                         Column(Modifier.weight(1f)) {
                             T(it.nombre, ts(14, 500, pal.text, lh = 18f), max = 2)
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                T(it.codigo, ts(10, 500, pal.faint, 0.8f, true))
-                                if (it.sin) { Spacer(Modifier.width(8.dp)); T("SIN PROGRAMAR", ts(9, 600, pal.late, 0.8f, true)) }
+                                T(it.codigo, ts(12, 500, pal.faint, 0.4f, true))
+                                if (it.sin) { Spacer(Modifier.width(8.dp)); T("SIN PROGRAMAR", ts(12, 600, pal.late, 0.4f, true)) }
                             }
                         }
-                        T(it.cred.ifBlank { "—" }, ts(13, 600, pal.dim, mono = true))
+                        T(it.cred.ifBlank { "—" }, ts(14, 600, pal.dim, mono = true))
                     }
                 }
             }
             // Hasta 180 a la vista (una lista más larga se traba); para el resto, la búsqueda
             if (l.total > l.items.size && l.items.size < 180) Chip("Mostrar más (${l.total - l.items.size} restantes)", pal, modifier = Modifier.fillMaxWidth()) { a.js("mallasNativo.lib.mas()") }
-            else if (l.total > l.items.size) T("Hay ${l.total - l.items.size} más: escribe arriba para encontrarlas.", ts(12, 400, pal.faint), Modifier.fillMaxWidth().padding(vertical = 8.dp), align = TextAlign.Center)
+            else if (l.total > l.items.size) T("Hay ${l.total - l.items.size} más: escribe arriba para encontrarlas.", ts(14, 400, pal.faint), Modifier.fillMaxWidth().padding(vertical = 8.dp), align = TextAlign.Center)
         }
     }
 }

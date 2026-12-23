@@ -167,7 +167,7 @@ fun VentanaRecompensa(pal: Pal, a: Acciones) {
                     ts(14, 400, pal.dim, lh = 20f))
                 if (Est.anuncioEstado == "error") {
                     Spacer(Modifier.height(10.dp))
-                    T("No hay un video disponible ahora. Puedes intentarlo más tarde desde Ajustes.", ts(13, 500, pal.alert, lh = 18f))
+                    T("No hay un video disponible ahora. Puedes intentarlo más tarde desde Ajustes.", ts(14, 500, pal.alert, lh = 18f))
                 }
                 Spacer(Modifier.height(20.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

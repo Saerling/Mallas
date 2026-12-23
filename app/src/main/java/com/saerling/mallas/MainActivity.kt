@@ -42,6 +42,12 @@ import kotlin.concurrent.thread
  * WebViewAssetLoader (dirección https interna), así que funciona sin internet y guarda tu avance en el teléfono.
  */
 class MainActivity : ComponentActivity() {
+    // De dónde nace lo que se abre: el último toque (los paneles crecen desde ahí y vuelven ahí)
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+        if (ev.actionMasked == android.view.MotionEvent.ACTION_DOWN) { Dedo.p = androidx.compose.ui.geometry.Offset(ev.x, ev.y); Dedo.t = SystemClock.uptimeMillis() }
+        return super.dispatchTouchEvent(ev)
+    }
+
     private lateinit var web: Motor
     private var pendingInstall: Uri? = null
     private var fileCallback: ValueCallback<Array<Uri>>? = null
@@ -78,6 +84,9 @@ class MainActivity : ComponentActivity() {
         Est.pista = !prefs.getBoolean("pista_vista", false)
         Est.presionModo = if (prefs.getString("presion_modo", "B") == "A") "A" else "B"
         Est.reducido = runCatching { android.provider.Settings.Global.getFloat(contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }.getOrDefault(false)
+        // La portada muestra enseguida el último avance que se supo; al girar o rearmarse la app no vuelve a salir
+        Ultimo.pct = prefs.getString("ult_pct", "") ?: ""; Ultimo.creditos = prefs.getString("ult_cr", "") ?: ""
+        Portada.visible = savedInstanceState == null; Portada.p.floatValue = if (Portada.visible) 0f else 1f; Portada.pedir = false
         // Cuántas veces se abrió y desde cuándo: la ventana con recompensa sale sola solo después de unos días de uso
         if (savedInstanceState == null) prefs.edit().putInt("aperturas", prefs.getInt("aperturas", 0) + 1)
             .apply { if (!prefs.contains("primera")) putLong("primera", System.currentTimeMillis()) }.apply()
@@ -86,7 +95,8 @@ class MainActivity : ComponentActivity() {
         // Barras del sistema totalmente transparentes: sin franja detrás de la barra de gestos ni de la de estado.
         @Suppress("DEPRECATION") run { window.statusBarColor = Color.TRANSPARENT; window.navigationBarColor = Color.TRANSPARENT }
         if (android.os.Build.VERSION.SDK_INT >= 29) { window.isNavigationBarContrastEnforced = false; window.isStatusBarContrastEnforced = false }
-        val loader = WebViewAssetLoader.Builder().addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this)).build()
+        val loader = WebViewAssetLoader.Builder().addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
+            .addPathHandler("/res/", WebViewAssetLoader.ResourcesPathHandler(this)).build()
         web = Motor(this).apply {
             setBackgroundColor(Color.TRANSPARENT)
             settings.javaScriptEnabled = true
@@ -224,6 +234,11 @@ class MainActivity : ComponentActivity() {
                     nord(false); web.evaluateJavascript("window.mallasNativo && mallasNativo.aparColor(${JSONObject.quote(c)})", null)
                 }
             }
+            override fun barrasSistema(portada: Boolean) {
+                val claro = !this@MainActivity.dark && !portada
+                WindowCompat.getInsetsController(window, root).apply { isAppearanceLightStatusBars = claro; isAppearanceLightNavigationBars = claro }
+                if (!portada) window.decorView.setBackgroundColor(fondo())
+            }
             override fun pistaVista() { getSharedPreferences("mallas", MODE_PRIVATE).edit().putBoolean("pista_vista", true).apply() }
             override fun elegirCarrera(k: String, segunda: String?) {
                 // Tras cargar la carrera viene el recorrido (aunque la app se cierre en medio, sale la próxima vez)
@@ -254,8 +269,8 @@ class MainActivity : ComponentActivity() {
         Est.reiniciar()
         setContentView(root)
         Tacto.iniciar(root)
-        window.decorView.setBackgroundColor(fondo())
-        WindowCompat.getInsetsController(window, root).apply { isAppearanceLightStatusBars = !dark; isAppearanceLightNavigationBars = !dark }
+        window.decorView.setBackgroundColor(if (Portada.visible) Color.parseColor("#04140E") else fondo())
+        acciones.barrasSistema(Portada.visible)
         // Si la página tardara demasiado, la entrada se retira igual
         retirarEntrada(root, 6000)
         ViewCompat.setOnApplyWindowInsetsListener(root) { v, i ->
@@ -359,7 +374,7 @@ class MainActivity : ComponentActivity() {
         getSharedPreferences("mallas", MODE_PRIVATE).edit().putBoolean("oscuro", dark).apply()
         @Suppress("DEPRECATION") run { window.statusBarColor = Color.TRANSPARENT; window.navigationBarColor = Color.TRANSPARENT }
         window.decorView.setBackgroundColor(fondo())
-        WindowCompat.getInsetsController(window, web).apply { isAppearanceLightStatusBars = !dark; isAppearanceLightNavigationBars = !dark }
+        (!dark && !Portada.visible).let { claro -> WindowCompat.getInsetsController(window, web).apply { isAppearanceLightStatusBars = claro; isAppearanceLightNavigationBars = claro } }
     }
 
     fun sistemaOscuro(): Boolean = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
@@ -616,6 +631,8 @@ class MainActivity : ComponentActivity() {
             if (!m.landing && t != m.tab && t in NATIVAS) { Est.tab = t; tabPedida = t; tabHasta = SystemClock.uptimeMillis() + 1500
                 web.evaluateJavascript("window.mallasNativo && mallasNativo.ir(${JSONObject.quote(t)})", null) } }
         if (Est.recargando) terminarRecarga()
+        if (!m.landing && !m.primera) { val np = pctTexto(m.pct); val nc = creditosTexto(m)
+            if (np != Ultimo.pct || nc != Ultimo.creditos) { Ultimo.pct = np; Ultimo.creditos = nc; getSharedPreferences("mallas", MODE_PRIVATE).edit().putString("ult_pct", np).putString("ult_cr", nc).apply() } }
         // Un estado viejo no devuelve a la pestaña anterior si acabas de tocar otra
         if (SystemClock.uptimeMillis() > tabHasta || m.tab == tabPedida) Est.tab = m.tab
         primeraVez(m)

@@ -45,7 +45,11 @@ def arranque(n):
         if m: v.append(int(m[1]))
         time.sleep(6)
     return v
+subprocess.run(['adb', 'root'], capture_output=True); time.sleep(3); subprocess.run(['adb', 'wait-for-device'])   # para leer también la memoria de la página
 sh('settings put global hide_error_dialogs 1'); res = {}
+def entrar():
+    # La portada (desde el diseño del 23 dic) va antes de la malla
+    if any('Portada' in s for s, _ in nodos()): tocar('Portada', 2); time.sleep(3)
 for a in sys.argv[1:]:
     n, apk = a.split('='); subprocess.run(['adb', 'uninstall', PK], capture_output=True)
     print(subprocess.run(['adb', 'install', '-r', apk], capture_output=True, text=True).stdout.strip())
@@ -54,7 +58,8 @@ for a in sys.argv[1:]:
     tocar(r'Ingenier[ií]a Qu[ií]mica, '); time.sleep(4); tocar(r'^Saltar'); time.sleep(3)
     r = {'apk_kb': os.path.getsize(apk) // 1024}
     t = arranque(9); r['arranque_ms'] = int(st.median(t[1:])); r['arranques'] = t
-    time.sleep(12); r['cpu_reposo_malla_%'] = reposo(); r['memoria_mb'] = memoria()
+    time.sleep(8); r['memoria_al_abrir_mb'] = memoria(); entrar(); time.sleep(5); r['cpu_reposo_malla_%'] = reposo()
+    print(sh('top -b -H -n 1 -d 4 -m 14 -o PID,%CPU,CMD,NAME | tail -15')); r['memoria_mb'] = memoria()
     sh(f'dumpsys gfxinfo {PK} reset')
     for _ in range(4): sh('input swipe 540 1700 540 700 250'); time.sleep(.6); sh('input swipe 540 700 540 1700 250'); time.sleep(.6)
     for _ in range(3): sh('input swipe 900 1300 200 1300 250'); time.sleep(.6); sh('input swipe 200 1300 900 1300 250'); time.sleep(.6)

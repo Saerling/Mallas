@@ -1,7 +1,4 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <!-- Versión monocromo (íconos temáticos): mismas formas con trazos más gruesos para que se lean pequeñas -->
-    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="6" android:strokeLineCap="round" android:pathData="M38,38L49.29,59.18M70,38L58.71,59.18" />
-    <path android:fillColor="#FFFFFFFF" android:pathData="M38,38m-8,0a8,8 0,1 1,16 0a8,8 0,1 1,-16 0" />
-    <path android:fillColor="#FFFFFFFF" android:pathData="M70,38m-8,0a8,8 0,1 1,16 0a8,8 0,1 1,-16 0" />
-    <path android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="6" android:pathData="M54,68m-7,0a7,7 0,1 1,14 0a7,7 0,1 1,-14 0" />
+    <!-- Versión monocromo (íconos temáticos) -->
+    <path android:fillColor="#FFFFFFFF" android:strokeColor="#FFFFFFFF" android:strokeWidth="1.06" android:strokeLineJoin="round" android:pathData="M57.07,33.78L65.67,33.78L71.57,44.00L51.17,44.00ZM73.04,46.55L77.35,54.00L71.45,64.22L61.25,46.55ZM69.97,66.77L65.67,74.22L53.88,74.22L64.08,56.55ZM50.93,74.22L42.33,74.22L36.43,64.00L56.83,64.00ZM34.96,61.45L30.65,54.00L36.55,43.78L46.75,61.45ZM38.03,41.23L42.33,33.78L54.12,33.78L43.92,51.45Z" />
 </vector>
