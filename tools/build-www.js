@@ -12,11 +12,12 @@ function rep(from, to, label) {
   h = h.replace(from, to);
 }
 // 1. Sin Google Tag Manager (la app no manda analítica). gtag queda como función vacía de dataLayer.
-h = h.replace(/\s*<script>addEventListener\('load'[^\n]*googletagmanager\.com\/gtm\.js[^\n]*<\/script>/, '').replace(/\s*<link rel="preconnect"[^>]*>/, '');
+h = h.replace(/\s*<script>addEventListener\('load'[^\n]*googletagmanager\.com\/gtm\.js[^\n]*<\/script>/, '');
 if (h.includes('googletagmanager.com/gtm.js')) { console.error('No pude quitar la analítica'); process.exit(1); }
-// 2. Fuentes empaquetadas en vez de Google Fonts.
+// 2. Las mismas letras de la parte nativa en vez de las de la web.
 { const re = /\n[ \t]*if \(S\.font === 'inter'[^\n]*/; if (!re.test(h)) { console.error('No encontré la carga de Inter'); process.exit(1); } h = h.replace(re, ''); }
-h = h.replace(/<link href="https:\/\/fonts\.googleapis\.com\/[^"]*" rel="stylesheet">/, '<link href="fonts.css" rel="stylesheet">');
+h = h.replace(/<link rel="preload" href="fuentes\/[^>]*>\s*/g, '').replace(/<style id="letras">[\s\S]*?<\/style>/, '<link href="fonts.css" rel="stylesheet">');
+if (h.includes('fuentes/')) { console.error('Quedaron las letras de la web'); process.exit(1); }
 if (h.includes('fonts.googleapis.com/css')) { console.error('No pude quitar Google Fonts'); process.exit(1); }
 // 3. Cada materia lleva su componente para pintarla con su color.
 rep('card.className = `materia ${sClass}`;', 'card.className = `materia ${sClass}`; card.dataset.k = m.cat || \'\';', 'categoría de la materia');
