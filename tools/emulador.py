@@ -59,6 +59,14 @@ def rafaga(n, cmd, tiempos):
     for i, t in enumerate(tiempos):
         time.sleep(max(0, t - (time.time() - t0)))
         subprocess.run(f'adb exec-out screencap -p > {OUT}/{n}-{i:02d}.png', shell=True)
+def portada():
+    # Al abrir, la portada va antes de la malla: se espera a que la malla esté lista y se entra tocando
+    for _ in range(14):
+        if any('Portada:' in s for s, _ in nodos()): tocar(r'Portada:'); time.sleep(1.5)
+        if buscar(r'\| Malla$') and not any('Portada:' in s for s, _ in nodos()): return True
+        if buscar(r'Qu[ée] estudias'): return True
+        time.sleep(1.5)
+    print('la portada no se fue'); return False
 def visible(rx):
     # Centro de un nodo que esté de verdad en pantalla (no tapado por la barra de abajo)
     for t, b in nodos():
@@ -78,7 +86,7 @@ sh('shell', 'am', 'start', '-n', 'com.saerling.mallas/.MainActivity')
 ensenar('00-entrada'); time.sleep(5)
 foto('01-arranque')
 # Primera vez (instalación limpia): «¿Qué estudias?» nativo, elegir carrera y el recorrido con el paso A/B
-if esperar(r'Qu[ée] estudias', 12):
+if esperar(r'Qu[ée] estudias', 25):
     foto('b01-bienvenida')
     open(f'{OUT}/bienvenida.txt', 'w').write('\n'.join(t for t, _ in nodos()))
     if tocar(r'^Doble titulaci[óo]n'): time.sleep(1); tocar(r'Ingenier[ií]a Qu[ií]mica, '); time.sleep(1); foto('b02-doble'); tocar(r'^Una carrera'); time.sleep(1)
@@ -125,7 +133,7 @@ else: print('no apareció la bienvenida nativa')
 for _ in range(3):
     if buscar(r'créditos,'): break
     asegurar(); entrar_quimica() or tocar(r'Ingenier[ií]a Qu[ií]mica') or tocar(r'Empezar|Comenzar|Continuar'); time.sleep(3)
-esperar(r'créditos,', 10)
+portada(); esperar(r'créditos,', 10)
 if tocar(r'Entrar a la malla'): time.sleep(2)
 foto('02-malla')
 # Aprobar con tinta desde el dedo y el porcentaje que rueda: se baja lo justo para ver una disponible y la frase
@@ -150,7 +158,7 @@ sh('shell', 'input', 'keyevent', '4'); time.sleep(1)
 tocar(r'Más opciones de'); foto('06-menu')
 sh('shell', 'input', 'keyevent', '4'); time.sleep(1)
 # Toques sueltos: leyenda, KPI, botones de la cabecera (incluso los que «no hacen nada»)
-for rx in [r'Promedio,|\| Promedio [0-9]', r'Bloqueada', r'Lista']:
+for rx in [r'Bloqueada', r'Disponibles']:
     if tocar(rx): time.sleep(1); foto('06x-' + re.sub(r'[^a-z]', '', rx.lower())[:10]); atras_si_hace_falta()
 # Modo plan (la página entera con la barra nativa encima) y de vuelta a la Malla nativa
 if tocar(r'Planificar'): time.sleep(2); foto('06y-plan'); tocar(r'Salir de planificar'); time.sleep(2)
@@ -183,7 +191,7 @@ asegurar(); esperar(r'(^|\| )Ajustes( \|)?\s*$'); tocar(r'(^|\| )Ajustes( \|)?\s
 # (el panel puede estar terminando de abrir y un solo deslizamiento a veces se queda corto)
 esperar(r'^Azul|\| Azul', 6)
 def muestras():
-    return [(t, b) for t, b in nodos() if re.search(r'\| (Blanco|Azul|Esmeralda|Coral|[ÁA]mbar|Cian|Grafito|Nord)', t)]
+    return [(t, b) for t, b in nodos() if re.search(r'\| (Luz verde|Blanco|Azul|Esmeralda|Coral|[ÁA]mbar|Cian|Grafito|Nord)', t)]
 for k in range(4):
     ms = muestras(); print('muestras', k, [(t.split('|')[1].strip()[:12], b) for t, b in ms])
     nord = [b for t, b in ms if '| Nord' in t and b[2] - b[0] > 40 and b[0] >= 0 and b[2] <= 1080]
@@ -243,19 +251,20 @@ def entrar_quimica():
     return False
 sh('shell', 'am', 'start', '-n', 'com.saerling.mallas/.MainActivity')
 ensenar('13b-reentrada'); time.sleep(2)
-tocar(r'\| Buscar materia'); time.sleep(1); foto('15-buscar')
+rafaga('13c-deslizar', ['input', 'swipe', '540', '1700', '540', '700', '500'], [0.15, 0.35, 0.55, 0.8, 1.3]); portada()
+tocar(r'\| Buscar'); time.sleep(1); foto('15-buscar')
 sh('shell', 'input', 'keyevent', '4'); time.sleep(1)
 sh('shell', 'cmd', 'uimode', 'night', 'yes'); time.sleep(3); foto('14-claro-oscuro')
 # Con «quitar animaciones» del sistema la entrada es solo un fundido corto (y nunca se queda pegada)
 sh('shell', 'settings', 'put', 'global', 'animator_duration_scale', '0')
 sh('shell', 'am', 'force-stop', 'com.saerling.mallas'); time.sleep(1)
-sh('shell', 'am', 'start', '-n', 'com.saerling.mallas/.MainActivity'); ensenar('16-reducida')
+sh('shell', 'am', 'start', '-n', 'com.saerling.mallas/.MainActivity'); ensenar('16-reducida'); portada(); foto('16-reducida-malla')
 sh('shell', 'settings', 'put', 'global', 'animator_duration_scale', '1')
 # Video corto del recorrido (entrada, pestañas, aprobar, presión larga, Ajustes y Noche/Día).
 # Primero se buscan las posiciones con el árbol (lento) y luego se graba con toques fijos, para que el video sea fluido.
 def reinicio():
     sh('shell', 'am', 'force-stop', 'com.saerling.mallas'); time.sleep(1)
-    sh('shell', 'am', 'start', '-n', 'com.saerling.mallas/.MainActivity'); time.sleep(9); asegurar()
+    sh('shell', 'am', 'start', '-n', 'com.saerling.mallas/.MainActivity'); time.sleep(9); asegurar(); portada()
 try:
     reinicio(); esperar(r'\| Malla$', 10)
     pos = {k: buscar(rx) for k, rx in [('promedio', r'\| Promedio$'), ('malla', r'\| Malla$')]}
@@ -277,7 +286,7 @@ try:
         if pos.get(k): sh('shell', 'input', 'tap', *map(str, pos[k]))
         time.sleep(espera)
     sh('shell', 'am', 'start', '-n', 'com.saerling.mallas/.MainActivity'); time.sleep(5)
-    esperar(r'\| Malla$', 25); time.sleep(1.5)   # en el emulador el arranque en frío tarda: no se toca nada antes
+    time.sleep(7); sh('shell', 'input', 'swipe', '540', '1700', '540', '700', '450'); time.sleep(2.5)   # la portada se sube con el dedo; en el emulador el arranque en frío tarda: no se toca nada antes
     toque('promedio'); toque('malla')
     for _ in range(bajadas): sh('shell', 'input', 'swipe', '540', '1500', '540', '1100', '300'); time.sleep(1.2)
     toque('aprobar', 1.8)

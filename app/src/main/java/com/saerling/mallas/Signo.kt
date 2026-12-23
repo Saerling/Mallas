@@ -208,8 +208,8 @@ fun PortadaVista(m: Malla?) {
         if (listo && saltar) { Est.entradaFin = true; irA(1f) }
         else if (Portada.pedir && listo) { Portada.pedir = false; irA(1f) }
     }
-    // Si la página no llega a contestar, la portada no se queda pegada
-    LaunchedEffect(Est.listo, m == null) { if (Est.listo && m == null) { kotlinx.coroutines.delay(2500); irA(1f) } }
+    // La portada espera a que la malla esté lista (nada de pantalla negra); si la página no contesta en 25 s, se quita igual
+    LaunchedEffect(Est.listo, m == null) { if (Est.listo && m == null) { kotlinx.coroutines.delay(19000); irA(1f) } }
     val pct = if (listo) pctTexto(m!!.pct) else Ultimo.pct
     val cr = if (listo) creditosTexto(m!!) else Ultimo.creditos
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -228,7 +228,7 @@ fun PortadaVista(m: Malla?) {
                     onDragEnd = { val v = -vt.calculateVelocity().y; if (Est.listo && Est.malla != null && (sube.value > .22f || v > 900f)) irA(1f, v / size.height) else irA(0f, v / size.height) },
                     onDragCancel = { irA(0f) }) { ch, dy ->
                     y -= dy; vt.addPosition(ch.uptimeMillis, Offset(0f, -y))
-                    val q = (if (y < 0f || !Est.listo) -banda(-y, size.height.toFloat(), density) else y) / size.height
+                    val q = (if (y < 0f || !Est.listo || Est.malla == null) -banda(-y, size.height.toFloat(), density) else y) / size.height
                     scope.launch { sube.snapTo(q); Portada.p.floatValue = q }
                 }
             }) {

@@ -15,6 +15,7 @@ function rep(from, to, label) {
 h = h.replace(/\s*<script async src="https:\/\/www\.googletagmanager\.com\/gtm\.js[^"]*"><\/script>/, '');
 if (h.includes('googletagmanager.com/gtm.js')) { console.error('No pude quitar la analítica'); process.exit(1); }
 // 2. Fuentes empaquetadas en vez de Google Fonts.
+{ const re = /\n[ \t]*if \(S\.font === 'inter'[^\n]*/; if (!re.test(h)) { console.error('No encontré la carga de Inter'); process.exit(1); } h = h.replace(re, ''); }
 h = h.replace(/<link href="https:\/\/fonts\.googleapis\.com\/[^"]*" rel="stylesheet">/, '<link href="fonts.css" rel="stylesheet">');
 if (h.includes('fonts.googleapis.com/css')) { console.error('No pude quitar Google Fonts'); process.exit(1); }
 // 3. Cada materia lleva su componente para pintarla con su color.
@@ -42,14 +43,25 @@ rep('const r = prevKpi.apply(this, arguments); try { fxKpis(); } catch (e) { } r
 rep('const paint = () => { if (seq === libreSeq) libreStatus(',
   "const paint = () => { const _sg = document.querySelector('#libre-status .lib-seg'); if (seq === libreSeq && _sg && document.documentElement.classList.contains('con-nativo')) { _sg.textContent = Math.floor((Date.now() - t0) / 1000) + 's'; return; } if (seq === libreSeq) libreStatus(", 'libre: reloj');
 rep('${Math.floor((Date.now() - t0) / 1000)}s</span>', '<span class="lib-seg">${Math.floor((Date.now() - t0) / 1000)}s</span></span>', 'libre: segundos');
-// 10. Los orbes de carga no se animan si la Malla nativa está encima y no hay una ventana abierta que los muestre.
-rep('function tick() { raf = 0; if (document.hidden || !vivos.size) return;',
-  "function tick() { raf = 0; if (document.hidden || !vivos.size) return; if (document.documentElement.classList.contains('nativo') && !document.querySelector('.modal-overlay.active thinking-orb, #app-hoja.on thinking-orb')) { setTimeout(arrancar, 500); return; }", 'orbes en nativo');
+// 10. La capa «Andén» y la portada de la web no van en la app (trae las suyas). Los íconos sí: reemplazan los emojis en las ventanas.
+function quitar(desde, hasta, label) { const a = h.indexOf(desde), b = h.indexOf(hasta, a); if (a < 0 || b < 0) { console.error('No encontré ' + label); process.exit(1); } const x = h.slice(a, b + hasta.length); h = h.slice(0, a) + h.slice(b + hasta.length); return x; }
+quitar('<style id="anden-web">', "getElementById('anden-web').remove();</script>", 'la capa Andén');
+quitar('<div id="ad-portada"', '</script>', 'la portada');
+const capa = quitar('<script id="anden-web-js">', '</script>', 'el código de la capa');
+const tramo = (a, b) => { const i = capa.indexOf(a), j = capa.indexOf(b, i); if (i < 0 || j < 0) { console.error('No encontré los íconos'); process.exit(1); } return capa.slice(i, j); };
+const iconos = '(function () {\n' + tramo('  var IC = {', '  // El signo de Mallas') + tramo('  // Emojis de la interfaz', '  new MutationObserver(') + '  window.mallasIconos = iconos;\n})();\n';
 // 11. Apariencia nativa: la app elige el color de la página (y de la Malla) con las paletas del lab.
 rep("window.fxClose = function () { modal().classList.remove('active'); };",
-  "window.fxClose = function () { modal().classList.remove('active'); };\n    window.fxColor = function (n) { const p = PRESETS.find(x => x[0] === n); S.preset = p ? n : 'Blanco y negro'; S.p1 = p ? p[1] : PRESETS[0][1]; S.p2 = p ? p[2] : PRESETS[0][2]; S.acc = p ? p[3] : PRESETS[0][3]; apply(); return S.preset; };\n    window.fxColorActual = function () { return S.preset || 'Blanco y negro'; };", 'color desde la app');
+  "window.fxClose = function () { modal().classList.remove('active'); };\n    window.fxColor = function (n) { const p = PRESETS.find(x => x[0] === n); S.preset = p ? n : 'Luz verde'; S.p1 = p ? p[1] : PRESETS[0][1]; S.p2 = p ? p[2] : PRESETS[0][2]; S.acc = p ? p[3] : PRESETS[0][3]; apply(); return S.preset; };\n    window.fxColorActual = function () { return S.preset || 'Blanco y negro'; };", 'color desde la app');
+// 12. Sin espacios ni comentarios de más: se lee y se interpreta más rápido (esbuild; si no está instalado, queda igual).
+let es = null; try { es = require(process.env.ESBUILD || 'esbuild'); } catch (e) { console.warn('Sin esbuild: no se comprime'); }
+const js = c => es ? es.transformSync(c, { loader: 'js', minify: true, charset: 'utf8', legalComments: 'inline' }).code.trim() : c;
+const css = c => es ? es.transformSync(c, { loader: 'css', minify: true, charset: 'utf8' }).code.trim() : c;
+h = h.replace(/<script(?![^>]*\bsrc=)([^>]*)>([\s\S]*?)<\/script>/g, (m, a, c) => /type=/.test(a) ? m : `<script${a}>${js(c)}</script>`).replace(/<style([^>]*)>([\s\S]*?)<\/style>/g, (m, a, c) => `<style${a}>${css(c)}</style>`).replace(/<!--(?!\[)[\s\S]*?-->/g, '');
 // Al final del body para que gane a los estilos del lab que también viven en el body.
 const bodyEnd = h.lastIndexOf('</body>');
-h = h.slice(0, bodyEnd) + '<link rel="stylesheet" href="anden.css">\n<script src="app.js"></script>\n' + h.slice(bodyEnd);
+h = h.slice(0, bodyEnd) + '<link rel="stylesheet" href="anden.min.css">\n<script src="app.min.js"></script>\n' + h.slice(bodyEnd);
 fs.writeFileSync(out, h);
+const www = path.dirname(out), fuente = path.join(__dirname, '..', 'web'), leer = n => fs.readFileSync(path.join(fuente, n), 'utf8');
+fs.writeFileSync(path.join(www, 'app.min.js'), js(iconos + leer('app.js'))); fs.writeFileSync(path.join(www, 'anden.min.css'), css(leer('anden.css'))); fs.writeFileSync(path.join(www, 'migrar.js'), js(leer('migrar.js')));
 console.log('Listo:', path.relative(process.cwd(), out), (h.length / 1024).toFixed(0) + ' KB');

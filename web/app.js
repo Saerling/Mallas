@@ -144,7 +144,7 @@
   document.addEventListener('visibilitychange', function () { if (!document.hidden) { actualizarMini(); pintarFecha(); } });
 
   /* ---------- Colores propios: si los cambias en Personalizar, la app los respeta ---------- */
-  // Los colores por defecto de la página (blanco y negro) no cuentan como cambio: ahí manda el diseño de la app.
+  // Los colores por defecto de la página (tinta, con luz verde o sin ella) no cuentan como cambio: ahí manda el diseño de la app.
   var PRIM_DEF = ['#f2f2f2', '#141414'], ACC_DEF = '#8e8e93';
   function vigilarPersonalizar() {
     var u = $('fx-user');
@@ -175,17 +175,38 @@
     if (h1) h1.after(g); else header.appendChild(g);
   }
 
+  /* ---------- Ventanas de la página: íconos en vez de emojis, crecen desde donde tocaste y las largas llenan la pantalla ---------- */
+  var ultimoToque = null; document.addEventListener('pointerdown', function (e) { ultimoToque = { x: e.clientX, y: e.clientY, t: Date.now() }; }, { capture: true, passive: true });
+  var vestida = null, ventanaMO = null;
+  function vestirVentana() {
+    var v = document.querySelector('.modal-overlay.active, #fx-cmd.on'); if (!v || v === vestida) return; vestida = v;
+    var c = v.querySelector('.modal-content, .fx-cmd-box'), mide = function () { if (c && v.classList.contains('modal-overlay')) v.classList.toggle('larga', v.classList.contains('larga') || c.scrollHeight > innerHeight * .68); };
+    v.classList.remove('larga'); if (window.mallasIconos) mallasIconos(v); mide();
+    if (ventanaMO) ventanaMO.disconnect();
+    ventanaMO = new MutationObserver(function (ms) {
+      if (!v.classList.contains('active') && !v.classList.contains('on')) { ventanaMO.disconnect(); ventanaMO = null; vestida = null; return; }
+      ms.forEach(function (m) { m.addedNodes.forEach(function (n) { if (n.isConnected && window.mallasIconos) mallasIconos(n); }); }); mide();
+    });
+    ventanaMO.observe(v, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+    if (c && c.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      var b = c.getBoundingClientRect(), o = ultimoToque && Date.now() - ultimoToque.t < 1200 ? ultimoToque : { x: b.left + b.width / 2, y: b.bottom };
+      c.style.transformOrigin = (o.x - b.left) + 'px ' + (o.y - b.top) + 'px';
+      c.animate([{ transform: 'scale(.4)', opacity: 0 }, { opacity: 1, offset: .35 }, { transform: 'none', opacity: 1 }], { duration: 420, easing: 'cubic-bezier(.2,1.25,.35,1)' });
+    }
+  }
+
   /* ---------- Si hay una ventana abierta, la barra de abajo se esconde (sin selectores pesados) ---------- */
   function vigilarVentanas() {
     var ultimo = null;
     var sync = function () {
       var abierto = !!document.querySelector('.modal-overlay.active, #app-hoja.on, #fx-cmd.on');
-      H.classList.toggle('app-modal', abierto);
+      H.classList.toggle('app-modal', abierto); if (abierto) vestirVentana();
       if (NAT && abierto !== ultimo) { ultimo = abierto; try { A.capa(abierto); } catch (e) {} }
     };
     new MutationObserver(function (recs) {
       for (var i = 0; i < recs.length; i++) {
         var t = recs[i].target;
+        if (t === vestida && t.classList.contains('modal-overlay') && t.classList.contains('active')) continue;
         if (t.id === 'app-hoja' || t.id === 'fx-cmd' || (t.classList && t.classList.contains('modal-overlay'))) { sync(); return; }
       }
     }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'] });
@@ -458,7 +479,7 @@
     var modo = ''; try { modo = localStorage.getItem('mallas_modo') || ''; } catch (e) {}
     if (modo !== 'noche' && modo !== 'dia' && modo !== 'auto') modo = H.getAttribute('data-theme') === 'light' ? 'dia' : 'noche';
     var color = ''; try { color = typeof window.fxColorActual === 'function' ? fxColorActual() : ''; } catch (e) {}
-    return { modo: modo, color: color || 'Blanco y negro' };
+    return { modo: modo, color: color || 'Luz verde' };
   }
   function ponerTema(t) {
     if (typeof window.applyTheme === 'function') applyTheme(t); else H.setAttribute('data-theme', t);
