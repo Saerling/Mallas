@@ -192,6 +192,8 @@ object Ultimo { var pct = ""; var creditos = "" }
  */
 @Composable
 fun PortadaVista(m: Malla?) {
+    // Lo que entra animado (la bienvenida, los títulos) espera esta señal: vale también si la app se rearmó sin portada
+    LaunchedEffect(Est.listo && m != null) { if (Est.listo && m != null) Est.entradaFin = true }
     if (!Portada.visible) return
     val scope = rememberCoroutineScope()
     val llega = remember { Animatable(if (Est.reducido) 1f else 0f) }
@@ -205,7 +207,6 @@ fun PortadaVista(m: Malla?) {
         if (meta == 1f) Portada.visible = false
     } }
     LaunchedEffect(Unit) { launch { llega.animateTo(1f, spring(dampingRatio = .74f, stiffness = 170f)) }; kotlinx.coroutines.delay(160); texto.animateTo(1f, tween(380, easing = SALIDA)) }
-    LaunchedEffect(listo) { if (listo) Est.entradaFin = true }
     LaunchedEffect(Portada.pedir, listo, saltar) {
         if (listo && saltar) { Est.entradaFin = true; irA(1f) }
         else if (Portada.pedir && listo) { Portada.pedir = false; irA(1f) }

@@ -86,7 +86,7 @@ class MainActivity : ComponentActivity() {
         Est.reducido = runCatching { android.provider.Settings.Global.getFloat(contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }.getOrDefault(false)
         // La portada muestra enseguida el último avance que se supo; al girar o rearmarse la app no vuelve a salir
         Ultimo.pct = prefs.getString("ult_pct", "") ?: ""; Ultimo.creditos = prefs.getString("ult_cr", "") ?: ""
-        Portada.visible = savedInstanceState == null; Portada.p.floatValue = if (Portada.visible) 0f else 1f; Portada.pedir = false
+        Portada.visible = savedInstanceState == null || Est.malla == null; Portada.p.floatValue = if (Portada.visible) 0f else 1f; Portada.pedir = false
         // Cuántas veces se abrió y desde cuándo: la ventana con recompensa sale sola solo después de unos días de uso
         if (savedInstanceState == null) prefs.edit().putInt("aperturas", prefs.getInt("aperturas", 0) + 1)
             .apply { if (!prefs.contains("primera")) putLong("primera", System.currentTimeMillis()) }.apply()
