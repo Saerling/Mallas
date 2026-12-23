@@ -1,10 +1,10 @@
 name: Medir consumo
 # Compara dos versiones publicadas de la app en el mismo emulador. Escribe los números en el registro y en la rama «consumo».
 on:
-  push: { branches: [main], paths: ['tools/medir.py', '.github/workflows/medir.yml'] }
+  push: { branches: [main], paths: ['tools/medir.py'] }
   workflow_dispatch:
     inputs: { antes: { default: 'v0.1.99' }, despues: { default: '' } }
-permissions: { contents: write }
+permissions: { contents: write, actions: read }
 jobs:
   medir:
     runs-on: ubuntu-latest
@@ -15,7 +15,8 @@ jobs:
         env: { GH_TOKEN: "${{ github.token }}", A: "${{ inputs.antes || 'v0.1.99' }}", D: "${{ inputs.despues }}" }
         run: |
           gh release download "$A" --pattern '*.apk' --output antes.apk; ARGS="$A=antes.apk"
-          if [ -n "$D" ]; then gh release download "$D" --pattern '*.apk' --output despues.apk; ARGS="$ARGS $D=despues.apk"; fi
+          if [ "$D" = prueba ]; then R=$(gh run list -w "APK Android" -s success -L 1 --json databaseId -q '.[0].databaseId'); gh run download "$R" -n Mallas-apk -D apk; mv apk/*.apk despues.apk; ARGS="$ARGS prueba=despues.apk"
+          elif [ -n "$D" ]; then gh release download "$D" --pattern '*.apk' --output despues.apk; ARGS="$ARGS $D=despues.apk"; fi
           echo "ARGS=$ARGS" >> "$GITHUB_ENV"
       - name: KVM
         run: |

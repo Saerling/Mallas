@@ -2,16 +2,18 @@ name: Emulador
 on:
   workflow_run: { workflows: ["APK Android"], types: [completed] }
   workflow_dispatch:
-permissions: { contents: write }
+permissions: { contents: write, actions: read }
 jobs:
   emulador:
     if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Bajar el APK publicado
-        env: { GH_TOKEN: "${{ github.token }}" }
-        run: gh release download --repo "${{ github.repository }}" --pattern '*.apk' --output app.apk
+      - name: Bajar el APK (el de esa compilación o, a mano, el último publicado)
+        env: { GH_TOKEN: "${{ github.token }}", CORRIDA: "${{ github.event.workflow_run.id }}" }
+        run: |
+          if [ -n "$CORRIDA" ]; then gh run download "$CORRIDA" --repo "${{ github.repository }}" -n Mallas-apk -D apk && mv apk/*.apk app.apk
+          else gh release download --repo "${{ github.repository }}" --pattern '*.apk' --output app.apk; fi
       - name: KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
