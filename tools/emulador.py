@@ -224,6 +224,7 @@ for i, tab in enumerate(['Promedio', 'Programa', 'Libre', 'Horario', 'Info']):
         if tocar(r'cr[ée]ditos|C[óo]digo'): time.sleep(2); foto('10b-libre-cupos'); sh('shell', 'input', 'keyevent', '4'); time.sleep(1)
     if tab == 'Horario':
         if tocar(r'Buscar|A[ñn]adir materia'): sh('shell', 'input', 'text', 'calculo'); time.sleep(2); foto('11b-horario-buscar'); sh('shell', 'input', 'keyevent', '4'); time.sleep(1)
+        asegurar()
 sh('shell', 'input', 'swipe', '540', '1700', '540', '500', '400'); foto('12b-info-abajo')
 sh('shell', 'input', 'swipe', '540', '1700', '540', '300', '400'); foto('12c-info-mas')
 tocar(r'Ver modalidades|Copiar|Abrir'); time.sleep(1.5); foto('12d-info-boton'); asegurar()
