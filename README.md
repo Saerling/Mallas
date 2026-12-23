@@ -31,7 +31,7 @@ El actualizador necesita que el repositorio sea público.
 
 ## Cómo está hecho
 
-Una actividad con `WebView` que sirve la página desde los assets del APK con `WebViewAssetLoader` (`app/src/main/assets/www`). `index.html` es la página del lab (commit `a43203b`), armada con `node tools/build-www.js <index.html del lab>`: le quita la analítica y Google Fonts, le aplica unos parches (paleta de búsqueda, colores desde la app, menos trabajo cuando no se ve) y le pone encima `anden.css` (el estilo de sus ventanas) y `app.js` (el puente con la app nativa: estado para dibujar, acciones y el botón atrás). La interfaz (Malla, pestañas, barra, Ajustes con Apariencia, hojas) es nativa, en Compose; `migrar.js` apaga los efectos de la página antes de que cargue. Para traer cambios del lab, vuelve a correr ese comando.
+Una actividad con `WebView` que sirve la página desde los assets del APK con `WebViewAssetLoader` (`app/src/main/assets/www`). `index.html` es la página del lab, armada y comprimida con `ESBUILD=<esbuild> node tools/build-www.js <lab>/fuente/index.html`: le quita la analítica y Google Fonts, le aplica unos parches (paleta de búsqueda, colores desde la app, menos trabajo cuando no se ve) y le pone encima `web/anden.css` (el estilo de sus ventanas) y `web/app.js` (el puente con la app nativa: estado para dibujar, acciones y el botón atrás). La interfaz (Malla, pestañas, barra, Ajustes con Apariencia, hojas) es nativa, en Compose; `web/migrar.js` apaga los efectos de la página antes de que cargue. Para traer cambios del lab, vuelve a correr ese comando.
 
 Cada push a `main` compila el APK en GitHub Actions y lo publica como Release, y toma capturas de cada pestaña en Chrome a tamaño de teléfono (artefacto «capturas»).
 
