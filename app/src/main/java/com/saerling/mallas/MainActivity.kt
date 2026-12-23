@@ -84,9 +84,9 @@ class MainActivity : ComponentActivity() {
         Est.pista = !prefs.getBoolean("pista_vista", false)
         Est.presionModo = if (prefs.getString("presion_modo", "B") == "A") "A" else "B"
         Est.reducido = runCatching { android.provider.Settings.Global.getFloat(contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }.getOrDefault(false)
-        // La portada muestra enseguida el último avance que se supo; al girar o rearmarse la app no vuelve a salir
+        // La portada muestra enseguida el último avance que se supo; girar no la repite, porque la app no se rearma
         Ultimo.pct = prefs.getString("ult_pct", "") ?: ""; Ultimo.creditos = prefs.getString("ult_cr", "") ?: ""
-        Portada.visible = savedInstanceState == null || Est.malla == null; Portada.p.floatValue = if (Portada.visible) 0f else 1f; Portada.pedir = false
+        Portada.visible = true; Portada.p.floatValue = if (Portada.visible) 0f else 1f; Portada.pedir = false
         // Cuántas veces se abrió y desde cuándo: la ventana con recompensa sale sola solo después de unos días de uso
         if (savedInstanceState == null) prefs.edit().putInt("aperturas", prefs.getInt("aperturas", 0) + 1)
             .apply { if (!prefs.contains("primera")) putLong("primera", System.currentTimeMillis()) }.apply()
@@ -237,7 +237,7 @@ class MainActivity : ComponentActivity() {
             override fun barrasSistema(portada: Boolean) {
                 val claro = !this@MainActivity.dark && !portada
                 WindowCompat.getInsetsController(window, root).apply { isAppearanceLightStatusBars = claro; isAppearanceLightNavigationBars = claro }
-                if (!portada) window.decorView.setBackgroundColor(fondo())
+                if (!portada) { window.decorView.setBackgroundColor(fondo()); quizasOfrecer() }   // recién al dejar la portada
             }
             override fun pistaVista() { getSharedPreferences("mallas", MODE_PRIVATE).edit().putBoolean("pista_vista", true).apply() }
             override fun elegirCarrera(k: String, segunda: String?) {
@@ -507,7 +507,6 @@ class MainActivity : ComponentActivity() {
         if (System.currentTimeMillis() - p.getLong("primera", System.currentTimeMillis()) < 2L * 24 * 3600 * 1000) return
         pantalla.postDelayed({
             val m = Est.malla
-            if (Portada.visible) { quizasOfrecer(); return@postDelayed }   // espera a que entres: nunca encima de la portada
             if (m == null || m.landing || Est.bienvenida || Est.recorrido >= 0 || Est.focoA != null || Est.capa || Est.drawer || Est.foco != null || Est.menu != null || Est.respaldo || Est.picker != null || Est.horDet != null || Est.kb) return@postDelayed
             p.edit().putBoolean("anuncio_ofrecido", true).apply()
             Est.anuncioEstado = ""; Est.anuncio = true
@@ -637,7 +636,7 @@ class MainActivity : ComponentActivity() {
         // Un estado viejo no devuelve a la pestaña anterior si acabas de tocar otra
         if (SystemClock.uptimeMillis() > tabHasta || m.tab == tabPedida) Est.tab = m.tab
         primeraVez(m)
-        if (!Est.listo) { Est.listo = true; quizasOfrecer() }
+        if (!Est.listo) { Est.listo = true }
         if (Est.foco != null && !m.mats.containsKey(Est.foco)) Est.foco = null
         if (Est.focoA != null && !m.mats.containsKey(Est.focoA)) Est.focoA = null
         syncCapas()

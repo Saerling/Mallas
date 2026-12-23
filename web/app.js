@@ -178,17 +178,19 @@
   /* ---------- Ventanas de la página: íconos en vez de emojis, crecen desde donde tocaste y las largas llenan la pantalla ---------- */
   var ultimoToque = null; document.addEventListener('pointerdown', function (e) { ultimoToque = { x: e.clientX, y: e.clientY, t: Date.now() }; }, { capture: true, passive: true });
   var vestida = null, ventanaMO = null;
-  function vestirVentana() {
-    var vs = document.querySelectorAll('.modal-overlay.active, #fx-cmd.on'), v = vs[vs.length - 1]; if (!v || v === vestida) return; vestida = v; var alto = innerHeight;
+  var altoLibre = 0;
+  addEventListener('orientationchange', function () { altoLibre = 0; });
+  function vestirVentana(yaEstaba) {
+    var vs = document.querySelectorAll('.modal-overlay.active, #fx-cmd.on'), v = vs[vs.length - 1]; if (!v || v === vestida) return; vestida = v; altoLibre = Math.max(altoLibre, innerHeight); var alto = altoLibre;
     var c = v.querySelector('.modal-content, .fx-cmd-box'), mide = function () { if (c && v.classList.contains('modal-overlay')) v.classList.toggle('larga', v.classList.contains('larga') || c.scrollHeight > alto * .68); };
     v.classList.remove('larga'); if (window.mallasIconos) mallasIconos(v); mide();
     if (ventanaMO) ventanaMO.disconnect();
     ventanaMO = new MutationObserver(function (ms) {
-      if (!v.classList.contains('active') && !v.classList.contains('on')) { ventanaMO.disconnect(); ventanaMO = null; vestida = null; vestirVentana(); return; }
+      if (!v.classList.contains('active') && !v.classList.contains('on')) { ventanaMO.disconnect(); ventanaMO = null; vestida = null; vestirVentana(true); return; }
       ms.forEach(function (m) { m.addedNodes.forEach(function (n) { if (n.isConnected && window.mallasIconos) mallasIconos(n); }); }); mide();
     });
     ventanaMO.observe(v, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
-    if (c && c.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (!yaEstaba && c && c.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
       var b = c.getBoundingClientRect(), o = ultimoToque && Date.now() - ultimoToque.t < 1200 ? ultimoToque : { x: b.left + b.width / 2, y: b.bottom };
       c.style.transformOrigin = (o.x - b.left) + 'px ' + (o.y - b.top) + 'px';
       c.animate([{ transform: 'scale(.4)', opacity: 0 }, { opacity: 1, offset: .35 }, { transform: 'none', opacity: 1 }], { duration: 420, easing: 'cubic-bezier(.2,1.25,.35,1)' });
