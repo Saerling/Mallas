@@ -507,7 +507,7 @@ class MainActivity : ComponentActivity() {
         if (System.currentTimeMillis() - p.getLong("primera", System.currentTimeMillis()) < 2L * 24 * 3600 * 1000) return
         pantalla.postDelayed({
             val m = Est.malla
-            if (m == null || m.landing || Est.bienvenida || Est.recorrido >= 0 || Est.focoA != null || Est.capa || Est.drawer || Est.foco != null || Est.menu != null || Est.respaldo || Est.picker != null || Est.horDet != null || Est.kb) return@postDelayed
+            if (m == null || Portada.visible || m.landing || Est.bienvenida || Est.recorrido >= 0 || Est.focoA != null || Est.capa || Est.drawer || Est.foco != null || Est.menu != null || Est.respaldo || Est.picker != null || Est.horDet != null || Est.kb) return@postDelayed
             p.edit().putBoolean("anuncio_ofrecido", true).apply()
             Est.anuncioEstado = ""; Est.anuncio = true
         }, 2500)
@@ -636,7 +636,7 @@ class MainActivity : ComponentActivity() {
         // Un estado viejo no devuelve a la pestaña anterior si acabas de tocar otra
         if (SystemClock.uptimeMillis() > tabHasta || m.tab == tabPedida) Est.tab = m.tab
         primeraVez(m)
-        if (!Est.listo) { Est.listo = true }
+        if (!Est.listo) { Est.listo = true; if (!Portada.visible) quizasOfrecer() }
         if (Est.foco != null && !m.mats.containsKey(Est.foco)) Est.foco = null
         if (Est.focoA != null && !m.mats.containsKey(Est.focoA)) Est.focoA = null
         syncCapas()

@@ -459,7 +459,7 @@ fun Pantalla(a: Acciones) {
     // Fondo del tema detrás del cambio de pestaña: sin destello de otro color (p. ej. con Nord)
     val fondo = paleta().bg
     // Con la portada a la vista, la malla espera justo debajo y sube con ella
-    Box(Modifier.fillMaxSize().graphicsLayer { translationY = if (Portada.visible) (1f - Portada.p.floatValue) * size.height else 0f }.then(if (Est.vivo || Est.focoA != null) Modifier else Modifier.clearAndSetSemantics { }).background(fondo).veloTema(fondo)) {
+    Box(Modifier.fillMaxSize().graphicsLayer { translationY = if (Portada.visible) (1f - Portada.p.floatValue) * size.height else 0f }.then(if (Est.legible) Modifier else Modifier.clearAndSetSemantics { }).background(fondo).veloTema(fondo)) {
     androidx.compose.animation.AnimatedContent(tab, Modifier.fillMaxSize(), transitionSpec = {
         // La pantalla nueva entra desde el lado hacia el que va la píldora (de Plata): barra y pantalla se mueven como una sola cosa
         val dir = if (TABS.indexOfFirst { it.first == targetState } >= TABS.indexOfFirst { it.first == initialState }) 1 else -1
@@ -1132,17 +1132,17 @@ fun MiniBarra(p: Prox, pal: Pal, onTap: () -> Unit) {
         .toque(onTap = onTap).padding(start = 20.dp, end = 18.dp), verticalAlignment = Alignment.CenterVertically) {
         if (p.cls == "now" || p.cls == "soon") { Box(Modifier.size(9.dp).clip(CircleShape).background(if (p.cls == "now") pal.live else pal.late)); Spacer(Modifier.width(9.dp)) }
         // Si no cabe, se recorta el nombre: la hora y el salón siempre se leen
-        Row(Modifier.weight(1f)) {
+        BoxWithConstraints(Modifier.weight(1f)) { val tope = maxWidth * 0.72f; Row {
             TS(p.nombre, 19, pal.text, Modifier.weight(1f, fill = false), max = 1, md = false)
-            TS(", " + fraseClase(p), 19, pal.text, max = 1, md = false)
-        }
+            TS(", " + fraseClase(p), 19, pal.text, Modifier.widthIn(max = tope), max = 1, md = false)
+        } }
         Spacer(Modifier.width(10.dp)); Ico(P.horario, pal.text, 22.dp)
     }
 }
 /** «Mañana · 404» y «07:00» → «mañana a las 7». */
 fun fraseClase(p: Prox): String {
     val c = p.cuando.substringBefore(" · ").trim().replaceFirstChar { it.lowercase() }
-    val salon = p.cuando.substringAfterLast(" · ", "").trim().let { if (it.isBlank() || it.startsWith("hasta")) "" else ", $it" }
+    val salon = p.cuando.substringAfterLast(" · ", "").trim().substringBefore(", ").let { if (it.isBlank() || it.startsWith("hasta")) "" else ", $it" }
     val h = p.hora.substringBefore(':').toIntOrNull(); val mm = p.hora.substringAfter(':', "00")
     val h12 = h?.let { ((it + 11) % 12 + 1).toString() + if (mm != "00") ":$mm" else "" }
     return when { p.cls == "now" -> "ahora" + (Regex("hasta [0-9:]+").find(p.cuando)?.value?.let { " $it" } ?: "") + salon; p.cls == "soon" -> c + salon; h12 == null -> c + salon; else -> "$c a la${if ((h + 11) % 12 + 1 == 1) "" else "s"} $h12$salon" }

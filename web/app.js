@@ -178,15 +178,16 @@
   /* ---------- Ventanas de la página: íconos en vez de emojis, crecen desde donde tocaste y las largas llenan la pantalla ---------- */
   var ultimoToque = null; document.addEventListener('pointerdown', function (e) { ultimoToque = { x: e.clientX, y: e.clientY, t: Date.now() }; }, { capture: true, passive: true });
   var vestida = null, ventanaMO = null;
-  var altoLibre = 0;
-  addEventListener('orientationchange', function () { altoLibre = 0; });
-  function vestirVentana(yaEstaba) {
-    var vs = document.querySelectorAll('.modal-overlay.active, #fx-cmd.on'), v = vs[vs.length - 1]; if (!v || v === vestida) return; vestida = v; altoLibre = Math.max(altoLibre, innerHeight); var alto = altoLibre;
+  var altoLibre = innerHeight, anchoVisto = innerWidth, abiertas = [];   // el alto sin teclado, y las que ya hicieron su entrada
+  addEventListener('resize', function () { if (innerWidth !== anchoVisto) { anchoVisto = innerWidth; altoLibre = innerHeight; } });
+  function vestirVentana() {
+    abiertas = abiertas.filter(function (x) { return x.classList.contains('active') || x.classList.contains('on'); });
+    var vs = document.querySelectorAll('.modal-overlay.active, #fx-cmd.on'), v = vs[vs.length - 1]; if (!v || v === vestida) return; vestida = v; var yaEstaba = abiertas.indexOf(v) >= 0; if (!yaEstaba) abiertas.push(v); altoLibre = Math.max(altoLibre, innerHeight); var alto = altoLibre;
     var c = v.querySelector('.modal-content, .fx-cmd-box'), mide = function () { if (c && v.classList.contains('modal-overlay')) v.classList.toggle('larga', v.classList.contains('larga') || c.scrollHeight > alto * .68); };
     v.classList.remove('larga'); if (window.mallasIconos) mallasIconos(v); mide();
     if (ventanaMO) ventanaMO.disconnect();
     ventanaMO = new MutationObserver(function (ms) {
-      if (!v.classList.contains('active') && !v.classList.contains('on')) { ventanaMO.disconnect(); ventanaMO = null; vestida = null; vestirVentana(true); return; }
+      if (!v.classList.contains('active') && !v.classList.contains('on')) { ventanaMO.disconnect(); ventanaMO = null; vestida = null; vestirVentana(); return; }
       ms.forEach(function (m) { m.addedNodes.forEach(function (n) { if (n.isConnected && window.mallasIconos) mallasIconos(n); }); }); mide();
     });
     ventanaMO.observe(v, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
@@ -202,7 +203,7 @@
     var ultimo = null;
     var sync = function () {
       var abierto = !!document.querySelector('.modal-overlay.active, #app-hoja.on, #fx-cmd.on');
-      H.classList.toggle('app-modal', abierto); if (abierto) vestirVentana();
+      H.classList.toggle('app-modal', abierto); vestirVentana();
       if (NAT && abierto !== ultimo) { ultimo = abierto; try { A.capa(abierto); } catch (e) {} }
     };
     new MutationObserver(function (recs) {
