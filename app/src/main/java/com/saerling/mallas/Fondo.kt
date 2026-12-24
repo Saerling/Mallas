@@ -61,13 +61,13 @@ object Fondo {
         }
         val b = when { verde -> if (osc && !Est.dark) Color(0xFF12935F) else Verde.B; bn -> if (osc) Color(0xFF55565B) else Color(0xFF8B8A83); nord -> Color(0xFF5E81AC); else -> dia }
         val c = when { verde -> if (osc) Verde.C else Color(0xFF9CCB4F); bn -> if (osc) Color(0xFFD5D5DA) else Color(0xFFB9B7AE); else -> noche }
-        val w = if (osc) Color.White else Color(0xFF0B0E0B)
-        val texto = lerp(a, w, if (osc) .97f else .95f); val dim = lerp(a, w, .80f); val faint = lerp(a, w, .72f)
+        val w = if (osc) Color.White else Color(0xFF14210F)
+        val texto = lerp(a, w, if (osc) .97f else .95f); val dim = lerp(a, w, .89f); val faint = lerp(a, w, .85f)
         val ok = if (osc) noche else dia
         val conLuz = verde
         var p = b0.copy(bg = a, text = texto, dim = dim, faint = faint, ink = texto, inkOn = a,
-            surface = lerp(a, w, if (osc) .075f else 0f).let { if (osc) it else lerp(it, Color.White, .6f) }.copy(alpha = .86f),
-            surface2 = lerp(a, w, if (osc) .125f else .05f).copy(alpha = .90f), chip = w.copy(alpha = if (osc) .11f else .08f), border = w.copy(alpha = if (osc) .13f else .12f),
+            surface = lerp(a, w, if (osc) .075f else 0f).let { if (osc) it else lerp(it, Color.White, .6f) }.copy(alpha = .74f),
+            surface2 = lerp(a, w, if (osc) .125f else .05f).copy(alpha = .80f), chip = w.copy(alpha = if (osc) .11f else .08f), border = w.copy(alpha = if (osc) .13f else .12f),
             dock = lerp(a, w, if (osc) .10f else 0f).copy(alpha = .95f), sheet = lerp(a, w, if (osc) .07f else 0f).let { if (osc) it else lerp(it, Color.White, .6f) },
             off = lerp(a, w, .38f))
         p = when {
@@ -77,7 +77,7 @@ object Fondo {
             else -> p.copy(ink = ok, inkOn = sobre(ok), apr = ok, aprOn = sobre(ok), luz = false, acc = legible(ok, osc))
         }
         // La luz baja solo lo necesario para que el texto más tenue se lea aun sobre el punto más encendido
-        var f = .62f
+        var f = .70f
         val muestra = Luces(a, b, c, f)
         while (f > .04f && minOf(contraste(p.faint, muestra.punto(f)), contraste(p.faint, lerp(a, b, f)), contraste(p.acento, muestra.punto(f))) < 4.6f) f -= .01f
         return Tono(p, Luces(a, b, c, f))

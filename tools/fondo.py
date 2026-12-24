@@ -4,6 +4,8 @@ import base64, json, os, re, subprocess, sys, time
 OUT = 'fondo'; os.makedirs(OUT, exist_ok=True); PK = 'com.saerling.mallas'
 def sh(*a): return subprocess.run(['adb', *a], capture_output=True, text=True).stdout
 def nodos():
+    foco = sh('shell', 'dumpsys', 'window', 'windows').split('mCurrentFocus', 1)[-1][:200]
+    if 'Not Responding' in foco: sh('shell', 'input', 'keyevent', '20'); sh('shell', 'input', 'keyevent', '20'); sh('shell', 'input', 'keyevent', '66'); time.sleep(1.5)
     for _ in range(4):
         sh('shell', 'rm', '-f', '/sdcard/v.xml'); sh('shell', 'uiautomator', 'dump', '/sdcard/v.xml'); x = sh('shell', 'cat', '/sdcard/v.xml')
         if '<node' in x: break
@@ -64,11 +66,11 @@ def completo(forma, modo):
     for _ in range(15):
         if buscar(r'Qu[ée] estudias'): break
         time.sleep(1.5)
-    foto(k + '-bienvenida')
+    time.sleep(3); foto(k + '-bienvenida')
     tocar(r'Ingenier[ií]a Qu[ií]mica', 3, primero=True); time.sleep(5); foto(k + '-recorrido')
-    sh('shell', 'pm', 'clear', PK); abrir(forma, modo, 'Luz verde'); time.sleep(8); entrar(k); foto(k + '-malla')
+    sh('shell', 'pm', 'clear', PK); abrir(forma, modo, 'Luz verde'); time.sleep(14); lista(); abrir(forma, modo, 'Luz verde'); entrar(k); foto(k + '-malla')
     desliza(700); foto(k + '-malla2')
-    p = buscar(r'disponible$', 420, 1900)
+    p = buscar(r'disponible$', 420, 1900) or buscar(r'aprobada$', 420, 1750)
     if p: sh('shell', 'input', 'swipe', *map(str, p + p), '900'); time.sleep(2); foto(k + '-conexiones'); cerrar()
     tocar(r'Más opciones de', y0=420, y1=1900); foto(k + '-menu'); cerrar()
     tocar(r'\| Ajustes$|^Ajustes \|', 2); foto(k + '-ajustes'); desliza(1000); foto(k + '-ajustes2')
@@ -90,7 +92,7 @@ def completo(forma, modo):
     if pestana('Info'): foto(k + '-info'); desliza(1000); foto(k + '-info2'); desliza(1300); foto(k + '-info3')
     pestana('Malla')
     if tocar(r'\| Buscar', 2.2): foto(k + '-buscar')
-    cerrar(); cerrar(); abrir(forma, modo, 'Luz verde'); entrar(k + '-x')
+    cerrar(); sh('shell', 'input', 'swipe', '540', '700', '540', '1900', '300'); time.sleep(1.5)
     if tocar(r'Planificar', 3.5): foto(k + '-plan'); desliza(700); foto(k + '-plan2')
 def corto(cs):
     sh('shell', 'pm', 'clear', PK); abrir(0, 'noche', 'Luz verde'); time.sleep(10)
