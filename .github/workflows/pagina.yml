@@ -12,7 +12,7 @@ jobs:
         with: { ref: muestra-pagina, path: pagina }
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
-      - run: npm i --no-save playwright@1.49.0 && npx playwright install --with-deps chromium
+      - run: npm i --no-save playwright@1.49.0 && google-chrome --version
       - run: |
           mkdir -p fotos; (cd pagina && python3 -m http.server 8123 >/dev/null 2>&1 &); sleep 2
           node tools/pagina.mjs | tee fotos/informe.txt
