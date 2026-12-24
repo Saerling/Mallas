@@ -63,6 +63,11 @@ def lista():
 def entrar(k):
     lista(); time.sleep(2)
     foto(k + '-portada', False); tocar(r'\| Portada:', 2.5)
+def elegir(k):
+    tocar(r'Agregar materia', 1.8, y0=300, y1=1900)
+    for _ in range(3):
+        if tocar(r'Elegir materia', 2, y0=300, y1=1900): return foto(k + '-elegir')
+        desliza(250)
 def pestana(n): cerrar(); return tocar(r'\| ' + n + '$', 2.5)
 def completo(forma, modo):
     k = f'{forma}-{modo}'
@@ -88,8 +93,7 @@ def completo(forma, modo):
     cerrar()
     if pestana('Promedio'):
         foto(k + '-promedio'); desliza(900); foto(k + '-promedio2')
-        desliza(-600); desliza(-600); tocar(r'Agregar materia', 1.8, y0=300, y1=1900); desliza(250)
-        if tocar(r'Elegir materia', 2, y0=300, y1=1950): foto(k + '-elegir')
+        elegir(k)
     if pestana('Programa'):
         foto(k + '-programa')
         if tocar(r'C[áa]lculo integral', 6): foto(k + '-cupos')
@@ -113,8 +117,12 @@ def video(forma, modo):
         if pos[n]: tap(pos[n]); time.sleep(1.7)
     rec.wait(); time.sleep(1); subprocess.run(['adb', 'pull', '/sdcard/v.mp4', f'{OUT}/{forma}-{modo}.mp4'])
 def corto(cs):
-    sh('shell', 'pm', 'clear', PK); abrir(0, 'noche', 'Luz verde'); time.sleep(10)
+    sh('shell', 'pm', 'clear', PK); abrir(0, 'noche', 'Luz verde'); time.sleep(10); lista(); time.sleep(3); abrir(0, 'noche', 'Luz verde'); lista()
     for c in cs:
+        if c.startswith('elegir'):
+            _, forma, modo = c.split(':'); abrir(int(forma), modo, 'Luz verde'); lista()
+            if pestana('Promedio'): desliza(900); elegir(f'{forma}-{modo}')
+            continue
         forma, modo, color = c.split(':'); color = color.replace('_', ' '); k = f'{forma}-{modo}-{color.lower().replace(" ", "")}'
         abrir(forma, modo, color); entrar(k); foto(k + '-malla')
         if color == 'Nord' or color == 'Blanco y negro':
