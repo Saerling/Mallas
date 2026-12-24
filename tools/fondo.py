@@ -58,7 +58,8 @@ def lista():
         time.sleep(1)
     print('la portada no cargó', flush=True); return False
 def entrar(k):
-    lista(); time.sleep(2); foto(k + '-portada', False); tocar(r'\| Portada:', 2.5)
+    lista(); time.sleep(2)
+    foto(k + '-portada', False); tocar(r'\| Portada:', 2.5)
 def pestana(n): cerrar(); return tocar(r'\| ' + n + '$', 2.5)
 def completo(forma, modo):
     k = f'{forma}-{modo}'
@@ -68,7 +69,11 @@ def completo(forma, modo):
         time.sleep(1.5)
     time.sleep(3); foto(k + '-bienvenida')
     tocar(r'Ingenier[ií]a Qu[ií]mica', 3, primero=True); time.sleep(5); foto(k + '-recorrido')
-    sh('shell', 'pm', 'clear', PK); abrir(forma, modo, 'Luz verde'); time.sleep(14); lista(); abrir(forma, modo, 'Luz verde'); entrar(k); foto(k + '-malla')
+    sh('shell', 'pm', 'clear', PK); abrir(forma, modo, 'Luz verde'); time.sleep(14); lista(); time.sleep(4)
+    for _ in range(3):
+        abrir(forma, modo, 'Luz verde')
+        if lista(): break
+    entrar(k); foto(k + '-malla')
     desliza(700); foto(k + '-malla2')
     p = buscar(r'disponible$', 420, 1900) or buscar(r'aprobada$', 420, 1750)
     if p: sh('shell', 'input', 'swipe', *map(str, p + p), '900'); time.sleep(2); foto(k + '-conexiones'); cerrar()
@@ -90,10 +95,19 @@ def completo(forma, modo):
         if tocar(r'Fluidos', 2, primero=True): foto(k + '-clase')
         cerrar(); desliza(1200); foto(k + '-horario2')
     if pestana('Info'): foto(k + '-info'); desliza(1000); foto(k + '-info2'); desliza(1300); foto(k + '-info3')
-    pestana('Malla')
+    pestana('Malla'); desliza(1000); foto(k + '-malla3'); sh('shell', 'input', 'swipe', '900', '1000', '250', '1000', '400'); time.sleep(1.5); foto(k + '-malla4')
     if tocar(r'\| Buscar', 2.2): foto(k + '-buscar')
-    cerrar(); sh('shell', 'input', 'swipe', '540', '700', '540', '1900', '300'); time.sleep(1.5)
+    cerrar(); [sh('shell', 'input', 'swipe', '540', '700', '540', '1900', '300') for _ in range(4)]; time.sleep(1.5)
     if tocar(r'Planificar', 3.5): foto(k + '-plan'); desliza(700); foto(k + '-plan2')
+def video(forma, modo):
+    # De la portada a la malla y un paseo por las pestañas, para ver el paso
+    abrir(forma, modo, 'Luz verde'); lista(); time.sleep(3)
+    pos = {n: buscar(r'\| ' + n + '$') for n in ['Promedio', 'Horario', 'Malla']}
+    rec = subprocess.Popen(['adb', 'shell', 'screenrecord', '--time-limit', '11', '--size', '540x1200', '--bit-rate', '3000000', '/sdcard/v.mp4']); time.sleep(1.8)
+    sh('shell', 'input', 'swipe', '540', '1500', '540', '500', '420'); time.sleep(2.4)
+    for n in pos:
+        if pos[n]: tap(pos[n]); time.sleep(1.7)
+    rec.wait(); time.sleep(1); subprocess.run(['adb', 'pull', '/sdcard/v.mp4', f'{OUT}/{forma}-{modo}.mp4'])
 def corto(cs):
     sh('shell', 'pm', 'clear', PK); abrir(0, 'noche', 'Luz verde'); time.sleep(10)
     for c in cs:
@@ -104,6 +118,6 @@ def corto(cs):
                 if pestana(t): foto(k + '-' + t.lower())
             pestana('Malla'); tocar(r'\| Ajustes$|^Ajustes \|', 2); foto(k + '-ajustes'); cerrar()
 sh('shell', 'settings', 'put', 'secure', 'immersive_mode_confirmations', 'confirmed')
-if sys.argv[1] == 'completo': completo(int(sys.argv[2]), sys.argv[3])
+if sys.argv[1] == 'completo': completo(int(sys.argv[2]), sys.argv[3]); video(int(sys.argv[2]), sys.argv[3])
 else: corto(sys.argv[2:])
 c = sh('logcat', '-d', '-b', 'crash'); print('CIERRE\n' + c[-2500:] if PK in c else 'sin cierres', flush=True)

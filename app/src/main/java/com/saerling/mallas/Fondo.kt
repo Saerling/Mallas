@@ -62,7 +62,7 @@ object Fondo {
         val b = when { verde -> if (osc && !Est.dark) Color(0xFF12935F) else Verde.B; bn -> if (osc) Color(0xFF55565B) else Color(0xFF8B8A83); nord -> Color(0xFF5E81AC); else -> dia }
         val c = when { verde -> if (osc) Verde.C else Color(0xFF9CCB4F); bn -> if (osc) Color(0xFFD5D5DA) else Color(0xFFB9B7AE); else -> noche }
         val w = if (osc) Color.White else Color(0xFF14210F)
-        val texto = lerp(a, w, if (osc) .97f else .95f); val dim = lerp(a, w, .89f); val faint = lerp(a, w, .85f)
+        val texto = lerp(a, w, if (osc) .97f else .95f); val dim = lerp(a, w, if (nord) .95f else .90f); val faint = lerp(a, w, .85f)
         val ok = if (osc) noche else dia
         val conLuz = verde
         var p = b0.copy(bg = a, text = texto, dim = dim, faint = faint, ink = texto, inkOn = a,
@@ -76,10 +76,11 @@ object Fondo {
             nord -> p.copy(acc = if (osc) Color(0xFF9FD2E0) else Color(0xFF3F5E86), ink = b0.ink, inkOn = b0.inkOn, apr = b0.ink, aprOn = b0.inkOn, luz = false)
             else -> p.copy(ink = ok, inkOn = sobre(ok), apr = ok, aprOn = sobre(ok), luz = false, acc = legible(ok, osc))
         }
-        // La luz baja solo lo necesario para que el texto más tenue se lea aun sobre el punto más encendido
+        // La luz baja solo lo necesario para que el texto más tenue se lea aun sobre el punto más encendido.
+        // El acento solo va en títulos grandes: ahí basta con 3,3
         var f = .70f
         val muestra = Luces(a, b, c, f)
-        while (f > .04f && minOf(contraste(p.faint, muestra.punto(f)), contraste(p.faint, lerp(a, b, f)), contraste(p.acento, muestra.punto(f))) < 4.6f) f -= .01f
+        while (f > .04f && minOf(contraste(p.faint, muestra.punto(f)), contraste(p.faint, lerp(a, b, f)), contraste(p.acento, muestra.punto(f)) * 1.4f) < 4.6f) f -= .01f
         return Tono(p, Luces(a, b, c, f))
     }
 
