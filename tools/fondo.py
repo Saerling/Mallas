@@ -102,7 +102,7 @@ def completo(forma, modo):
     pestana('Malla'); desliza(1000); foto(k + '-malla3'); sh('shell', 'input', 'swipe', '900', '1000', '250', '1000', '400'); time.sleep(1.5); foto(k + '-malla4')
     if tocar(r'\| Buscar', 2.2): foto(k + '-buscar')
     cerrar(); [sh('shell', 'input', 'swipe', '540', '700', '540', '1900', '300') for _ in range(4)]; time.sleep(1.5)
-    if tocar(r'Planificar', 3.5): foto(k + '-plan'); desliza(700); foto(k + '-plan2')
+    if tocar(r'Planificar', 3.5): foto(k + '-plan'); desliza(700); foto(k + '-plan2'); desliza(-800); desliza(-800); tocar(r'Salir de planificar', 2)
 def video(forma, modo):
     # De la portada a la malla y un paseo por las pestañas, para ver el paso
     abrir(forma, modo, 'Luz verde'); lista(); time.sleep(3)

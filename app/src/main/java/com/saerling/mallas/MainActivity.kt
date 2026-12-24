@@ -265,7 +265,14 @@ class MainActivity : ComponentActivity() {
         pantalla = ComposeView(this).apply { visibility = View.INVISIBLE; setContent { SinEstiron { Pantalla(acciones) } } }
         val capa = ComposeView(this).apply { setContent { SinEstiron { Capa(acciones) } } }
         root = FrameLayout(this).apply {
-            if (Fondo.activo) addView(ComposeView(this@MainActivity).apply { setContent { FondoVista(); PintaPagina { css -> pintarPagina(css) } } }, FrameLayout.LayoutParams(-1, -1))
+            if (Fondo.activo) addView(ComposeView(this@MainActivity).apply { setContent {
+                FondoVista(); PintaPagina { css -> pintarPagina(css) }
+                // Al planificar la malla es la página: espera debajo de la portada y sube con ella, igual que la nativa
+                androidx.compose.runtime.LaunchedEffect(Unit) {
+                    androidx.compose.runtime.snapshotFlow { if (Portada.visible) 1f - Portada.p.floatValue else 0f }
+                        .collect { web.translationY = it * (if (web.height > 0) web.height else resources.displayMetrics.heightPixels) }
+                }
+            } }, FrameLayout.LayoutParams(-1, -1))
             addView(pantalla, FrameLayout.LayoutParams(-1, -1))
             addView(web, FrameLayout.LayoutParams(-1, -1))
             addView(capa, FrameLayout.LayoutParams(-1, -1))
