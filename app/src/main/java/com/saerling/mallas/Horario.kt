@@ -181,7 +181,7 @@ fun PantallaHorario(m: Malla, a: Acciones) {
             }
             val ausentes = h.items.filter { it.ausente }
             if (ausentes.isNotEmpty()) Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(pal.late.copy(alpha = 0.14f)).padding(12.dp)) {
-                T("Ya no aparece en el SIA: " + ausentes.joinToString(" · ") { "${it.nombre} (${it.grupo})" }, ts(14, 500, pal.late, lh = 18f))
+                T("Ya no aparece en el SIA: " + ausentes.joinToString(" · ") { "${it.nombre} (${it.grupo})" }, ts(14, 500, pal.lateT, lh = 18f))
             }
             if (h.pares.isNotEmpty()) Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(pal.alert.copy(alpha = 0.12f)).padding(12.dp)) {
                 T("Se cruzan: " + h.pares.joinToString(" · "), ts(14, 500, pal.alert, lh = 18f))
@@ -372,7 +372,7 @@ fun GrupoFila(code: String, g: HorGrupo, pal: Pal, a: Acciones) {
             T(g.profes, ts(14, 400, suave), max = 2)
             if (g.slots.isEmpty()) T("Sin horario: no se puede poner en la semana", ts(12, 500, suave))
             g.slots.forEach { T(it, ts(12, 500, suave, mono = true), max = 1) }
-            if (g.cruces.isNotEmpty()) T("Se cruza con " + g.cruces.joinToString(", "), ts(14, 600, if (g.enHor) tc else pal.late))
+            if (g.cruces.isNotEmpty()) T("Se cruza con " + g.cruces.joinToString(", "), ts(14, 600, if (g.enHor) tc else pal.lateT))
         }
         Box(Modifier.size(48.dp).clip(CircleShape).semantics { contentDescription = if (g.fav) "Quitar de favoritos" else "Marcar como favorito"; role = Role.Button }
             .toque(g.key + "fav" + g.fav) { a.js("mallasNativo.hor.fav(${q(code)}, ${q(g.key)})") }, contentAlignment = Alignment.Center) {
@@ -480,7 +480,7 @@ fun PantallaLibre(m: Malla, a: Acciones) {
                             T(it.nombre, ts(14, 500, pal.text, lh = 18f), max = 2)
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 T(it.codigo, ts(12, 500, pal.faint, 0.4f, true))
-                                if (it.sin) { Spacer(Modifier.width(8.dp)); T("SIN PROGRAMAR", ts(12, 600, pal.late, 0.4f, true)) }
+                                if (it.sin) { Spacer(Modifier.width(8.dp)); T("SIN PROGRAMAR", ts(12, 600, pal.lateT, 0.4f, true)) }
                             }
                         }
                         T(it.cred.ifBlank { "—" }, ts(14, 600, pal.dim, mono = true))

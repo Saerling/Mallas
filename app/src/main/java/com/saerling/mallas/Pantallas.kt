@@ -395,7 +395,7 @@ fun AgrupacionCard(g: Agr, pal: Pal, a: Acciones) {
                         T(mt.n, ts(14, 500, if (mt.ok) pal.dim else pal.text, lh = 18f), max = 2)
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             T(mt.id, ts(12, 500, pal.faint, 0.4f, true))
-                            if (mt.nosia) { Spacer(Modifier.width(8.dp)); T("NO ESTÁ EN EL SIA HOY", ts(12, 600, pal.late, 0.4f, true)) }
+                            if (mt.nosia) { Spacer(Modifier.width(8.dp)); T("NO ESTÁ EN EL SIA HOY", ts(12, 600, pal.lateT, 0.4f, true)) }
                         }
                     }
                     T(mt.c.ifBlank { "—" }, ts(14, 600, pal.dim, mono = true))

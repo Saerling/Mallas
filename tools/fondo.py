@@ -68,6 +68,9 @@ def elegir(k):
     for _ in range(3):
         if tocar(r'Elegir materia', 2, y0=300, y1=1900): return foto(k + '-elegir')
         desliza(250)
+def estados(k):
+    # La malla con los cinco estados a la vista: despacio, para que quede igual en todas
+    desliza(1000); foto(k + '-malla3'); sh('shell', 'input', 'swipe', '900', '1000', '370', '1000', '1800'); time.sleep(1.5); foto(k + '-malla4')
 def pestana(n): cerrar(); return tocar(r'\| ' + n + '$', 2.5)
 def completo(forma, modo):
     k = f'{forma}-{modo}'
@@ -83,7 +86,12 @@ def completo(forma, modo):
         if lista(): break
     entrar(k); foto(k + '-malla')
     desliza(700); foto(k + '-malla2')
-    p = buscar(r'disponible$', 420, 1900) or buscar(r'aprobada$', 420, 1750)
+    p = None
+    for _ in range(4):
+        p = buscar(r'C[áa]lculo Varias.*disponible$', 420, 1900)
+        if p: break
+        desliza(200)
+    p = p or buscar(r'disponible$', 420, 1900)
     if p: sh('shell', 'input', 'swipe', *map(str, p + p), '900'); time.sleep(2); foto(k + '-conexiones'); cerrar()
     tocar(r'Más opciones de', y0=420, y1=1900); foto(k + '-menu'); cerrar()
     tocar(r'\| Ajustes$|^Ajustes \|', 2); foto(k + '-ajustes'); desliza(1000); foto(k + '-ajustes2')
@@ -96,14 +104,18 @@ def completo(forma, modo):
         elegir(k)
     if pestana('Programa'):
         foto(k + '-programa')
-        if tocar(r'C[áa]lculo integral', 6): foto(k + '-cupos')
+        if tocar(r'C[áa]lculo integral', 6):
+            for _ in range(20):
+                if buscar(r'Grupo 1'): break
+                time.sleep(1.5)
+            foto(k + '-cupos')
     if pestana('Libre'): time.sleep(3); foto(k + '-libre')
     if pestana('Horario'):
         foto(k + '-horario')
         if tocar(r'Fluidos', 2, primero=True): foto(k + '-clase')
         cerrar(); desliza(1200); foto(k + '-horario2')
     if pestana('Info'): foto(k + '-info'); desliza(1000); foto(k + '-info2'); desliza(1300); foto(k + '-info3')
-    pestana('Malla'); desliza(1000); foto(k + '-malla3'); sh('shell', 'input', 'swipe', '900', '1000', '250', '1000', '400'); time.sleep(1.5); foto(k + '-malla4')
+    pestana('Malla'); estados(k)
     if tocar(r'\| Buscar', 2.2): foto(k + '-buscar')
     cerrar(); [sh('shell', 'input', 'swipe', '540', '700', '540', '1900', '300') for _ in range(4)]; time.sleep(1.5)
     if tocar(r'Planificar', 3.5): foto(k + '-plan'); desliza(700); foto(k + '-plan2'); desliza(-800); desliza(-800); tocar(r'Salir de planificar', 2)
@@ -125,6 +137,7 @@ def corto(cs):
             continue
         forma, modo, color = c.split(':'); color = color.replace('_', ' '); k = f'{forma}-{modo}-{color.lower().replace(" ", "")}'
         abrir(forma, modo, color); entrar(k); foto(k + '-malla')
+        if color == 'Coral': estados(k)
         if color == 'Nord' or color == 'Blanco y negro':
             for t in ['Promedio', 'Programa', 'Horario', 'Info']:
                 if pestana(t): foto(k + '-' + t.lower())

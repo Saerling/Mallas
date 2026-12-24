@@ -302,6 +302,11 @@ interface Acciones {
 /** El acento que se usa de verdad: el propio de la paleta o, en Nord, su ink (azul escarcha). */
 val Pal.acento: Color get() = if (acc != Color.Unspecified) acc else ink
 
+/** El naranja cuando es letra: sobre la luz clara va hondo, para que se lea. */
+val Pal.lateT: Color get() = if (Fondo.activo && !Est.oscura) Color(0xFF7F4F0A) else late
+/** El fondo de una materia reprobada: rojizo también sobre la luz verde. */
+val Pal.falla: Color get() = if (!Fondo.activo) alert.copy(alpha = 0.12f) else if (Est.oscura) Color(0xF24A1C20) else Color(0xFFF8DEDA)
+
 /** Lleva un color elegido en Apariencia a un tono que se lea como texto: más claro sobre negro, más hondo sobre crema. */
 fun legible(c: Color, dark: Boolean): Color {
     var x = c
@@ -895,7 +900,7 @@ fun Tarjeta(m0: Mat, pal: Pal, foco: Int, modifier: Modifier, onTap: () -> Unit,
     val k = when (m.k) { "Fundamentación" -> pal.F; "Disciplinar" -> pal.D; "Libre" -> pal.L; "Nivelación" -> pal.N; else -> pal.faint }
     val ok = m.st == "ok"
     // Fondo sin aprobar; el color de aprobada va encima como tinta que crece desde el dedo
-    val fondo by animateColorAsState(if (m.st == "failed") pal.alert.copy(alpha = 0.12f) else pal.surface, tween(220), label = "fondo")
+    val fondo by animateColorAsState(if (m.st == "failed") pal.falla else pal.surface, tween(220), label = "fondo")
     val tinta = remember { Animatable(if (ok) 1f else 0f) }
     val dedo = remember { UltimoToque() }
     var origen by remember { mutableStateOf(Offset.Unspecified) }

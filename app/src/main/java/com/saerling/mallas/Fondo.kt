@@ -4,6 +4,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -19,8 +20,8 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.IntSize
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -45,7 +46,7 @@ object Fondo {
 
     private fun tono(): Tono {
         val osc = Est.oscura; val n = if (Est.nord) "Nord" else Est.malla?.apar?.color?.ifBlank { null } ?: "Luz verde"
-        return hechos.getOrPut("$n ${Est.dark} $osc") { hacer(n, osc) }
+        return synchronized(hechos) { hechos.getOrPut("$n ${Est.dark} $osc") { hacer(n, osc) } }
     }
     val pal: Pal get() = tono().pal
     val luces: Luces get() = tono().luces
@@ -61,7 +62,7 @@ object Fondo {
         }
         val b = when { verde -> if (osc && !Est.dark) Color(0xFF12935F) else Verde.B; bn -> if (osc) Color(0xFF55565B) else Color(0xFF8B8A83); nord -> Color(0xFF5E81AC); else -> dia }
         val c = when { verde -> if (osc) Verde.C else Color(0xFF9CCB4F); bn -> if (osc) Color(0xFFD5D5DA) else Color(0xFFB9B7AE); else -> noche }
-        val w = if (osc) Color.White else Color(0xFF14210F)
+        val w = when { osc -> Color.White; verde -> Color(0xFF14210F); nord -> Color(0xFF1F2530); else -> Color(0xFF151714) }
         val texto = lerp(a, w, if (osc) .97f else .95f); val dim = lerp(a, w, if (nord) .95f else .90f); val faint = lerp(a, w, .85f)
         val ok = if (osc) noche else dia
         val conLuz = verde
@@ -69,7 +70,7 @@ object Fondo {
             surface = lerp(a, w, if (osc) .075f else 0f).let { if (osc) it else lerp(it, Color.White, .6f) }.copy(alpha = .74f),
             surface2 = lerp(a, w, if (osc) .125f else .05f).copy(alpha = .80f), chip = w.copy(alpha = if (osc) .11f else .08f), border = w.copy(alpha = if (osc) .13f else .12f),
             dock = lerp(a, w, if (osc) .10f else 0f).copy(alpha = .95f), sheet = lerp(a, w, if (osc) .07f else 0f).let { if (osc) it else lerp(it, Color.White, .6f) },
-            off = lerp(a, w, .38f), alert = if (osc) Color(0xFFFF9195) else Color(0xFFB3242B))
+            off = lerp(a, w, .38f), alert = if (n == "Coral") (if (osc) Color(0xFFFF9BD0) else Color(0xFF9C1060)) else if (osc) Color(0xFFFF9195) else Color(0xFFB3242B))
         p = when {
             verde -> p.copy(acc = if (osc) Color(0xFFD3EBA4) else Verde.B, apr = Verde.B, aprOn = Color.White, luz = true)
             bn -> p.copy(acc = if (osc) Color(0xFFD8C8A2) else Color(0xFF6E521F), apr = p.ink, aprOn = p.inkOn, luz = false)
@@ -104,6 +105,7 @@ object Fondo {
             "--text:${x(p.text)};--text-dim:${x(p.dim)};--faint:${x(p.faint)};--ink:${x(p.ink)};--ink-on:${x(p.inkOn)};--chip:${x(p.chip)};--sheet:${x(p.sheet)};--sheet-2:${x(p.surface2.copy(alpha = 1f))};" +
             "--glass:${x(p.dock)};--dock:${x(p.dock)};--off:${x(p.off)};--F:${x(p.F)};--D:${x(p.D)};--L:${x(p.L)};--N:${x(p.N)};" +
             (if (osc) "--success:#6fdc8c;--warning:#f7b65c;--danger:#ff8d91;--alert:#ff8d91;color-scheme:dark}" else "--success:#1b6b2f;--warning:#7f4f0a;--danger:#b3262c;color-scheme:light}") +
+            "html[data-app][data-fondo][data-theme] .rv-score{color:${if (osc) "#f7b65c" else "#7f4f0a"}}" +
             "html[data-app][data-fondo] body{background:transparent!important}" +
             "html[data-app][data-fondo] .modal-overlay.larga .modal-content{background:$img bottom/100% auto no-repeat ${x(p.bg)}!important}"
     }
@@ -112,14 +114,25 @@ object Fondo {
 /** ¿La interfaz se ve sobre oscuro? Con la luz en todo, también de día. */
 val Est.oscura: Boolean get() = dark || Fondo.forma == 1
 
+/** El tamaño de la ventana, al día también cuando se arma por primera vez o se gira. */
+@Composable
+private fun medida(): IntSize {
+    val v = LocalView.current
+    var t by remember(v) { mutableStateOf(IntSize(v.width, v.height)) }
+    DisposableEffect(v) {
+        val o = android.view.View.OnLayoutChangeListener { _, a, b, c, d, _, _, _, _ -> t = IntSize(c - a, d - b) }
+        v.addOnLayoutChangeListener(o); t = IntSize(v.width, v.height); onDispose { v.removeOnLayoutChangeListener(o) }
+    }
+    return t
+}
+
 /** El fondo quieto de toda la app, detrás de todo. En la portada va entero y al entrar a la malla baja. */
 @Composable
 fun FondoVista() {
     if (!Fondo.activo) return
-    val l = Fondo.luces; val v = LocalView.current
+    val l = Fondo.luces; val v = medida()
     var b by remember { mutableStateOf<ImageBitmap?>(null) }
-    val cfg = LocalConfiguration.current
-    LaunchedEffect(l, v.width, v.height, cfg.orientation) { if (v.width > 0) b = withContext(Dispatchers.Default) { Fondo.franja(l, v.width, v.height) } }
+    LaunchedEffect(l, v) { if (v.width > 0) b = withContext(Dispatchers.Default) { Fondo.franja(l, v.width, v.height) } }
     Canvas(Modifier.fillMaxSize()) {
         drawRect(l.a)
         val p = if (Portada.visible) Portada.p.floatValue.coerceIn(0f, 1f) else 1f
@@ -131,14 +144,14 @@ fun FondoVista() {
 @Composable
 fun Modifier.fondoPantalla(pal: Pal): Modifier {
     if (!Fondo.activo) return background(pal.bg)
-    val l = Fondo.luces; val v = LocalView.current
-    val b = remember(l, v.width, v.height) { if (v.width > 0) Fondo.franja(l, v.width, v.height) else null }
+    val l = Fondo.luces; val v = medida()
+    val b = remember(l, v) { if (v.width > 0) Fondo.franja(l, v.width, v.height) else null }
     return drawBehind { drawRect(l.a); if (b != null) drawImage(b, topLeft = Offset(0f, size.height - b.height), alpha = l.fuerza) }
 }
 
 /** Le pasa a la página los colores del fondo cada vez que cambia el tema. */
 @Composable
 fun PintaPagina(poner: (String) -> Unit) {
-    val l = Fondo.luces; val v = LocalView.current
-    LaunchedEffect(l, v.width) { if (v.width > 0) poner(withContext(Dispatchers.Default) { Fondo.css(v.width, v.height) }) }
+    val l = Fondo.luces; val v = medida()
+    LaunchedEffect(l, v) { if (v.width > 0) poner(withContext(Dispatchers.Default) { Fondo.css(v.width, v.height) }) }
 }

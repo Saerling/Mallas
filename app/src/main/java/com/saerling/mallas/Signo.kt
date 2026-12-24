@@ -218,7 +218,7 @@ fun PortadaVista(m: Malla?) {
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
         val anchoPx = constraints.maxWidth; val altoPx = constraints.maxHeight
         var luz by remember { mutableStateOf<ImageBitmap?>(null) }
-        LaunchedEffect(anchoPx, altoPx) { luz = withContext(Dispatchers.Default) { Luz.puntos(anchoPx, altoPx) } }
+        LaunchedEffect(anchoPx, altoPx) { if (!Fondo.activo) luz = withContext(Dispatchers.Default) { Luz.puntos(anchoPx, altoPx) } }
         val d = LocalDensity.current
         val alto = maxHeight; val ancho = maxWidth
         val tinta = if (Fondo.activo && !Est.oscura) Fondo.pal.text else Color.White
