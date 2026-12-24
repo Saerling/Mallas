@@ -47,15 +47,17 @@ object Fondo {
     private fun hondo(c: Color, tope: Float): Color { var x = c; repeat(40) { if (x.luminance() <= tope) return x; x = lerp(x, Color.Black, .06f) }; return x }
 
     private fun tono(): Tono {
-        val osc = Est.oscura; val n = if (Est.nord) "Nord" else Est.malla?.apar?.color?.ifBlank { null } ?: "Luz verde"
-        return synchronized(hechos) { hechos.getOrPut("$n ${Est.dark} $osc") { hacer(n, osc) } }
+        val osc = Est.oscura; val n = if (Est.nord) "Nord" else (Est.malla?.apar?.color ?: Est.colorUltimo).ifBlank { "Luz verde" }
+        // Un color que no es de la lista (elegido en la web y traído con el respaldo) también tiñe la luz
+        val propio = if (COLORES.any { it.first == n }) null else Est.malla?.tema?.ok
+        return synchronized(hechos) { hechos.getOrPut("$n ${Est.dark} $osc ${propio?.toArgb()}") { hacer(n, osc, propio) } }
     }
     val pal: Pal get() = tono().pal
     val luces: Luces get() = tono().luces
 
-    private fun hacer(n: String, osc: Boolean): Tono {
-        val (_, noche, dia) = COLORES.firstOrNull { it.first == n } ?: COLORES[0]
-        val verde = n == "Luz verde"; val bn = n == "Blanco y negro"; val nord = n == "Nord"
+    private fun hacer(n: String, osc: Boolean, propio: Color?): Tono {
+        val (_, noche, dia) = COLORES.firstOrNull { it.first == n } ?: propio?.let { Triple(n, legible(it, true), it) } ?: COLORES[0]
+        val verde = n == "Luz verde" || propio == null && COLORES.none { it.first == n }; val bn = n == "Blanco y negro"; val nord = n == "Nord"
         val b0 = when { nord -> if (osc) NordOscuro else NordClaro; osc -> Oscuro; else -> Claro }
         val a = when {
             !osc -> b0.bg
@@ -90,7 +92,7 @@ object Fondo {
     /** La franja de puntos de este tema. Se hace una vez por tema y tamaño. */
     private val franjas = HashMap<String, ImageBitmap>()
     fun franja(l: Luces, w: Int, h: Int): ImageBitmap = synchronized(franjas) {
-        if (franjas.size > 3) franjas.clear()
+        if (franjas.size > 1) franjas.clear()
         franjas.getOrPut("${l.a.toArgb()} ${l.b.toArgb()} $w $h") { Luz.puntos(w, h, l.a, l.b, l.c) }
     }
 
@@ -106,6 +108,8 @@ object Fondo {
         return "html[data-app][data-fondo][data-theme]{--bg:${x(p.bg)};--surface:${x(p.sheet)};--surface-2:${x(p.surface2.copy(alpha = 1f))};--border:${x(p.border)};--line:${x(p.border)};" +
             "--text:${x(p.text)};--text-dim:${x(p.dim)};--faint:${x(p.faint)};--ink:${x(p.ink)};--ink-on:${x(p.inkOn)};--chip:${x(p.chip)};--sheet:${x(p.sheet)};--sheet-2:${x(p.surface2.copy(alpha = 1f))};" +
             "--glass:${x(p.dock)};--dock:${x(p.dock)};--off:${x(p.off)};--F:${x(p.F)};--D:${x(p.D)};--L:${x(p.L)};--N:${x(p.N)};" +
+            // Botones, enlaces y «aprobada» de la página, con los mismos colores que la parte nativa
+            "--primary:${x(p.ink)};--on-primary:${x(p.inkOn)};--primary-soft:${x(p.ink.copy(alpha = .15f))};--ok:${x(p.apr)};--ok-on:${x(p.aprOn)};" + (if (osc) "--lk-l:64%;--lk-s:72%;--hm-l:60%;" else "") +
             (if (osc) "--success:#6fdc8c;--warning:#f7b65c;--danger:#ff8d91;--alert:#ff8d91;color-scheme:dark}" else "--success:#1b6b2f;--warning:#7f4f0a;--danger:#b3262c;color-scheme:light}") +
             "html[data-app][data-fondo][data-theme] .rv-score{color:${if (osc) "#f7b65c" else "#7f4f0a"}}" +
             "html[data-app][data-fondo] body{background:transparent!important}" +

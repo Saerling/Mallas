@@ -253,6 +253,7 @@ object Est {
     var nordOk by mutableStateOf(false)                    // tema Nord ganado
     var nord by mutableStateOf(false)                      // tema Nord puesto
     var quietoHasta = 0L                                   // justo tras un cambio de malla: las tarjetas cambian sin tinta
+    var colorUltimo = ""                                  // el color elegido la última vez, para abrir ya con él
     var reducido = false                                   // el sistema tiene las animaciones quitadas
     var presionModo by mutableStateOf("B")                 // al mantener presionado: "A" = en la malla (como antes), "B" = tarjeta flotante
     var focoA by mutableStateOf<String?>(null)             // materia enfocada en la propia malla (modo A)

@@ -82,6 +82,7 @@ class MainActivity : ComponentActivity() {
         setTheme(if (oscuroGuardado) R.style.Theme_Mallas_Oscuro else R.style.Theme_Mallas_Claro)
         dark = oscuroGuardado; Est.dark = oscuroGuardado
         Est.nordOk = prefs.getBoolean("nord_ok", false); Est.nord = Est.nordOk && prefs.getBoolean("nord", false)
+        Est.colorUltimo = prefs.getString("color", "") ?: ""
         Est.pista = !prefs.getBoolean("pista_vista", false)
         Est.presionModo = if (prefs.getString("presion_modo", "B") == "A") "A" else "B"
         Est.reducido = runCatching { android.provider.Settings.Global.getFloat(contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }.getOrDefault(false)
@@ -640,6 +641,7 @@ class MainActivity : ComponentActivity() {
         m.apar?.let { ap ->
             val p = getSharedPreferences("mallas", MODE_PRIVATE)
             if (p.getString("modo", "") != ap.modo) p.edit().putString("modo", ap.modo).apply()
+            if (ap.color.isNotBlank() && ap.color != Est.colorUltimo) { Est.colorUltimo = ap.color; p.edit().putString("color", ap.color).apply() }
             val ahora = SystemClock.uptimeMillis()
             if (ap.modo == "auto" && m.dark != sistemaOscuro() && ahora - autoUltimo > 2000) {
                 autoUltimo = ahora

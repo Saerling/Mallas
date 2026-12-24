@@ -15,7 +15,7 @@ object Muestrario {
         i ?: return
         Fondo.forma = i.getIntExtra("fondo", 1)
         modo = i.getStringExtra("modo") ?: ""; color = i.getStringExtra("color") ?: ""; semilla = i.getStringExtra("semilla") ?: ""
-        if (modo.isNotEmpty()) { Est.dark = modo != "dia" }
+        if (modo.isNotEmpty()) { Est.dark = modo != "dia" }; if (color.isNotEmpty()) Est.colorUltimo = color
         Est.nordOk = true; Est.nord = i.getBooleanExtra("nord", false)
         if (semilla.isNotEmpty()) prefs.edit().putBoolean("recorrido_pendiente", false).putBoolean("recorrido_ok", true).putBoolean("anuncio_ofrecido", true)
             .putBoolean("nord_ok", true).putBoolean("nord", Est.nord).apply()
