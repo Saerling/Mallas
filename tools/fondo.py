@@ -131,6 +131,9 @@ def video(forma, modo):
 def corto(cs):
     sh('shell', 'pm', 'clear', PK); abrir(0, 'noche', 'Luz verde'); time.sleep(10); lista(); time.sleep(3); abrir(0, 'noche', 'Luz verde'); lista()
     for c in cs:
+        if c.startswith('estados'):
+            _, forma, modo = c.split(':'); k = f'{forma}-{modo}'; abrir(int(forma), modo, 'Luz verde'); entrar(k + '-x'); desliza(700); estados(k)
+            sh('shell', 'input', 'swipe', '900', '1000', '390', '1000', '1800'); time.sleep(1.5); foto(k + '-malla5'); continue
         if c.startswith('elegir'):
             _, forma, modo = c.split(':'); abrir(int(forma), modo, 'Luz verde'); lista()
             if pestana('Promedio'): desliza(900); elegir(f'{forma}-{modo}')
