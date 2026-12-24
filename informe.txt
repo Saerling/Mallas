@@ -1,0 +1,24 @@
+pc alto 14956 desborde 0 fuera []
+pc imágenes sin cargar 2 botones bajos 0
+pc inicio → Ahora / Día / Portada | 1 img, foco en BODY
+pc toque Entrar a la malla → Ahora / Día / Malla | 1 img, foco en Malla
+pc toque Promedio → Ahora / Día / Promedio | 1 img, foco en Malla
+pc toque Programa → Ahora / Día / Programa | 1 img, foco en Malla
+pc toque Libre → Ahora / Día / Libre | 1 img, foco en Malla
+pc toque Horario → Ahora / Día / Horario | 1 img, foco en Malla
+pc toque Info → Ahora / Día / Info | 1 img, foco en Malla
+pc toque Buscar → Ahora / Día / Buscar | 1 img, foco en Volver
+pc toque Volver → Ahora / Día / Info | 1 img, foco en Malla
+pc toque Ajustes → Ahora / Día / Ajustes | 1 img, foco en Volver
+pc toque Volver → Ahora / Día / Info | 1 img, foco en Malla
+pc toque Malla → Ahora / Día / Malla | 1 img, foco en Malla
+pc botón Noche → Ahora / Noche / Malla | 1 img, foco en BUTTON
+pc botón Antes → Antes / Noche / Malla | 1 img, foco en BUTTON
+pc botón Ahora → Ahora / Noche / Malla | 1 img, foco en BUTTON
+pc botón Una clase → Ahora / Noche / Una clase | 1 img, foco en BUTTON
+video [ 'false 8.5', 'false 8.5' ]
+video tras pausar [ true, true ] Ver el paso
+cel alto 20072 desborde 0 fuera []
+cel imágenes sin cargar 6 botones bajos 0
+angosto alto 17739 desborde 0 fuera []
+angosto imágenes sin cargar 6 botones bajos 0
