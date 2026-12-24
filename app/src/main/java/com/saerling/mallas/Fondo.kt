@@ -138,7 +138,7 @@ fun FondoVista() {
     if (!Fondo.activo) return
     val l = Fondo.luces; val v = medida()
     var b by remember { mutableStateOf<ImageBitmap?>(null) }
-    LaunchedEffect(l, v) { if (v.width > 0) b = withContext(Dispatchers.Default) { Fondo.franja(l, v.width, v.height) } }
+    LaunchedEffect(l, v) { if (v.width > 0 && v.height > 0) b = withContext(Dispatchers.Default) { Fondo.franja(l, v.width, v.height) } }
     // Sale del verde del arranque del sistema: el fondo toma su color y la luz aparece, sin salto
     val color = remember { Animatable(if (Portada.visible) 0f else 1f) }; val luz = remember { Animatable(0f) }
     LaunchedEffect(Unit) { if (Est.reducido) color.snapTo(1f) else color.animateTo(1f, tween(360)) }
@@ -155,7 +155,7 @@ fun FondoVista() {
 fun Modifier.fondoPantalla(pal: Pal): Modifier {
     if (!Fondo.activo) return background(pal.bg)
     val l = Fondo.luces; val v = medida()
-    val b = remember(l, v) { if (v.width > 0) Fondo.franja(l, v.width, v.height) else null }
+    val b = remember(l, v) { if (v.width > 0 && v.height > 0) Fondo.franja(l, v.width, v.height) else null }
     return drawBehind { drawRect(l.a); if (b != null) drawImage(b, topLeft = Offset(0f, size.height - b.height), alpha = l.fuerza) }
 }
 
@@ -163,5 +163,5 @@ fun Modifier.fondoPantalla(pal: Pal): Modifier {
 @Composable
 fun PintaPagina(poner: (String) -> Unit) {
     val l = Fondo.luces; val v = medida()
-    LaunchedEffect(l, v) { if (v.width > 0) poner(withContext(Dispatchers.Default) { Fondo.css(v.width, v.height) }) }
+    LaunchedEffect(l, v) { if (v.width > 0 && v.height > 0) poner(withContext(Dispatchers.Default) { Fondo.css(v.width, v.height) }) }
 }
