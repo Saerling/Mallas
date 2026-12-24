@@ -16,10 +16,10 @@ for (const [n, w, h] of [['pc', 1280, 860], ['cel', 390, 844], ['angosto', 320, 
     await p.screenshot({ path: 'fotos/pc-video.png' });
     await ver('inicio');
     for (const l of ['Entrar a la malla', 'Promedio', 'Programa', 'Libre', 'Horario', 'Info', 'Buscar', 'Volver', 'Ajustes', 'Volver', 'Malla']) { await p.click(`#ph [aria-label="${l}"]`); await ver('toque ' + l); }
-    for (const [i, l] of [['fv', 'De día, luz clara'], ['fm', 'Noche'], ['fv', 'Como hoy'], ['fs', 'Una clase']]) { await p.click(`#${i} button:text-is("${l}")`); await ver('botón ' + l); }
+    for (const [i, l] of [['fm', 'Noche'], ['fv', 'Antes'], ['fv', 'Ahora'], ['fs', 'Una clase']]) { await p.click(`#${i} button:text-is("${l}")`); await ver('botón ' + l); }
     await p.locator('#ph').screenshot({ path: 'fotos/telefono.png' });
-    await p.click('#gv button:nth-child(2)'); await p.click('#gm button:nth-child(2)'); await p.click('#cv button:nth-child(3)'); await p.click('#ev button:nth-child(2)'); await p.waitForTimeout(500);
-    for (const s of ['#all', '#cc', '#est']) await p.locator(s).screenshot({ path: `fotos/pc-${s.slice(1)}.png` });
+    await p.click('#gm button:nth-child(2)'); await p.click('#cv button:nth-child(2)'); await p.click('#lm button:nth-child(2)'); await p.click('#ls button:nth-child(5)'); await p.waitForTimeout(500);
+    for (const s of ['#all', '#cc', '#lb']) await p.locator(s).screenshot({ path: `fotos/pc-${s.slice(1)}.png` });
     log('video', await p.evaluate(() => [...document.querySelectorAll('video')].map(v => v.paused + ' ' + v.duration.toFixed(1)))); await p.click('#play'); log('video tras pausar', await p.evaluate(() => [...document.querySelectorAll('video')].map(v => v.paused)), await p.textContent('#play'));
   }
   await p.close();
