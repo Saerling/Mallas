@@ -1,0 +1,107 @@
+# Captura todas las pantallas de una compilación de muestra con cada forma del fondo y cada tema.
+# Uso: python3 tools/fondo.py completo 1 dia | corto 0:noche:Nord 1:dia:Azul …
+import base64, json, os, re, subprocess, sys, time
+OUT = 'fondo'; os.makedirs(OUT, exist_ok=True); PK = 'com.saerling.mallas'
+def sh(*a): return subprocess.run(['adb', *a], capture_output=True, text=True).stdout
+def nodos():
+    for _ in range(4):
+        sh('shell', 'rm', '-f', '/sdcard/v.xml'); sh('shell', 'uiautomator', 'dump', '/sdcard/v.xml'); x = sh('shell', 'cat', '/sdcard/v.xml')
+        if '<node' in x: break
+        time.sleep(1)
+    r = []
+    for t in re.findall(r'<node [^>]*>', x):
+        g = lambda k: (re.search(' ' + k + r'="([^"]*)"', t) or [None, ''])[1]
+        b = [int(v) for v in re.findall(r'\d+', g('bounds'))]
+        if len(b) == 4 and b[2] > b[0] and b[3] > b[1]: r.append([g('text'), g('content-desc'), b])
+    return r
+def foto(n, arbol=True):
+    time.sleep(1.3); subprocess.run(f'adb exec-out screencap -p > {OUT}/{n}.png', shell=True)
+    if arbol: json.dump(nodos(), open(f'{OUT}/{n}.json', 'w'), ensure_ascii=False)
+def buscar(rx, y0=0, y1=9999, primero=False):
+    r = [((b[0] + b[2]) // 2, (b[1] + b[3]) // 2) for t, d, b in nodos() if re.search(rx, t + ' | ' + d, re.I) and y0 <= b[1] and b[3] <= y1]
+    return (r[0] if primero else r[-1]) if r else None
+def tap(p): sh('shell', 'input', 'tap', str(p[0]), str(p[1]))
+def tocar(rx, espera=1.2, largo=False, t=5, **k):
+    for _ in range(t):
+        p = buscar(rx, **k)
+        if p:
+            if largo: sh('shell', 'input', 'swipe', *map(str, p + p), '900')
+            else: tap(p)
+            time.sleep(espera); return True
+        time.sleep(1)
+    print('no encontré', rx, flush=True); return False
+def desliza(dy=900, x=540): sh('shell', 'input', 'swipe', str(x), '1650', str(x), str(1650 - dy), '450'); time.sleep(1.2)
+def atras(): sh('shell', 'input', 'keyevent', '4'); time.sleep(1.4)
+def cerrar():
+    for _ in range(4):
+        if buscar(r'\| Malla$'): return
+        atras()
+AV = {'mallas_programa': 'quimica', 'malla_iq_novedades_visto': '5.0',
+  'malla_iq_visual_v7': json.dumps({'PQ': 'approved', 'LTB': 'approved', 'OHI': 'approved', 'PAQ': 'approved', 'AL': 'approved', 'CI': 'approved', 'FM': 'failed', 'LPAQ': 'approved', 'BIO': 'approved', 'L1': 'approved'}),
+  'calc_iq_history_v7': json.dumps([{'id': 1, 'materias': [{'materiaId': 'CD', 'nombre': 'Cálculo Diferencial', 'nota': 4.1, 'creds': 4}, {'materiaId': 'IIQ', 'nombre': 'Intro. Ing. Química', 'nota': 4.6, 'creds': 3}]}, {'id': 2, 'materias': [{'materiaId': 'ED', 'nombre': 'Ecuaciones Diferenciales', 'nota': 3.8, 'creds': 4}]}]),
+  'horario_iq_v1': json.dumps([{'key': 'a', 'codigo': '2015714', 'nombre': 'Fluidos', 'grupo': '1', 'slots': [{'d': 'MAR', 's': 420, 'e': 540, 'salon': '453-201'}, {'d': 'JUE', 's': 420, 'e': 540, 'salon': '453-201'}]},
+    {'key': 'b', 'codigo': '1000017', 'nombre': 'Fundamentos de electricidad y magnetismo', 'grupo': '4', 'slots': [{'d': 'LUN', 's': 660, 'e': 780, 'salon': '404-105'}, {'d': 'MIE', 's': 660, 'e': 780, 'salon': '404-105'}]}])}
+SEM = base64.b64encode(json.dumps(AV).encode()).decode()
+def abrir(forma, modo, color, semilla=True):
+    sh('shell', 'am', 'force-stop', PK); time.sleep(1)
+    a = ['shell', 'am', 'start', '-n', PK + '/.MainActivity', '--ei', 'fondo', str(forma), '--es', 'modo', modo, '--es', 'color', "'" + ('Blanco y negro' if color == 'Nord' else color) + "'", '--ez', 'nord', 'true' if color == 'Nord' else 'false']
+    if semilla: a += ['--es', 'semilla', SEM]
+    sh(*a)
+def lista():
+    # La portada con la cifra y la barra: ya cargó
+    for _ in range(25):
+        n = nodos(); j = ' '.join(t + d for t, d, _ in n)
+        if 'Portada:' in j and '40 de' in j and any(d == 'Malla' for _, d, _ in n): return True
+        if 'Portada:' not in j and any(d == 'Malla' for _, d, _ in n): return False
+        time.sleep(1)
+    print('la portada no cargó', flush=True); return False
+def entrar(k):
+    lista(); time.sleep(2); foto(k + '-portada', False); tocar(r'\| Portada:', 2.5)
+def pestana(n): cerrar(); return tocar(r'\| ' + n + '$', 2.5)
+def completo(forma, modo):
+    k = f'{forma}-{modo}'
+    sh('shell', 'pm', 'clear', PK); abrir(forma, modo, 'Luz verde', False); time.sleep(12)
+    for _ in range(15):
+        if buscar(r'Qu[ée] estudias'): break
+        time.sleep(1.5)
+    foto(k + '-bienvenida')
+    tocar(r'Ingenier[ií]a Qu[ií]mica', 3, primero=True); time.sleep(5); foto(k + '-recorrido')
+    sh('shell', 'pm', 'clear', PK); abrir(forma, modo, 'Luz verde'); time.sleep(8); entrar(k); foto(k + '-malla')
+    desliza(700); foto(k + '-malla2')
+    p = buscar(r'disponible$', 420, 1900)
+    if p: sh('shell', 'input', 'swipe', *map(str, p + p), '900'); time.sleep(2); foto(k + '-conexiones'); cerrar()
+    tocar(r'Más opciones de', y0=420, y1=1900); foto(k + '-menu'); cerrar()
+    tocar(r'\| Ajustes$|^Ajustes \|', 2); foto(k + '-ajustes'); desliza(1000); foto(k + '-ajustes2')
+    if tocar(r'Respaldo de tu avance', 2): foto(k + '-respaldo')
+    cerrar(); tocar(r'\| Ajustes$|^Ajustes \|', 2); desliza(1000)
+    if tocar(r'^Novedades', 3.5): foto(k + '-novedades')
+    cerrar()
+    if pestana('Promedio'):
+        foto(k + '-promedio'); desliza(900); foto(k + '-promedio2')
+        if tocar(r'Agregar materia', 1.8) and tocar(r'Elegir materia', 2): foto(k + '-elegir')
+    if pestana('Programa'):
+        foto(k + '-programa')
+        if tocar(r'C[áa]lculo integral', 6): foto(k + '-cupos')
+    if pestana('Libre'): time.sleep(3); foto(k + '-libre')
+    if pestana('Horario'):
+        foto(k + '-horario')
+        if tocar(r'Fluidos', 2, primero=True): foto(k + '-clase')
+        cerrar(); desliza(1200); foto(k + '-horario2')
+    if pestana('Info'): foto(k + '-info'); desliza(1000); foto(k + '-info2'); desliza(1300); foto(k + '-info3')
+    pestana('Malla')
+    if tocar(r'\| Buscar', 2.2): foto(k + '-buscar')
+    cerrar(); cerrar(); abrir(forma, modo, 'Luz verde'); entrar(k + '-x')
+    if tocar(r'Planificar', 3.5): foto(k + '-plan'); desliza(700); foto(k + '-plan2')
+def corto(cs):
+    sh('shell', 'pm', 'clear', PK); abrir(0, 'noche', 'Luz verde'); time.sleep(10)
+    for c in cs:
+        forma, modo, color = c.split(':'); color = color.replace('_', ' '); k = f'{forma}-{modo}-{color.lower().replace(" ", "")}'
+        abrir(forma, modo, color); entrar(k); foto(k + '-malla')
+        if color == 'Nord' or color == 'Blanco y negro':
+            for t in ['Promedio', 'Programa', 'Horario', 'Info']:
+                if pestana(t): foto(k + '-' + t.lower())
+            pestana('Malla'); tocar(r'\| Ajustes$|^Ajustes \|', 2); foto(k + '-ajustes'); cerrar()
+sh('shell', 'settings', 'put', 'secure', 'immersive_mode_confirmations', 'confirmed')
+if sys.argv[1] == 'completo': completo(int(sys.argv[2]), sys.argv[3])
+else: corto(sys.argv[2:])
+c = sh('logcat', '-d', '-b', 'crash'); print('CIERRE\n' + c[-2500:] if PK in c else 'sin cierres', flush=True)

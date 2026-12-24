@@ -33,6 +33,7 @@ import java.net.URL
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.compose.ui.graphics.toArgb
 import org.json.JSONObject
 import androidx.webkit.WebViewAssetLoader
 import kotlin.concurrent.thread
@@ -84,6 +85,7 @@ class MainActivity : ComponentActivity() {
         Est.pista = !prefs.getBoolean("pista_vista", false)
         Est.presionModo = if (prefs.getString("presion_modo", "B") == "A") "A" else "B"
         Est.reducido = runCatching { android.provider.Settings.Global.getFloat(contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }.getOrDefault(false)
+        if (BuildConfig.MUESTRA) Muestrario.leer(intent, prefs)
         // La portada muestra enseguida el último avance que se supo; girar no la repite, porque la app no se rearma
         Ultimo.pct = prefs.getString("ult_pct", "") ?: ""; Ultimo.creditos = prefs.getString("ult_cr", "") ?: ""
         Portada.visible = true; Portada.p.floatValue = if (Portada.visible) 0f else 1f; Portada.pedir = false
@@ -113,13 +115,13 @@ class MainActivity : ComponentActivity() {
                 // Avisos de la página (alert, confirm, prompt) como hojas de la app, no como el diálogo del sistema.
                 // alert lo cambia app.js por una hoja web (no bloquea); confirm y prompt usan una hoja nativa con el mismo estilo.
                 override fun onJsAlert(view: WebView, url: String, message: String, result: JsResult): Boolean {
-                    Hoja.mostrar(this@MainActivity, dark, message, false, "") { _, _ -> result.confirm() }; return true
+                    Hoja.mostrar(this@MainActivity, Est.oscura, message, false, "") { _, _ -> result.confirm() }; return true
                 }
                 override fun onJsConfirm(view: WebView, url: String, message: String, result: JsResult): Boolean {
-                    Hoja.mostrar(this@MainActivity, dark, message, false, "") { ok, _ -> if (ok) result.confirm() else result.cancel() }; return true
+                    Hoja.mostrar(this@MainActivity, Est.oscura, message, false, "") { ok, _ -> if (ok) result.confirm() else result.cancel() }; return true
                 }
                 override fun onJsPrompt(view: WebView, url: String, message: String, defaultValue: String?, result: JsPromptResult): Boolean {
-                    Hoja.mostrar(this@MainActivity, dark, message, true, defaultValue ?: "") { ok, v -> if (ok) result.confirm(v ?: "") else result.cancel() }; return true
+                    Hoja.mostrar(this@MainActivity, Est.oscura, message, true, defaultValue ?: "") { ok, v -> if (ok) result.confirm(v ?: "") else result.cancel() }; return true
                 }
                 override fun onShowFileChooser(view: WebView, cb: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
                     fileCallback?.onReceiveValue(null); fileCallback = cb
@@ -152,6 +154,8 @@ class MainActivity : ComponentActivity() {
                 }
                 override fun onPageFinished(view: WebView, url: String) {
                     pushInsets()
+                    if (BuildConfig.MUESTRA) Muestrario.alCargar(this@MainActivity, view)
+                    if (cssPagina.isNotEmpty()) pintarPagina(cssPagina)
                     // En la portada (primera vez) no llega estado de la malla: la entrada se retira igual al terminar de cargar
                     retirarEntrada(view, 1500)
                     // Después de la entrada, para que el aviso no quede tapado
@@ -235,7 +239,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
             override fun barrasSistema(portada: Boolean) {
-                val claro = !this@MainActivity.dark && !portada
+                val claro = if (Fondo.activo) !Est.oscura else !this@MainActivity.dark && !portada
                 WindowCompat.getInsetsController(window, root).apply { isAppearanceLightStatusBars = claro; isAppearanceLightNavigationBars = claro }
                 if (!portada) { window.decorView.setBackgroundColor(fondo()); quizasOfrecer() }   // recién al dejar la portada
             }
@@ -261,6 +265,7 @@ class MainActivity : ComponentActivity() {
         pantalla = ComposeView(this).apply { visibility = View.INVISIBLE; setContent { SinEstiron { Pantalla(acciones) } } }
         val capa = ComposeView(this).apply { setContent { SinEstiron { Capa(acciones) } } }
         root = FrameLayout(this).apply {
+            if (Fondo.activo) addView(ComposeView(this@MainActivity).apply { setContent { FondoVista(); PintaPagina { css -> pintarPagina(css) } } }, FrameLayout.LayoutParams(-1, -1))
             addView(pantalla, FrameLayout.LayoutParams(-1, -1))
             addView(web, FrameLayout.LayoutParams(-1, -1))
             addView(capa, FrameLayout.LayoutParams(-1, -1))
@@ -269,7 +274,7 @@ class MainActivity : ComponentActivity() {
         Est.reiniciar()
         setContentView(root)
         Tacto.iniciar(root)
-        window.decorView.setBackgroundColor(if (Portada.visible) Color.parseColor("#04140E") else fondo())
+        window.decorView.setBackgroundColor(if (Portada.visible && !Fondo.activo) Color.parseColor("#04140E") else fondo())
         acciones.barrasSistema(Portada.visible)
         // Si la página tardara demasiado, la entrada se retira igual
         retirarEntrada(root, 6000)
@@ -374,7 +379,7 @@ class MainActivity : ComponentActivity() {
         getSharedPreferences("mallas", MODE_PRIVATE).edit().putBoolean("oscuro", dark).apply()
         @Suppress("DEPRECATION") run { window.statusBarColor = Color.TRANSPARENT; window.navigationBarColor = Color.TRANSPARENT }
         window.decorView.setBackgroundColor(fondo())
-        (!dark && !Portada.visible).let { claro -> WindowCompat.getInsetsController(window, web).apply { isAppearanceLightStatusBars = claro; isAppearanceLightNavigationBars = claro } }
+        (if (Fondo.activo) !Est.oscura else !dark && !Portada.visible).let { claro -> WindowCompat.getInsetsController(window, web).apply { isAppearanceLightStatusBars = claro; isAppearanceLightNavigationBars = claro } }
     }
 
     fun sistemaOscuro(): Boolean = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
@@ -387,8 +392,16 @@ class MainActivity : ComponentActivity() {
     }
     private var autoUltimo = 0L
 
+    private var cssPagina = ""
+    /** Los colores del fondo continuo para las ventanas de la página. */
+    fun pintarPagina(css: String) {
+        cssPagina = css; if (sinWeb) return
+        web.evaluateJavascript("(function(){var s=document.getElementById('app-fondo');if(!s){s=document.createElement('style');s.id='app-fondo';document.head.appendChild(s);}s.textContent=" + JSONObject.quote(css) + ";document.documentElement.setAttribute('data-fondo','1');})()", null)
+    }
+
     /** Color de fondo de la ventana según el tema (también con Nord): sin destellos al cambiar. */
     fun fondo(): Int = when {
+        Fondo.activo -> Fondo.luces.a.toArgb()
         Est.nord && dark -> Color.parseColor("#2E3440")
         Est.nord -> Color.parseColor("#ECEFF4")
         dark -> Color.BLACK

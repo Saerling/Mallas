@@ -220,7 +220,7 @@ fun PantallaDe(visible: Boolean, pal: Pal, onCerrar: () -> Unit, content: @Compo
         if (v < .999f) { clip = true; shape = DelBoton(o, 24.dp.toPx(), v) }
         translationY = baja.value * .35f
         alpha = (ab.value * 5f).coerceIn(0f, 1f)
-    }.semantics { paneTitle = "Pantalla"; dismiss { cerrar(); true } }.background(pal.bg).pointerInput(Unit) { detectTapGestures { } }) {
+    }.semantics { paneTitle = "Pantalla"; dismiss { cerrar(); true } }.fondoPantalla(pal).pointerInput(Unit) { detectTapGestures { } }) {
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = ((ab.value - .2f) / .5f).coerceIn(0f, 1f) }.nestedScroll(anidado)) { content() }
     }
 }

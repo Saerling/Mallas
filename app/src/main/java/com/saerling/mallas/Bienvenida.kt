@@ -198,7 +198,7 @@ private fun CuerpoBienvenida(pal: Pal, a: Acciones, lista: List<Carrera>) {
     androidx.activity.compose.BackHandler(enabled = eligiendo == null && !Est.kb && (q.isNotEmpty() || doble)) {
         when { q.isNotEmpty() -> q = ""; segunda != null -> segunda = null; principal != null -> principal = null; else -> modo = "una" }
     }
-    Box(Modifier.fillMaxSize().background(pal.bg).pointerInput(Unit) { detectTapGestures { } }) {
+    Box(Modifier.fillMaxSize().fondoPantalla(pal).pointerInput(Unit) { detectTapGestures { } }) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp)) {
             Spacer(Modifier.height(Est.top + 26.dp))
             Row(Modifier.aparece("Bienvenida", 0), verticalAlignment = Alignment.CenterVertically) {
@@ -302,7 +302,7 @@ private fun TarjetaCarrera(c: Carrera, pal: Pal, rol: String?, eligiendo: String
         Spacer(Modifier.height(12.dp))
         // Créditos por semestre en barritas (la forma de la carrera de un vistazo)
         val mx = (c.sems.maxOrNull() ?: 1).coerceAtLeast(1); val mn = c.sems.minOrNull() ?: 0
-        val barra = pal.text.copy(alpha = if (Est.dark) 0.2f else 0.16f)
+        val barra = pal.text.copy(alpha = if (Est.oscura) 0.2f else 0.16f)
         Row(Modifier.fillMaxWidth().height(24.dp), horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.Bottom) {
             c.sems.forEach { cr -> val f = if (mx > mn) 0.25f + (cr - mn).toFloat() / (mx - mn) * 0.75f else 0.7f
                 Box(Modifier.weight(1f).fillMaxHeight(f).clip(RoundedCornerShape(2.dp)).background(barra)) }
@@ -380,7 +380,7 @@ private fun CuerpoRecorrido(pal: Pal, a: Acciones, i: Int) {
         if (i >= PASOS.lastIndex) { Tacto.confirmar(); Est.recorrido = -1; a.recorridoListo() }
         else { Tacto.tic(); Est.recorrido = i + 1 }
     }
-    val velo = if (Est.dark) Color.Black.copy(alpha = 0.74f) else Color(0xFF151714).copy(alpha = 0.56f)
+    val velo = if (Est.oscura) Color.Black.copy(alpha = 0.74f) else Color(0xFF151714).copy(alpha = 0.56f)
     val aro = pal.acento.copy(alpha = 0.6f)
     Box(Modifier.fillMaxSize().onGloballyPositioned { origen = it.positionInWindow(); tam = it.size }.pointerInput(Unit) { detectTapGestures { } }
         .semantics { contentDescription = "Recorrido, paso ${i + 1} de ${PASOS.size}" }) {

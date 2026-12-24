@@ -269,13 +269,13 @@ fun Semana(h: Hor, pal: Pal) {
                 }) {
                     h.items.forEach { it2 ->
                         it2.slots.filter { it.d == d.first && it.e > it.s }.forEach { s ->
-                            val c = colorMateria(it2.codigo, Est.dark); val punto = colorMateria(it2.codigo, false)
+                            val c = colorMateria(it2.codigo, Est.oscura); val punto = colorMateria(it2.codigo, false)
                             val y = alto * ((s.s - h0 * 60) / 60f); val alt = alto * ((s.e - s.s) / 60f)
                             Column(Modifier.offset(y = y).fillMaxWidth().height(alt).padding(vertical = 1.dp).clip(RoundedCornerShape(10.dp)).drawBehind { if (pal.luz) encendido(pal) else drawRect(c); if (pal.luz) drawRoundRect(punto, Offset(0f, 0f), androidx.compose.ui.geometry.Size(3.dp.toPx(), size.height)) }
                                 .border(if (it2.conf) 1.5.dp else 0.dp, if (it2.conf) pal.alert else Color.Transparent, RoundedCornerShape(10.dp))
                                 .semantics { contentDescription = "${it2.nombre}, ${s.t}" }
                                 .toque(it2.key + s.d + s.s) { Est.horDet = it2.key }.padding(start = 6.dp, end = 3.dp, top = 4.dp, bottom = 4.dp)) {
-                                val tc = if (Est.dark || pal.luz) Color.White else Color(0xFF1C1C1F)
+                                val tc = if (Est.oscura || pal.luz) Color.White else Color(0xFF1C1C1F)
                                 T(it2.nombre, ts(12, 600, tc, -0.2f, lh = 14f), max = 3)
                                 if (s.salon.isNotBlank()) T(s.salon, ts(12, 500, tc, -0.4f, mono = true), max = 1)
                             }
@@ -312,7 +312,7 @@ fun Comparar(h: Hor, pal: Pal, a: Acciones) {
 fun MateriaHorario(mt: HorMat, h: Hor, pal: Pal, a: Acciones) {
     Tarjeta2(pal) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(10.dp).clip(CircleShape).background(colorMateria(mt.codigo, Est.dark)))
+            Box(Modifier.size(10.dp).clip(CircleShape).background(colorMateria(mt.codigo, Est.oscura)))
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).toque(mt.codigo + mt.open) { a.js("mallasNativo.hor.abrir(${q(mt.codigo)})") }.padding(vertical = 6.dp)) {
                 T(mt.nombre, ts(15, 600, pal.text, -0.2f), max = 2)

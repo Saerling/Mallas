@@ -17,6 +17,8 @@ android {
         resourceConfigurations += listOf("es")
         // Anuncio con recompensa: estos son los IDs de PRUEBA de Google (no pagan). Cámbialos por los de tu cuenta de AdMob.
         manifestPlaceholders["admobApp"] = "ca-app-pub-3940256099942544~3347511713"
+        // Las compilaciones [prueba] pueden enseñar formas aún sin decidir; las publicadas, no
+        buildConfigField("boolean", "MUESTRA", (System.getenv("MUESTRA") == "1").toString())
         buildConfigField("String", "ADMOB_RECOMPENSA", "\"ca-app-pub-3940256099942544/5224354917\"")
     }
 

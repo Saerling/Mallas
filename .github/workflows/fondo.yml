@@ -1,0 +1,52 @@
+name: Muestra del fondo
+# Captura la última compilación [prueba] con cada forma del fondo. No publica nada; deja las imágenes en la rama «muestra-fondo».
+on:
+  workflow_dispatch:
+permissions: { contents: write, actions: read }
+jobs:
+  capturas:
+    strategy:
+      fail-fast: false
+      matrix:
+        que:
+          - completo 0 noche
+          - completo 0 dia
+          - completo 1 noche
+          - completo 1 dia
+          - completo 2 dia
+          - corto 0:noche:Nord 1:noche:Nord 0:dia:Nord 1:dia:Nord 2:dia:Nord
+          - corto 1:noche:Blanco_y_negro 1:dia:Blanco_y_negro 2:dia:Blanco_y_negro 1:noche:Azul 1:dia:Azul 2:dia:Azul 1:noche:Coral 1:dia:Coral 2:dia:Coral
+          - corto 1:noche:Esmeralda 1:dia:Esmeralda 2:dia:Esmeralda 1:noche:Ámbar 1:dia:Ámbar 2:dia:Ámbar 1:noche:Cian 1:dia:Cian 2:dia:Cian 1:noche:Grafito 1:dia:Grafito 2:dia:Grafito
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Bajar la última compilación
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: R=$(gh run list -w "APK Android" -s success -L 1 --json databaseId -q '.[0].databaseId'); gh run download "$R" -n Mallas-apk -D apk && mv apk/*.apk app.apk
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: false
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: adb install -r app.apk && python3 tools/fondo.py ${{ matrix.que }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "fondo-${{ strategy.job-index }}", path: fondo, retention-days: 7 }
+  juntar:
+    needs: capturas
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'fondo-*', path: f, merge-multiple: true }
+      - run: |
+          cd f && git init -q -b muestra-fondo && git add -A
+          git -c user.name="github-actions" -c user.email="github-actions@users.noreply.github.com" commit -qm "Fondo de ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" muestra-fondo

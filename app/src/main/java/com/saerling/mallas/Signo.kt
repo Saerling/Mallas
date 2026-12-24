@@ -151,7 +151,7 @@ object Luz {
     private fun argb(c: Color) = android.graphics.Color.rgb((c.red * 255).roundToInt(), (c.green * 255).roundToInt(), (c.blue * 255).roundToInt())
 
     /** Los puntos de la portada: la franja de abajo (30 % del alto) de una trama de 84 puntos por alto. */
-    fun puntos(w: Int, altoPantalla: Int): ImageBitmap {
+    fun puntos(w: Int, altoPantalla: Int, ca: Color = Verde.A, cb: Color = Verde.B, cc: Color = Verde.C): ImageBitmap {
         val s = altoPantalla / 84f; val filas = 26; val alto = (filas * s).roundToInt().coerceAtLeast(1)
         val b = android.graphics.Bitmap.createBitmap(w.coerceAtLeast(1), alto, android.graphics.Bitmap.Config.ARGB_8888)
         val c = android.graphics.Canvas(b); val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
@@ -161,7 +161,7 @@ object Luz {
             val v = flow(px * 1.7f, -(sube * .3f + .2f) * 1.7f, 2.3f)
             val r = (.10f + .44f * s3(.2f, .75f, v)) * s3(0f, .8f, sube) * s
             if (r < .35f) continue
-            p.color = argb(mez(Verde.A, mez(Verde.B, Verde.C, s3(.62f, .95f, v) * sube * .8f), .25f + .75f * sube))
+            p.color = argb(mez(ca, mez(cb, cc, s3(.62f, .95f, v) * sube * .8f), .25f + .75f * sube))
             c.drawCircle(x, y, r, p)
         }
         return b.asImageBitmap()
@@ -221,8 +221,9 @@ fun PortadaVista(m: Malla?) {
         LaunchedEffect(anchoPx, altoPx) { luz = withContext(Dispatchers.Default) { Luz.puntos(anchoPx, altoPx) } }
         val d = LocalDensity.current
         val alto = maxHeight; val ancho = maxWidth
+        val tinta = if (Fondo.activo && !Est.oscura) Fondo.pal.text else Color.White
         Box(Modifier.fillMaxSize().graphicsLayer { translationY = -Portada.p.floatValue * size.height; alpha = if (saltar) 1f - Portada.p.floatValue else 1f }
-            .background(Verde.A)
+            .then(if (Fondo.activo) Modifier else Modifier.background(Verde.A))
             .clearAndSetSemantics { contentDescription = "Portada: " + (if (pct.isBlank()) "Mallas, no oficial" else "$pct de tu carrera, $cr") + ". Toca o desliza para ver tu malla"; role = Role.Button; onClick { Portada.entrar(); true } }
             .pointerInput(Unit) { detectTapGestures { Portada.entrar() } }
             .pointerInput(Unit) {
@@ -235,23 +236,23 @@ fun PortadaVista(m: Malla?) {
                     scope.launch { sube.snapTo(q); Portada.p.floatValue = q }
                 }
             }) {
-            luz?.let { b -> Canvas(Modifier.fillMaxSize()) { drawImage(b, topLeft = Offset(0f, size.height - b.height), alpha = llega.value.coerceIn(0f, 1f)) } }
+            if (!Fondo.activo) luz?.let { b -> Canvas(Modifier.fillMaxSize()) { drawImage(b, topLeft = Offset(0f, size.height - b.height), alpha = llega.value.coerceIn(0f, 1f)) } }
             // El signo sale del centro (donde lo deja el arranque del sistema) y sube a su lugar mientras crece
             Canvas(Modifier.fillMaxSize()) {
                 val t = llega.value; val k = Portada.p.floatValue.coerceIn(0f, 1f)
                 val r0 = 288.dp.toPx() * .387f / 2f; val r1 = size.width.coerceAtMost(size.height * .5f) * .48f / 2f
-                signo(Color.White, Offset(center.x, center.y + (size.height * .32f - center.y) * t), (r0 + (r1 - r0) * t) / 1.04f, j = k * 1.6f, giro = k * 60f)
+                signo(tinta, Offset(center.x, center.y + (size.height * .32f - center.y) * t), (r0 + (r1 - r0) * t) / 1.04f, j = k * 1.6f, giro = k * 60f)
             }
             // La cifra y su frase
             Column(Modifier.fillMaxWidth().padding(top = alto * .5f).graphicsLayer { alpha = texto.value; translationY = (1f - texto.value) * 14.dp.toPx() }, horizontalAlignment = Alignment.CenterHorizontally) {
                 if (pct.isNotBlank()) {
-                    TS(pct, with(d) { (minOf(96.dp, ancho * .26f) / fontScale).value.roundToInt() }, Color.White, max = 1, align = TextAlign.Center, md = false, lh = 100f)
-                    TS(cr, 24, Color.White, Modifier.graphicsLayer { alpha = .86f }, max = 1, align = TextAlign.Center, md = false)
-                } else TS("Mallas", 56, Color.White, max = 1, md = false)
+                    TS(pct, with(d) { (minOf(96.dp, ancho * .26f) / fontScale).value.roundToInt() }, tinta, max = 1, align = TextAlign.Center, md = false, lh = 100f)
+                    TS(cr, 24, tinta, Modifier.graphicsLayer { alpha = .86f }, max = 1, align = TextAlign.Center, md = false)
+                } else TS("Mallas", 56, tinta, max = 1, md = false)
                 Spacer(Modifier.height(10.dp))
-                T("NO OFICIAL", ts(12, 500, Color.White.copy(alpha = .62f), 1f, true))
+                T("NO OFICIAL", ts(12, 500, tinta.copy(alpha = if (Fondo.activo) .74f else .62f), 1f, true))
             }
-            if (!listo) Orbita(Color.White, Modifier.align(Alignment.BottomCenter).padding(bottom = Est.bottom + 76.dp).size(28.dp))
+            if (!listo) Orbita(tinta, Modifier.align(Alignment.BottomCenter).padding(bottom = Est.bottom + 76.dp).size(28.dp))
         }
     }
 }

@@ -200,6 +200,7 @@ fun colorDe(hex: String): Color? = if (hex.isBlank()) null else runCatching { Co
 /** La tinta que más contrasta sobre un color. */
 fun sobre(c: Color): Color { val l = c.luminance() + 0.05f; return if (l / (Color(0xFF0B1020).luminance() + 0.05f) > 1.05f / l) Color(0xFF0B1020) else Color.White }
 fun paleta(): Pal {
+    if (Fondo.activo) return Fondo.pal
     if (Est.nord) return if (Est.dark) NordOscuro else NordClaro
     val b = if (Est.dark) Oscuro else Claro
     val t = Est.malla?.tema ?: return b
@@ -459,7 +460,7 @@ fun Pantalla(a: Acciones) {
     // Fondo del tema detrás del cambio de pestaña: sin destello de otro color (p. ej. con Nord)
     val fondo = paleta().bg
     // Con la portada a la vista, la malla espera justo debajo y sube con ella
-    Box(Modifier.fillMaxSize().graphicsLayer { translationY = if (Portada.visible) (1f - Portada.p.floatValue) * size.height else 0f }.then(if (Est.legible) Modifier else Modifier.clearAndSetSemantics { }).background(fondo).veloTema(fondo)) {
+    Box(Modifier.fillMaxSize().graphicsLayer { translationY = if (Portada.visible) (1f - Portada.p.floatValue) * size.height else 0f }.then(if (Est.legible) Modifier else Modifier.clearAndSetSemantics { }).then(if (Fondo.activo) Modifier else Modifier.background(fondo)).veloTema(fondo)) {
     androidx.compose.animation.AnimatedContent(tab, Modifier.fillMaxSize(), transitionSpec = {
         // La pantalla nueva entra desde el lado hacia el que va la píldora (de Plata): barra y pantalla se mueven como una sola cosa
         val dir = if (TABS.indexOfFirst { it.first == targetState } >= TABS.indexOfFirst { it.first == initialState }) 1 else -1
@@ -508,7 +509,7 @@ fun Marco(m: Malla, a: Acciones, titulo: String, scroll: ScrollState = remember(
     LaunchedEffect(Est.diceN) { if (Est.dice != null) { kotlinx.coroutines.delay(2400); Est.dice = null } }
     // Rebote de iOS al llegar arriba o abajo (en lugar del estirón de Android)
     val rebote = rememberRebote()
-    Box(Modifier.fillMaxSize().background(pal.bg).nestedScroll(rebote).onSizeChanged { rebote.alto = it.height.toFloat() }) {
+    Box(Modifier.fillMaxSize().then(if (Fondo.activo) Modifier else Modifier.background(pal.bg)).nestedScroll(rebote).onSizeChanged { rebote.alto = it.height.toFloat() }) {
         androidx.compose.runtime.CompositionLocalProvider(LocalRebote provides rebote) {
         Column(Modifier.fillMaxSize().graphicsLayer { translationY = rebote.desplazamiento }.verticalScroll(scroll)) {
             Spacer(Modifier.height(Est.top + 12.dp))
@@ -911,8 +912,8 @@ fun Tarjeta(m0: Mat, pal: Pal, foco: Int, modifier: Modifier, onTap: () -> Unit,
     // Solo cambian dos veces por animación (al empezar y al terminar): la tinta en sí se lee al dibujar, no recompone
     val lleno by remember { derivedStateOf { tinta.value >= 0.999f } }
     val animando by remember { derivedStateOf { tinta.value > 0.001f && tinta.value < 0.999f } }
-    val borde = when { foco == 2 -> pal.late; foco == 3 -> pal.text; foco == 1 -> pal.text.copy(alpha = 0.6f); ok -> Color.Transparent
-        m.st == "failed" -> pal.alert.copy(alpha = 0.6f); m.st == "ready" -> pal.text.copy(alpha = 0.24f); Est.dark -> Color.Transparent; else -> pal.border }
+    val borde = when { foco == 2 -> pal.late; foco == 3 -> pal.text; foco == 1 -> pal.text.copy(alpha = 0.6f); ok -> if (Fondo.activo && pal.luz) Color.White.copy(alpha = 0.20f) else Color.Transparent
+        m.st == "failed" -> pal.alert.copy(alpha = 0.6f); m.st == "ready" -> pal.text.copy(alpha = 0.24f); Est.oscura -> Color.Transparent; else -> pal.border }
     val atenuada = foco == -1
     val alfa by animateFloatAsState(when { atenuada -> 0.18f; foco > 0 -> 1f; m.st == "locked" -> 0.65f; m.st == "partial" -> 0.85f; else -> 1f }, tween(300), label = "alfa")
     val esc by animateFloatAsState(if (foco == 1) 1.03f else 1f, resortePop, label = "foco")
@@ -931,7 +932,7 @@ fun Tarjeta(m0: Mat, pal: Pal, foco: Int, modifier: Modifier, onTap: () -> Unit,
         .clip(forma).drawBehind {
             drawRect(fondo)
             if (tinta.value >= 0.999f) encendido(pal)
-        }.then(if (borde == Color.Transparent && Est.dark && !lleno) Modifier.filo(forma, pal) else Modifier.border(if (foco > 0) 1.5.dp else 1.dp, borde, forma))) {
+        }.then(if (borde == Color.Transparent && Est.oscura && !lleno) Modifier.filo(forma, pal) else Modifier.border(if (foco > 0) 1.5.dp else 1.dp, borde, forma))) {
         CuerpoTarjeta(m, k, pal, lleno)
         // Mientras la tinta crece, encima va la tarjeta ya aprobada recortada al círculo: cada letra se lee sobre su propio fondo
         if (animando) Box(Modifier.matchParentSize().clearAndSetSemantics { }.drawWithContent {
@@ -1024,7 +1025,7 @@ fun Capa(a: Acciones) {
     LaunchedEffect(Est.capa, Est.recorrido, Est.tab, Est.bienvenida, Est.focoA) { if (Portada.visible && Est.listo && (Est.capa || Est.recorrido >= 0 || Est.tab != "malla" || Est.focoA != null)) Portada.entrar() }
     LaunchedEffect(enPortada) { a.barrasSistema(enPortada) }
     // Sobre la portada, que siempre es oscura, la barra va en su versión oscura
-    val palB = if (enPortada) Oscuro.copy(dock = Color(0xD920332B)) else pal
+    val palB = if (enPortada && !Fondo.activo) Oscuro.copy(dock = Color(0xD920332B)) else pal
     Box(Modifier.fillMaxSize()) {
         PortadaVista(m)
         // Mini barra y barra de pestañas
@@ -1405,7 +1406,7 @@ fun Apariencia(pal: Pal, a: Acciones) {
         }
     }
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 8.dp, end = 8.dp, bottom = 10.dp)) {
-        COLORES.forEach { (n, noche, dia) -> Muestra(if (Est.dark) noche else dia, n, n == color, pal, bloqueada = n == "Nord" && !Est.nordOk) { Tacto.tic(); a.color(n) } }
+        COLORES.forEach { (n, noche, dia) -> Muestra(if (Est.oscura) noche else dia, n, n == color, pal, bloqueada = n == "Nord" && !Est.nordOk) { Tacto.tic(); a.color(n) } }
     }
     Box(Modifier.fillMaxWidth().padding(start = 56.dp).height(1.dp).background(pal.border))
     Fila(P.volver, "Restablecer colores", null, pal, false) { a.color("Luz verde") }

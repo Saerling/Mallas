@@ -18,6 +18,7 @@ jobs:
       - name: Revisar el JavaScript de la página
         run: node tools/check-js.js
       - name: Compilar el APK
+        env: { MUESTRA: "${{ contains(github.event.head_commit.message, '[prueba]') && '1' || '0' }}" }
         run: gradle :app:assembleRelease --no-daemon --stacktrace && mv app/build/outputs/apk/release/app-release.apk Mallas-0.1.${{ github.run_number }}.apk
       - uses: actions/upload-artifact@v4
         with: { name: Mallas-apk, path: "Mallas-*.apk" }
