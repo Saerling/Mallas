@@ -69,7 +69,7 @@ object Fondo {
             surface = lerp(a, w, if (osc) .075f else 0f).let { if (osc) it else lerp(it, Color.White, .6f) }.copy(alpha = .74f),
             surface2 = lerp(a, w, if (osc) .125f else .05f).copy(alpha = .80f), chip = w.copy(alpha = if (osc) .11f else .08f), border = w.copy(alpha = if (osc) .13f else .12f),
             dock = lerp(a, w, if (osc) .10f else 0f).copy(alpha = .95f), sheet = lerp(a, w, if (osc) .07f else 0f).let { if (osc) it else lerp(it, Color.White, .6f) },
-            off = lerp(a, w, .38f))
+            off = lerp(a, w, .38f), alert = if (osc) Color(0xFFFF9195) else Color(0xFFB3242B))
         p = when {
             verde -> p.copy(acc = if (osc) Color(0xFFD3EBA4) else Verde.B, apr = Verde.B, aprOn = Color.White, luz = true)
             bn -> p.copy(acc = if (osc) Color(0xFFD8C8A2) else Color(0xFF6E521F), apr = p.ink, aprOn = p.inkOn, luz = false)
@@ -78,7 +78,7 @@ object Fondo {
         }
         // La luz baja solo lo necesario para que el texto más tenue se lea aun sobre el punto más encendido.
         // El acento solo va en títulos grandes: ahí basta con 3,3
-        var f = .70f
+        var f = if (osc) .70f else .42f
         val muestra = Luces(a, b, c, f)
         while (f > .04f && minOf(contraste(p.faint, muestra.punto(f)), contraste(p.faint, lerp(a, b, f)), contraste(p.acento, muestra.punto(f)) * 1.4f) < 4.6f) f -= .01f
         return Tono(p, Luces(a, b, c, f))

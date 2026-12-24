@@ -8,6 +8,9 @@ def nodos():
     if 'Not Responding' in foco: sh('shell', 'input', 'keyevent', '20'); sh('shell', 'input', 'keyevent', '20'); sh('shell', 'input', 'keyevent', '66'); time.sleep(1.5)
     for _ in range(4):
         sh('shell', 'rm', '-f', '/sdcard/v.xml'); sh('shell', 'uiautomator', 'dump', '/sdcard/v.xml'); x = sh('shell', 'cat', '/sdcard/v.xml')
+        if "isn't responding" in x or 'isn&apos;t responding' in x or 'isn&#39;t responding' in x:
+            m = re.search(r'text="Wait"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]', x)
+            if m: sh('shell', 'input', 'tap', str((int(m[1]) + int(m[3])) // 2), str((int(m[2]) + int(m[4])) // 2)); time.sleep(2); continue
         if '<node' in x: break
         time.sleep(1)
     r = []
@@ -32,7 +35,7 @@ def tocar(rx, espera=1.2, largo=False, t=5, **k):
             time.sleep(espera); return True
         time.sleep(1)
     print('no encontré', rx, flush=True); return False
-def desliza(dy=900, x=540): sh('shell', 'input', 'swipe', str(x), '1650', str(x), str(1650 - dy), '450'); time.sleep(1.2)
+def desliza(dy=900, x=540): sh('shell', 'input', 'swipe', str(x), '1650' if dy > 0 else '900', str(x), str(1650 - dy) if dy > 0 else str(900 - dy), '450'); time.sleep(1.2)
 def atras(): sh('shell', 'input', 'keyevent', '4'); time.sleep(1.4)
 def cerrar():
     for _ in range(4):
@@ -85,7 +88,8 @@ def completo(forma, modo):
     cerrar()
     if pestana('Promedio'):
         foto(k + '-promedio'); desliza(900); foto(k + '-promedio2')
-        if tocar(r'Agregar materia', 1.8) and tocar(r'Elegir materia', 2): foto(k + '-elegir')
+        desliza(-600); desliza(-600); tocar(r'Agregar materia', 1.8, y0=300, y1=1900); desliza(250)
+        if tocar(r'Elegir materia', 2, y0=300, y1=1950): foto(k + '-elegir')
     if pestana('Programa'):
         foto(k + '-programa')
         if tocar(r'C[áa]lculo integral', 6): foto(k + '-cupos')
@@ -117,7 +121,7 @@ def corto(cs):
             for t in ['Promedio', 'Programa', 'Horario', 'Info']:
                 if pestana(t): foto(k + '-' + t.lower())
             pestana('Malla'); tocar(r'\| Ajustes$|^Ajustes \|', 2); foto(k + '-ajustes'); cerrar()
-sh('shell', 'settings', 'put', 'secure', 'immersive_mode_confirmations', 'confirmed')
+sh('shell', 'settings', 'put', 'secure', 'immersive_mode_confirmations', 'confirmed'); sh('shell', 'settings', 'put', 'global', 'hide_error_dialogs', '1')
 if sys.argv[1] == 'completo': completo(int(sys.argv[2]), sys.argv[3]); video(int(sys.argv[2]), sys.argv[3])
 else: corto(sys.argv[2:])
 c = sh('logcat', '-d', '-b', 'crash'); print('CIERRE\n' + c[-2500:] if PK in c else 'sin cierres', flush=True)
