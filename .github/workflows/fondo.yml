@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        que: ${{ fromJSON(inputs.que || '["completo 0 noche", "completo 0 dia", "completo 1 noche", "completo 1 dia", "completo 2 dia", "corto 0:noche:Nord 1:noche:Nord 0:dia:Nord 1:dia:Nord 2:dia:Nord", "corto 1:noche:Blanco_y_negro 1:dia:Blanco_y_negro 2:dia:Blanco_y_negro 1:noche:Azul 1:dia:Azul 2:dia:Azul 1:noche:Coral 1:dia:Coral 2:dia:Coral", "corto 1:noche:Esmeralda 1:dia:Esmeralda 2:dia:Esmeralda 1:noche:Ámbar 1:dia:Ámbar 2:dia:Ámbar 1:noche:Cian 1:dia:Cian 2:dia:Cian 1:noche:Grafito 1:dia:Grafito 2:dia:Grafito"]') }}
+        que: ${{ fromJSON(inputs.que || '["completo 0 noche", "completo 0 dia", "completo 1 noche", "completo 1 dia", "completo 2 dia", "corto giro:1:dia estados:1:dia estados:1:noche", "corto 0:noche:Nord 1:noche:Nord 0:dia:Nord 1:dia:Nord 2:dia:Nord", "corto 1:noche:Blanco_y_negro 1:dia:Blanco_y_negro 2:dia:Blanco_y_negro 1:noche:Azul 1:dia:Azul 2:dia:Azul 1:noche:Coral 1:dia:Coral 2:dia:Coral", "corto 1:noche:Esmeralda 1:dia:Esmeralda 2:dia:Esmeralda 1:noche:Ámbar 1:dia:Ámbar 2:dia:Ámbar 1:noche:Cian 1:dia:Cian 2:dia:Cian 1:noche:Grafito 1:dia:Grafito 2:dia:Grafito"]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:

@@ -131,6 +131,13 @@ def video(forma, modo):
 def corto(cs):
     sh('shell', 'pm', 'clear', PK); abrir(0, 'noche', 'Luz verde'); time.sleep(10); lista(); time.sleep(3); abrir(0, 'noche', 'Luz verde'); lista()
     for c in cs:
+        if c.startswith('giro'):
+            # Girar el teléfono y volver: la luz sigue abajo y a todo el ancho; y letra del sistema en grande
+            _, forma, modo = c.split(':'); k = f'{forma}-{modo}'; abrir(int(forma), modo, 'Luz verde'); entrar(k + '-x')
+            for r in ('1', '0'): sh('shell', 'settings', 'put', 'system', 'accelerometer_rotation', '0'); sh('shell', 'settings', 'put', 'system', 'user_rotation', r); time.sleep(3); foto(k + '-giro' + r)
+            sh('shell', 'settings', 'put', 'system', 'font_scale', '1.3'); time.sleep(3); abrir(int(forma), modo, 'Luz verde'); entrar(k + '-grande'); foto(k + '-grande-malla')
+            if pestana('Promedio'): foto(k + '-grande-promedio')
+            sh('shell', 'settings', 'put', 'system', 'font_scale', '1.0'); time.sleep(3); continue
         if c.startswith('estados'):
             _, forma, modo = c.split(':'); k = f'{forma}-{modo}'; abrir(int(forma), modo, 'Luz verde'); entrar(k + '-x'); desliza(700); estados(k)
             sh('shell', 'input', 'swipe', '900', '1000', '390', '1000', '1800'); time.sleep(1.5); foto(k + '-malla5'); continue
