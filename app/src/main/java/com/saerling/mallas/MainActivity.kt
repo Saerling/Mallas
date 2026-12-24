@@ -281,7 +281,7 @@ class MainActivity : ComponentActivity() {
         Est.reiniciar()
         setContentView(root)
         Tacto.iniciar(root)
-        window.decorView.setBackgroundColor(if (Portada.visible && !Fondo.activo) Color.parseColor("#04140E") else fondo())
+        window.decorView.setBackgroundColor(if (Portada.visible) Color.parseColor("#04140E") else fondo())
         acciones.barrasSistema(Portada.visible)
         // Si la página tardara demasiado, la entrada se retira igual
         retirarEntrada(root, 6000)

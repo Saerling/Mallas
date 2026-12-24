@@ -13,7 +13,7 @@ object Muestrario {
     private var modo = ""; private var color = ""; private var semilla = ""
     fun leer(i: Intent?, prefs: SharedPreferences) {
         i ?: return
-        Fondo.forma = i.getIntExtra("fondo", 0)
+        Fondo.forma = i.getIntExtra("fondo", 1)
         modo = i.getStringExtra("modo") ?: ""; color = i.getStringExtra("color") ?: ""; semilla = i.getStringExtra("semilla") ?: ""
         if (modo.isNotEmpty()) { Est.dark = modo != "dia" }
         Est.nordOk = true; Est.nord = i.getBooleanExtra("nord", false)
