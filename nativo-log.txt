@@ -1,0 +1,13 @@
+html: con-nativo ad-verde fxo-swipe ink-ready t-calc
+calc: view-section active display=block vis=visible op=1 h=438
+hijos: 1 texto=PAPA (Acumulado Carrera) 
+Total Créditos Cursados 
+
+
+
+¿Te tocó hacer nivelación?
+capa false
+estado tab=malla kpi=0 total=Créditos Aprobados: 0 / 180
+estado tab=malla kpi=0 total=Créditos Aprobados: 0 / 180
+tab calc
+estado tab=calc kpi=0 total=Créditos Aprobados: 0 / 180
