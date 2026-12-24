@@ -1,0 +1,94 @@
+{
+ "v0.1.114": {
+  "apk_kb": 2927,
+  "arranque_ms": 2796,
+  "arranques": [
+   2983,
+   2674,
+   2226,
+   3196,
+   3648,
+   2919,
+   2443,
+   3229,
+   2432
+  ],
+  "memoria_al_abrir_mb": {
+   "página": 6,
+   "app": 94,
+   "total": 100
+  },
+  "cpu_reposo_malla_%": 0.2,
+  "memoria_mb": {
+   "página": 10,
+   "app": 121,
+   "total": 131
+  },
+  "cuadros": {
+   "total": "78",
+   "lentos_%": "91.03",
+   "p50": "97",
+   "p90": "350",
+   "p99": "2350"
+  },
+  "cpu_por_pestaña_%": {
+   "Promedio": 0.1,
+   "Programa": 0.0,
+   "Libre": 0.0,
+   "Horario": 0.0,
+   "Info": 6.6
+  },
+  "memoria_tras_pestañas_mb": {
+   "página": 10,
+   "app": 135,
+   "total": 145
+  },
+  "cpu_en_segundo_plano_%": 0.1
+ },
+ "prueba": {
+  "apk_kb": 2944,
+  "arranque_ms": 1669,
+  "arranques": [
+   1652,
+   1673,
+   1668,
+   1630,
+   1940,
+   1575,
+   1671,
+   1714,
+   1601
+  ],
+  "memoria_al_abrir_mb": {
+   "página": 7,
+   "app": 101,
+   "total": 108
+  },
+  "cpu_reposo_malla_%": 0.2,
+  "memoria_mb": {
+   "página": 10,
+   "app": 117,
+   "total": 127
+  },
+  "cuadros": {
+   "total": "113",
+   "lentos_%": "96.46",
+   "p50": "109",
+   "p90": "200",
+   "p99": "900"
+  },
+  "cpu_por_pestaña_%": {
+   "Promedio": 0.0,
+   "Programa": 0.1,
+   "Libre": 0.6,
+   "Horario": 0.4,
+   "Info": 7.8
+  },
+  "memoria_tras_pestañas_mb": {
+   "página": 11,
+   "app": 148,
+   "total": 159
+  },
+  "cpu_en_segundo_plano_%": 0.0
+ }
+}
