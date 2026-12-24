@@ -1,0 +1,23 @@
+name: Página de la muestra
+# Revisa la página que se le muestra a quien decide (rama «muestra-pagina»): capturas en celular y computador, y toques. No publica nada.
+on:
+  workflow_dispatch:
+permissions: { contents: write }
+jobs:
+  revisar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { ref: muestra-pagina, path: pagina }
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm i --no-save playwright@1.49.0 && npx playwright install --with-deps chromium
+      - run: |
+          mkdir -p fotos; (cd pagina && python3 -m http.server 8123 >/dev/null 2>&1 &); sleep 2
+          node tools/pagina.mjs | tee fotos/informe.txt
+      - if: always()
+        run: |
+          cd fotos && git init -q -b muestra-pagina-fotos && git add -A
+          git -c user.name="github-actions" -c user.email="github-actions@users.noreply.github.com" commit -qm "Página de la muestra"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" muestra-pagina-fotos
