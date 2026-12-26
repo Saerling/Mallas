@@ -152,7 +152,28 @@ def corto(cs):
             for t in ['Promedio', 'Programa', 'Horario', 'Info']:
                 if pestana(t): foto(k + '-' + t.lower())
             pestana('Malla'); tocar(r'\| Ajustes$|^Ajustes \|', 2); foto(k + '-ajustes'); cerrar()
+def ventanas(modo):
+    # Con el ancho de un Galaxy (384 dp), para poner al lado de la página donde se opina
+    k = 'v-' + modo; sh('shell', 'wm', 'density', '450'); sh('shell', 'pm', 'clear', PK); abrir(1, modo, 'Luz verde'); time.sleep(12); lista(); time.sleep(3)
+    for _ in range(3):
+        abrir(1, modo, 'Luz verde')
+        if lista(): break
+    entrar(k); foto(k + '-malla')
+    if tocar(r'Líneas entre materias', 1.5): desliza(500); foto(k + '-lineas'); [sh('shell', 'input', 'swipe', '540', '700', '540', '1900', '300') for _ in range(3)]; tocar(r'Líneas entre materias', 1)
+    for t in ['Promedio', 'Programa', 'Libre', 'Horario', 'Info']:
+        if pestana(t): time.sleep(2); foto(k + '-' + t.lower())
+    if pestana('Libre') and tocar(r'Prácticas o pasantía', 3): foto(k + '-grado')
+    for rx, n in ((r'^Cambiar de carrera', 'carrera'), (r'^Comentarios', 'comentarios'), (r'^Inv[ií]tame', 'cafe'), (r'^Novedades', 'novedades')):
+        pestana('Malla'); tocar(r'\| Ajustes$|^Ajustes \|', 2)
+        if n == 'carrera': foto(k + '-ajustes')
+        for _ in range(3):
+            if tocar(rx, 4, t=1): foto(k + '-' + n); break
+            desliza(700)
+        else: foto(k + '-sin-' + n)
+    pestana('Malla'); tocar(r'\| Buscar', 2.2); foto(k + '-buscar'); cerrar()
+    if tocar(r'Planificar', 3.5): foto(k + '-plan')
 sh('shell', 'settings', 'put', 'secure', 'immersive_mode_confirmations', 'confirmed'); sh('shell', 'settings', 'put', 'global', 'hide_error_dialogs', '1')
 if sys.argv[1] == 'completo': completo(int(sys.argv[2]), sys.argv[3]); video(int(sys.argv[2]), sys.argv[3])
+elif sys.argv[1] == 'ventanas': ventanas(sys.argv[2])
 else: corto(sys.argv[2:])
 c = sh('logcat', '-d', '-b', 'crash'); print('CIERRE\n' + c[-2500:] if PK in c else 'sin cierres', flush=True)
