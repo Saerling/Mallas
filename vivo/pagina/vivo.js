@@ -13,7 +13,7 @@ vivo.alfa = (v, ms) => { marco.style.transition = ms ? `opacity ${ms}ms linear` 
 vivo.pasar = p => { marco.style.pointerEvents = p ? 'none' : 'auto'; };
 vivo.baja = y => { marco.style.transform = y ? `translateY(${y}px)` : ''; };
 vivo.css = c => { vivo.cssApp = c; vivo.pintar(); };
-vivo.pintar = () => { const d = marco.contentDocument; if (!d || !d.head || !vivo.cssApp) return; let s = d.getElementById('app-fondo'); if (!s) { s = d.createElement('style'); s.id = 'app-fondo'; d.head.append(s); } s.textContent = vivo.cssApp + ':root{color-scheme:dark!important}'; d.documentElement.setAttribute('data-fondo', '1'); };
+vivo.pintar = () => { const d = marco.contentDocument; if (!d || !d.head || !vivo.cssApp) return; let s = d.getElementById('app-fondo'); if (!s) { s = d.createElement('style'); s.id = 'app-fondo'; d.head.append(s); } s.textContent = vivo.cssApp + ':root{color-scheme:dark!important}#plan-toast{backdrop-filter:none!important}'; d.documentElement.setAttribute('data-fondo', '1'); };
 vivo.guardar = (k, v) => { vivo.prefs[k] = v; };
 vivo.leer = k => vivo.prefs[k] || '';
 vivo.oscuro = () => matchMedia('(prefers-color-scheme: dark)').matches;
