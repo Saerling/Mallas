@@ -25,7 +25,7 @@ main{flex:1;display:grid;grid-template-columns:270px minmax(0,1fr) 340px;gap:12p
 #carga{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:var(--hondo);color:var(--mu);transition:opacity .4s}#carga.fuera{opacity:0;pointer-events:none}.lin{width:190px;height:6px;border-radius:9px;background:#ffffff22;overflow:hidden}.lin i{display:block;height:100%;width:0;background:linear-gradient(90deg,#0c7d52,var(--luz));transition:width .3s}#carga p{max-width:260px;text-align:center}
 .sg{width:64px;height:64px;background:#fff;clip-path:polygon(50% 0,93% 25%,93% 75%,50% 100%,7% 75%,7% 25%)}
 #video{background:#000e;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:30px}#video p{font:400 26px/1.1 "Instrument Serif",serif}#video small{color:var(--mu);margin-bottom:12px}
-#foto{object-fit:cover}
+#foto{object-fit:contain}
 #mandos,#mandos2{display:flex;gap:8px;flex:none}#mandos2{display:none}#opinar{min-width:110px;background:var(--luz);color:var(--hondo)}#opinar[aria-pressed=true]{background:#fff}
 #donde{color:var(--mu);min-height:22px;text-align:center}
 button:disabled{opacity:.55;cursor:default}

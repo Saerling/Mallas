@@ -24,7 +24,7 @@ const ir = (k, y) => yendo = yendo.then(async () => {
   if (vivo.deshacer) { const f = vivo.deshacer; vivo.deshacer = null; f(); }
   if ((vivo.tipo === 'nueva' || vivo.doble) && !/^bienvenida/.test(k)) vivo.doble = false, await vivo.abrir('demo');
   A('cerrar'); J('for(var i=0;i<4;i++)if(!document.querySelector("#app-hoja.on,.modal-overlay.active,#fx-cmd.on,html.landing.ld-desde-app")||!mallasBack())break'); if (vivo.app.appPantalla() === 'Portada') await E(650); await E(260);
-  await p[2](); const v = ++ida; setTimeout(() => { if (v === ida && actual === k) esperada = donde(); }, 900); if (y !== undefined) { await E(700); if (y > 0) { A('bajar', y); await E(250); } }
+  await p[2](); const v = ++ida; setTimeout(() => { if (v === ida && actual === k) esperada = donde(); }, 900); if (y !== undefined) { await E(700); if (!fallo) { A('bajar', y); await E(250); } }
 }).catch(e => console.error('ir', k, e));
 let ida = 0; window.irA = ir;
 function indice() {
@@ -59,7 +59,10 @@ function pinta(p) { if (!p) { marca.hidden = true; return; } const W = 384, H = 
   Object.assign(marca.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' }); marca.className = (sel ? 'fija ' : '') + (y < 60 ? 'abajo ' : '') + (x > W / 2 ? 'der' : ''); marca.firstChild.textContent = p.n; marca.hidden = false; }
 mira.onpointermove = e => { if (!sel && e.pointerType === 'mouse') pinta(pieza(...punto(e))); };
 mira.onpointerleave = () => { if (!sel) pinta(null); };
-mira.onclick = e => { const p = pieza(...punto(e)); if ($('texto').value.trim() && (editando || bor)) guarda(true); editando = null; sel = p; pinta(p); escribir(); };
+mira.onclick = e => { const p = pieza(...punto(e)); asientaTodo(); sel = p; pinta(p); escribir(); };
+/** Antes de pasar a otra cosa, lo que está escrito queda guardado donde iba. */
+function asienta() { if (editando) { if ($('texto').value.trim()) guarda(true); else { editando = null; $('texto').value = bor ? bor.texto : ''; } } }
+function asientaTodo() { asienta(); if (bor) { $('texto').value = bor.texto; guarda(true); } }
 function quitaMarca() { sel = null; pinta(null); mira.hidden = !on; }
 function modo(v) { on = v; $('opinar').setAttribute('aria-pressed', v); $('opinar').textContent = v ? 'Seguir usando' : 'Opinar'; quitaMarca(); if (!v && !$('texto').value.trim()) cierraLado(); sobre(); }
 $('opinar').onclick = () => modo(!on);
@@ -88,8 +91,8 @@ function todo() { pon(K, ops); indice(); sobre(); const l = vivas(); document.qu
   $('plano').value = plano(); botones(); }
 $('lista').onclick = async e => { const b = e.target.closest('button'); if (!b) return; const o = ops.find(x => x.id === b.dataset.id);
   if (b.dataset.a === 'borrar') { if (b.textContent === 'Borrar') { b.textContent = '¿Seguro?'; setTimeout(() => { if (b.isConnected) b.textContent = 'Borrar'; }, 3000); return; } Object.assign(o, { borrada: true, t: Date.now() }); sube(o); if (editando === o.id) { editando = null; $('texto').value = bor ? bor.texto : ''; } todo(); return; }
-  if (b.dataset.a === 'editar') { editando = o.id; quitaMarca(); $('texto').value = o.texto; escribir(); return; }
-  cierraLado(); if (!fallo && vivo.listo) { const x = tema(); if (o.modo !== x.modo) vivo.app.appModo(o.modo === 'Día' ? 'dia' : 'noche'); if (o.color !== x.color) vivo.app.appColor(o.color); } await ir(o.k, o.baja || 0); if (o.caja) { mira.hidden = false; pinta({ n: o.pieza, x: o.caja[0], y: o.caja[1], w: o.caja[2], h: o.caja[3] }); setTimeout(() => { if (!sel) pinta(null); mira.hidden = !on; }, 2600); } };
+  if (b.dataset.a === 'editar') { if (editando !== o.id) asienta(); editando = o.id; quitaMarca(); $('texto').value = o.texto; escribir(); return; }
+  cierraLado(); if (!fallo && vivo.listo) { const x = tema(); if (o.modo !== x.modo) vivo.app.appModo(o.modo === 'Día' ? 'dia' : 'noche'); if (o.color !== x.color) vivo.app.appColor(o.color); } await ir(o.k, o.baja); if (o.caja && (!fallo || o.k === actual)) { mira.hidden = false; pinta({ n: o.pieza, x: o.caja[0], y: o.caja[1], w: o.caja[2], h: o.caja[3] }); setTimeout(() => { if (!sel) pinta(null); mira.hidden = !on; }, 2600); } };
 
 /* ---------- Mandar ---------- */
 const limpio = s => String(s).replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]|[\uE000-\uF8FF]|[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u00ad\u200b\u200c\u200e\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g, '');
@@ -97,25 +100,27 @@ const plano = () => { const l = vivas(); return `Mis opiniones de la app Mallas 
 const dice = t => { $('nota').textContent = t; };
 async function botones() { let c = 'off'; try { c = room ? await room.canSendToClaudeSession() : 'off'; } catch (e) {} vivo.puede = c; $('manda').hidden = !(vivas().length && (c === 'available' || c === 'available_if_opened')); }
 $('manda').onclick = () => {
+  asientaTodo();
   const l = vivas(), id = 'e' + Date.now().toString(36), bytes = o => new TextEncoder().encode(JSON.stringify(o)).length;
   if (mandando || !room) return; const todoT = limpio(plano()), d = { label: `Mis opiniones de Mallas (${l.length})`, tipo: 'opiniones-mallas', envio: id, total: l.length, texto: todoT };
   if (bytes(d) > 3800) { const a = Array.from(todoT); let n = a.length; const fin = db && l.every(o => subidas[o.id] === o.t) ? '\n(Sigue. Están completas en los datos de la página.)' : '\n(Sigue. Faltan las del final: pídemelas o te las copio.)'; do { n = Math.floor(n * .93); d.texto = a.slice(0, n).join('') + fin; } while (bytes(d) > 3800); }
   const directo = vivo.puede === 'available' && 'userActivation' in MessageEvent.prototype; mandando = true; $('manda').disabled = true; dice('');
-  const listo = () => { l.forEach(o => { o.enviada = Date.now(); o.t = o.enviada; sube(o); }); todo(); dice(directo ? 'Mira el canal: ahí deben quedar. Si no las ves, usa «Copiar todo» y pégalas.' : 'Quedaron listas en tu conversación con Claude. Falta que tú las envíes ahí.'); }, mal = () => dice('Puede que no hayan llegado. Usa «Copiar todo» y pégalas en el canal de Mallas.');
+  const listo = () => { const ya = Date.now(); l.forEach(o => { o.enviada = ya; if (db) db.doc('opiniones/' + o.id).update({ enviada: ya }).catch(() => {}); }); todo(); dice(directo ? 'Mira el canal: ahí deben quedar. Si no las ves, usa «Copiar todo» y pégalas.' : 'Quedaron listas en tu conversación con Claude. Falta que tú las envíes ahí.'); }, mal = () => dice('Puede que no hayan llegado. Usa «Copiar todo» y pégalas en el canal de Mallas.');
   let p; try { p = room.sendToClaudeSession(d, { deliver: directo ? 'send' : 'stage', attachPresence: false }); } catch (e) { p = Promise.reject(e); }
   p.then(listo, mal).finally(() => { mandando = false; $('manda').disabled = false; });
   if (db) db.doc('envios/' + id).set({ t: Date.now(), total: l.length, texto: plano() }).catch(() => {});
 };
-$('copia').onclick = () => { const t = plano(); $('plano').hidden = false; $('plano').value = t; navigator.clipboard.writeText(t).then(() => dice('Copiadas. Pégalas en el canal de Mallas.'), () => { $('plano').focus(); $('plano').select(); dice('Selecciona el texto de abajo, cópialo y pégalo en el canal de Mallas.'); }); };
+$('copia').onclick = () => { asientaTodo(); const t = plano(); $('plano').hidden = false; $('plano').value = t; navigator.clipboard.writeText(t).then(() => dice('Copiadas. Pégalas en el canal de Mallas.'), () => { $('plano').focus(); $('plano').select(); dice('Selecciona el texto de abajo, cópialo y pégalo en el canal de Mallas.'); }); };
 
 /* ---------- Que no se pierda ---------- */
 const ruta = c => c, subiendo = {}, subidas = {};
 function sube(o) { pon(K, ops); if (!db) return; const c = JSON.parse(JSON.stringify(o)); subiendo[o.id] = (subiendo[o.id] || Promise.resolve()).then(() => db.doc(ruta('opiniones') + '/' + o.id).set(c)).then(() => { subidas[o.id] = c.t; }).catch(e => { console.warn('guardar', e && e.code); dice('Esta quedó guardada solo en este navegador. Mándala o cópiala antes de cambiar de equipo.'); }); }
 let tv = 0; function guardaVistas() { if (!db) return; clearTimeout(tv); tv = setTimeout(() => db.doc(ruta('estado') + '/vistas').set({ v: vistas }).catch(() => {}), 1500); }
-const junta = l => { let cambio = false; for (const r of l) { const i = ops.findIndex(o => o.id === r.id); if (i < 0) { ops.push(r); cambio = true; } else if (r.t > ops[i].t) { ops[i] = r; cambio = true; } } return cambio; };
+const junta = l => { let cambio = false; for (const r of l) { const i = ops.findIndex(o => o.id === r.id); if (i < 0) { ops.push(r); cambio = true; } else if (r.t > ops[i].t) { ops[i] = r; cambio = true; } else if (r.t === ops[i].t && (r.enviada || 0) > (ops[i].enviada || 0)) { ops[i].enviada = r.enviada; cambio = true; } } return cambio; };
 if (window.claude && claude.use) {
   claude.use('room').then(r => { room = r; botones(); }).catch(() => {});
-  claude.use('db').then(async d => { if (!d) return; db = d; const s = await d.collection(ruta('opiniones')).get(); const lejos = s.docs.map(x => ({ ...x.data() })); if (junta(lejos)) todo(); ops.forEach(o => { const r = lejos.find(x => x.id === o.id); if (!r || r.t < o.t) sube(o); else subidas[o.id] = r.t; });
+  claude.use('db').then(async d => { if (!d) return dice('Quedan guardadas en este navegador. Mándalas o cópialas antes de cambiar de equipo.'); db = d; const s = await d.collection(ruta('opiniones')).get(); const lejos = s.docs.map(x => ({ ...x.data() })); if (junta(lejos)) todo(); ops.forEach(o => { const r = lejos.find(x => x.id === o.id); if (!r || r.t < o.t) sube(o); else subidas[o.id] = r.t; });
+    if (d.collection(ruta('opiniones')).onSnapshot) d.collection(ruta('opiniones')).onSnapshot(s => { if (junta(s.docs.map(x => ({ ...x.data() })))) todo(); }, () => {});
     const v = await d.doc(ruta('estado') + '/vistas').get(); if (v.exists) { Object.assign(vistas, v.data().v || {}); pon(KV, vistas); indice(); } }).catch(e => console.warn('datos', e && e.code));
 }
 addEventListener('focus', botones);
@@ -126,12 +131,12 @@ document.querySelectorAll('[data-abre]').forEach(b => b.onclick = () => { cierra
 $('atras').onclick = () => { if (!fallo) vivo.app.appAtras(); }; $('reabrir').onclick = async () => { if (!vivo.listo) return; quitaMarca(); actual = 'portada'; esperada = null; await vivo.abrir('igual'); setTimeout(() => { if (actual === 'portada') esperada = donde(); }, 900); indice(); };
 addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (editando) $('quita').click(); else if (sel) { quitaMarca(); sobre(); } else if (on) modo(false); else if (vivo.listo && document.activeElement === document.body) vivo.app.appAtras(); });
 if (window.visualViewport) visualViewport.addEventListener('resize', () => { const v = visualViewport; $('lado').style.bottom = matchMedia('(max-width:760px)').matches ? Math.max(0, innerHeight - v.height - v.offsetTop) + 'px' : ''; });
-function medida() { const h = $('hueco'), H = Math.max(700, Math.min(832, h.clientHeight / Math.min(1, h.clientWidth / 384))); $('tel').style.height = H + 'px'; const e = Math.min(1, (h.clientHeight - 22) / H, (h.clientWidth - (innerWidth < 760 ? 4 : 22)) / 384); document.documentElement.style.setProperty('--e', e); $('tel').style.margin = `${(e - 1) * H / 2}px ${(e - 1) * 192}px`; }
+function medida() { const h = $('hueco'), H = fallo ? 853 : Math.max(700, Math.min(832, h.clientHeight / Math.min(1, h.clientWidth / 384))); $('tel').style.height = H + 'px'; const e = Math.min(1, (h.clientHeight - 22) / H, (h.clientWidth - (innerWidth < 760 ? 4 : 22)) / 384); document.documentElement.style.setProperty('--e', e); $('tel').style.margin = `${(e - 1) * H / 2}px ${(e - 1) * 192}px`; }
 new ResizeObserver(medida).observe($('hueco')); medida();
 async function foto() { const f = FOTOS[actual] || FOTOS.malla; vivo.fotos = vivo.fotos || fetch('fotos.json').then(r => r.json()); $('foto').src = (await vivo.fotos)[`${noche ? 'noche' : 'dia'}-${f}`]; $('foto').alt = nombreDe(actual); }
 const FOTOS = { portada: 'portada', bienvenida: 'bienvenida', malla: 'malla', estados: 'malla5', menu: 'menu', conexiones: 'conexiones', plan: 'plan', promedio: 'promedio', promedio2: 'promedio2', elegir: 'elegir', programa: 'programa', cupos: 'cupos', libre: 'libre', horario: 'horario', clase: 'clase', horario2: 'horario2', info: 'info', info2: 'info2', info3: 'info3', buscar: 'buscar', ajustes: 'ajustes', respaldo: 'respaldo', novedades: 'novedades', recorrido1: 'recorrido' };
 document.addEventListener('app-lista', () => { vistas.portada = 1; setTimeout(() => { if (actual === 'portada' && esperada === null) esperada = donde(); }, 900); indice(); setTimeout(() => { $('carga').classList.add('fuera'); setTimeout(() => $('carga').hidden = true, 450); }, 350); });
-document.addEventListener('app-fallo', e => { fallo = true; for (const g of G) g[1] = g[1].filter(p => FOTOS[p[0]]); TODAS.splice(0, TODAS.length, ...G.flatMap(g => g[1])); $('lienzo').hidden = marco.hidden = $('barra').hidden = true; $('foto').hidden = false; actual = 'malla'; $('atras').hidden = $('reabrir').hidden = true; $('mandos2').hidden = false; indice(); foto();
+document.addEventListener('app-fallo', e => { fallo = true; for (const g of G) g[1] = g[1].filter(p => FOTOS[p[0]]); TODAS.splice(0, TODAS.length, ...G.flatMap(g => g[1])); $('lienzo').hidden = marco.hidden = $('barra').hidden = true; $('foto').hidden = false; actual = 'malla'; medida(); $('atras').hidden = $('reabrir').hidden = true; $('mandos2').hidden = false; indice(); foto();
   document.querySelector('header p').textContent = 'Este navegador no pudo correr la app, así que aquí van sus capturas. Igual puedes opinar sobre cada una. En Chrome al día se mueve.'; });
 indice(); todo();
 window.OPINAR = { ops: () => ops, plano, modo, pieza, ir };

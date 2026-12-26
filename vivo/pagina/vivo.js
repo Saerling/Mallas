@@ -115,5 +115,5 @@ vivo.hueco = () => { // al planificar, la página va encima: se le abren huecos 
   } catch (e) { console.error(e); vivo.fallo(e); }
 })();
 vivo.fallo = e => { document.body.classList.add('fotos'); $('carga').hidden = true; document.dispatchEvent(new CustomEvent('app-fallo', { detail: String(e) })); };
-setInterval(() => { const n = vivo.bajo && !vivo.listo && Date.now() - vivo.bajo > 30000; if (n && !document.body.classList.contains('fotos')) vivo.fallo('no arrancó'); }, 3000);
+setInterval(() => { const n = vivo.bajo && !(vivo.listo && $('carga').matches('.fuera,[hidden]')) && Date.now() - vivo.bajo > 30000; if (n && !document.body.classList.contains('fotos')) vivo.fallo('no arrancó'); }, 3000);
 setTimeout(() => { if (!vivo.listo) $('carga-t').textContent = 'Sigue cargando. La primera vez pesa como un video corto.'; }, 15000);
