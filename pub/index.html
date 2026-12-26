@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mallas completa, para opinar</title>
+<meta name="claude:search" content="La app Mallas completa funcionando dentro de una página: todas sus pantallas, menús, ventanas, colores y movimientos, con su propio código. Tiene un índice para ir a cada pantalla, un modo para señalar cualquier pieza y escribir qué no cuadra, y una lista de opiniones para editar y mandar. Fondo verde noche, un celular en el centro y títulos en letra de libro.">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Instrument+Serif&display=swap">
+<link rel="stylesheet" href="pagina.css"></head><body>
+<header><h1>Mallas, toda la app</h1><p>Es la 0.1.125 con su propio código. Tócala, y donde algo no te cuadre, márcalo.</p></header>
+<main>
+<nav id="indice" class="panel" aria-label="Pantallas"><div class="cab"><h2>Pantallas</h2><span id="vistas"></span><button class="x" data-cierra aria-label="Cerrar">Cerrar</button></div><div id="grupos" class="rueda"></div>
+<details id="distinto"><summary>Lo que aquí no es igual al celular</summary><ul><li>No vibra, y el teclado es el de tu equipo.</li><li>El gesto de volver desde el borde es el botón Atrás.</li><li>El video del tema Nord es un aviso, sin video.</li><li>Guardar archivos, imprimir e instalar solo avisan.</li><li>Las reseñas salen vacías y lo que envíes desde la app no le llega a nadie.</li><li>El avance es de ejemplo y los cupos son los del SIA de hoy, 26 de diciembre.</li><li>La suavidad depende de este equipo, no de tu celular.</li></ul></details></nav>
+<section id="centro">
+ <div id="hueco"><div id="tel"><div id="lienzo"></div><iframe id="motor" title="Ventanas de la app" allow="clipboard-write"></iframe>
+  <div id="barra" aria-hidden="true"><b id="hora"></b><i></i></div>
+  <div id="video" hidden><p>Aquí va un video de unos 30 segundos</p><small>En esta página no se muestra ningún anuncio.</small><button data-v="gana">Terminó el video</button><button data-v="cierra">Lo cerré antes</button><button data-v="falla">No hay video</button></div>
+  <img id="foto" alt="" hidden>
+  <div id="mira" hidden><div id="marca" hidden><span></span></div></div>
+  <div id="carga"><div class="sg"></div><p id="carga-t">Trayendo la app</p><div class="lin"><i id="carga-b"></i></div><small id="carga-n">0 %</small></div>
+ </div></div>
+ <div id="mandos"><button id="atras">Atrás</button><button id="opinar" aria-pressed="false">Opinar</button><button id="reabrir">Abrir de nuevo</button></div>
+ <div id="mandos2"><button data-abre="indice">Pantallas</button><button data-abre="lado">Opiniones <b class="n">0</b></button></div>
+ <p id="donde" role="status"></p>
+</section>
+<aside id="lado" class="panel" aria-label="Opiniones"><div class="cab"><h2>Tus opiniones</h2><span class="n">0</span><button class="x" data-cierra aria-label="Cerrar">Cerrar</button></div>
+ <form id="nueva"><p id="sobre"></p><textarea id="texto" rows="3" placeholder="¿Qué no te cuadra aquí?" aria-label="Tu opinión"></textarea><div class="fila"><button id="guarda" type="submit">Guardar</button><button id="quita" type="button">Quitar la marca</button></div></form>
+ <div id="lista" class="rueda"></div>
+ <div id="envio"><button id="manda" hidden>Mandar mis opiniones</button><button id="copia">Copiar todo</button><p id="nota" role="status">También puedes copiarlas y pegarlas en el canal de Mallas.</p><textarea id="plano" rows="4" readonly hidden aria-label="Tus opiniones en texto"></textarea></div>
+</aside>
+</main>
+<input id="archivo" type="file" accept="application/json,.json,.txt" hidden>
+<script>const TAMANOS=[["app/mallas.wasm", 3149540], ["app/skiko.wasm", 8401701], ["letras/geist-400.ttf", 30196], ["letras/geist-500.ttf", 30228], ["letras/geist-600.ttf", 30240], ["letras/geist-700.ttf", 30236], ["letras/mono-400.ttf", 19940], ["letras/mono-500.ttf", 19956], ["letras/mono-600.ttf", 19964], ["letras/serif-400.ttf", 34684], ["letras/serif-i-400.ttf", 34600], ["datos.json", 346463]];</script>
+<script src="indice.js"></script><script src="vivo.js"></script><script src="opinar.js"></script>
+</body></html>

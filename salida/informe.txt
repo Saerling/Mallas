@@ -1,0 +1,145 @@
+  consola warning WebGL: INVALID_ENUM: getParameter: invalid parameter name, WEBGL_debug_renderer_info not enabled
+  consola warning WebGL: INVALID_ENUM: getParameter: invalid parameter name, WEBGL_debug_renderer_info not enabled
+arranque 1 2616 ms
+portada ["Portada","Portada",true,"0"]
+bienvenida ["Bienvenida","Bienvenida: ¿Qué estudias?",false,"1"]
+bienvenida2 ["Bienvenida","Bienvenida, doble titulación",false,"1"]
+bienvenida4 ["Bienvenida","Bienvenida, entrar con las dos",false,"1"]
+bienvenida3 ["Bienvenida","Bienvenida, sin resultados",false,"1"]
+cambiando ["Cambiando de malla","Cambiando de malla",true,"0"]
+recorrido1 ["Recorrido, paso 1","Recorrido 1: Toca una materia",true,"0"]
+recorrido2 ["Recorrido, paso 2","Recorrido 2: Mantén presionado",true,"0"]
+recorrido3 ["Recorrido, paso 3","Recorrido 3: Todo se pone al día",true,"0"]
+recorrido4 ["Recorrido, paso 4","Recorrido 4: Cada pestaña, lo suyo",true,"0"]
+recorrido5 ["Recorrido, paso 5","Recorrido 5: Busca lo que sea",true,"0"]
+recorrido6 ["Recorrido, paso 6","Recorrido 6: Hazla tuya",true,"0"]
+malla ["Malla","Malla",true,"0"]
+estados ["Malla","Los cinco estados de una materia",true,"0"]
+aprobada ["Malla","El signo avisa «Aprobada»",true,"0"]
+lineas ["Malla","Líneas entre materias",true,"0"]
+bloqueada ["Malla","Tocar una materia bloqueada",true,"0"]
+connota ["","Tocar una materia con nota",true,"1"]
+menu ["Menú de una materia","Menú de una materia",true,"0"]
+conexiones ["Conexiones, tarjeta flotante","Conexiones, tarjeta flotante",true,"0"]
+conexionesA ["Conexiones, en la malla","Conexiones, en la malla",true,"0"]
+plan ["Planificar","Planificar",false,"1"]
+barras ["[[12.0,686.0,360.0,52.0],[12.0,746.0,296.0,56.0],[316.0,746.0,56.0,56.0]]","path(evenodd, \"M 0 0 H 384 V 832 H 0 Z M 38 686 H 346 A 26 26 0 0 1 372 712 V 712 A 26 26 0 0 1 346 738 H 38 A 26 26 0 0 1 12 712 V 712 A 26 26 0 0 1 38 686 Z M 40 746 H 280 A 28 28 0 0 1 308 774 V 774 A 28 28 0 0 1 280 802 H 40 A 28 28 0 0 1 12 774 V 774 A 28 28 0 0 1 40 746 Z M 344 746 H 344 A 28 28 0 0 1 372 774 V 774 A 28 28 0 0 1 344 802 H 344 A 28 28 0 0 1 316 774 V 774 A 28 28 0 0 1 344 746 Z\")"]
+planmenu ["Planificar","Planificar, menú de una materia",false,"1"]
+planmueve ["Planificar","Planificar, mover y deshacer",false,"1"]
+doble ["Malla","Malla de doble titulación",true,"0"]
+reiniciar ["Ventana de confirmar","Reiniciar, con confirmación",true,"0"]
+promedio ["Promedio","Promedio",true,"0"]
+promedio2 ["Promedio","Semestres y notas",true,"0"]
+nivelacion ["Promedio","Nivelación abierta",true,"0"]
+promvacio ["Promedio","Promedio, sin semestres",true,"0"]
+electiva ["Promedio","Otra materia o electiva",true,"0"]
+elegir ["Elegir materia","Elegir materia",true,"0"]
+eliminar ["Ventana de confirmar","Eliminar semestre, con confirmación",true,"0"]
+programa ["Programa","Programa",true,"0"]
+programa2 ["Programa","Agrupaciones, más abajo",true,"0"]
+cupos ["","Cupos y grupos del SIA",true,"1"]
+cuposcarga ["","Cupos, mientras consulta",true,"1"]
+cuposfallo ["","Cupos, sin conexión",true,"1"]
+resenas ["","Reseñas de un profesor",true,"1"]
+reportar ["Ventana de confirmar","Reportar una reseña, con confirmación",true,"1"]
+libre ["Libre","Libre",true,"0"]
+librefiltros ["Libre","Libre, dónde buscar",true,"0"]
+librevacio ["Libre","Libre, sin resultados",true,"0"]
+librecarga ["Libre","Libre, mientras consulta",true,"0"]
+librefallo ["Libre","Libre, sin conexión",true,"0"]
+librepick ["","Elegir tu libre elección",true,"1"]
+grado ["Info","Prácticas y modalidades de grado",true,"0"]
+horario ["Horario","Horario",true,"0"]
+clase ["Una clase","Una clase",true,"0"]
+horcruce ["Horario","Horario con un cruce",true,"0"]
+horausente ["Horario","Una materia que ya no está en el SIA",true,"0"]
+horchoca ["Horario","Agregar una que se cruza",true,"0"]
+horario2 ["Horario","Tus materias",true,"0"]
+horbusca ["Horario","Agregar una materia",true,"0"]
+horcomparar ["Horario","Comparar planes",true,"0"]
+horcomparar2 ["Horario","Comparar dos planes",true,"0"]
+horgrupos ["Horario","Grupos de una materia",true,"0"]
+horcarga ["Horario","Grupos, mientras consulta",true,"0"]
+horfallo ["Horario","Grupos, sin conexión",true,"0"]
+horsinoferta ["Horario","Grupos, sin oferta",true,"0"]
+horsinfav ["Horario","Grupos, el filtro no encuentra",true,"0"]
+horquitar ["Ventana de confirmar","Quitar una materia, con confirmación",true,"0"]
+horvaciar ["Ventana de confirmar","Vaciar el plan, con confirmación",true,"0"]
+horvacio ["Horario","Plan vacío",true,"0"]
+horsin ["Horario","Sin materias",true,"0"]
+info ["Info","Info, el semestre",true,"0"]
+info2 ["Info","Calendario académico",true,"0"]
+info3 ["Info","Próximos eventos",true,"0"]
+info4 ["Info","Contactos y trámites",true,"0"]
+buscar ["","Buscar",true,"1"]
+buscar2 ["","Buscar, con resultados",true,"1"]
+buscar3 ["","Buscar, sin resultados",true,"1"]
+ajustes ["Ajustes","Ajustes",true,"0"]
+ajustes2 ["Ajustes","Ajustes, más abajo",true,"0"]
+carrera ["Malla","Cambiar de carrera",false,"1"]
+respaldo ["Respaldo","Respaldo de tu avance",true,"0"]
+respaldosi ["Ventana de confirmar","Importar un respaldo, con confirmación",true,"0"]
+respaldono ["Respaldo","Importar un archivo que no es",true,"1"]
+novedades ["","Novedades",true,"1"]
+comentarios ["","Comentarios",true,"1"]
+comentariosi ["","Comentario enviado",true,"1"]
+comentariono ["","Comentario, sin conexión",true,"1"]
+cafe ["","Invítame un café",true,"1"]
+nord ["Tema Nord con video","Tema Nord con video",true,"0"]
+nordcarga ["Tema Nord con video","Tema Nord, buscando el video",true,"0"]
+nordfallo ["Tema Nord con video","Tema Nord, no hay video",true,"0"]
+aldia ["Ajustes","Ya tienes la última versión",true,"0"]
+updfallo ["Ajustes","No se pudo buscar",true,"0"]
+updauto ["Malla","Aviso solo de versión nueva",true,"0"]
+nueva ["","Hay una versión nueva",true,"1"]
+descarga ["","Descargando",true,"1"]
+permiso ["","Falta un permiso",true,"1"]
+descargafallo ["","La descarga falló",true,"1"]
+instala ["Malla","Abriendo el instalador",true,"0"]
+buscar Horario [{"n":"Próxima clase: Fundamentos de electricidad y magnetismo, Lunes · 404-105, 11:00. Abre el horario","x":192,"y":712},{"n":"Horario","x":236,"y":774}]
+toqué Horario: Horario
+  en [60,310] Planificar
+  en [230,310] Líneas entre materias
+  en [40,500] de 57
+  en [190,710] Próxima clase: Fundamentos de electricidad y magnetismo, Lunes · 404-105, 11:00. Abre el h
+  en [235,774] Horario
+  en [340,774] Buscar materia, pestaña o acción
+  en [340,94] Ajustes
+  en [120,94] Carrera: Ingeniería Química. Cambiar de carrera o doble titulación
+  en [100,190] Tu malla
+  en [60,700] Próxima clase: Fundamentos de electricidad y magnetismo, Lunes · 404-105, 11:00. Abre el h
+pieza PlanificarMalla
+  en ventana [325,75] Cerrar novedades
+  en ventana [190,200] Pasamos de la versión 4.2 a la 5.0: de una malla a nueve carreras. Abajo está lo
+  en ventana [190,765] Entrar a la malla
+  en ventana [60,400] Además de Química están Agrícola, Civil, Eléctrica, Electrónica, Industrial, Mec
+  en ventana [190,400] Además de Química están Agrícola, Civil, Eléctrica, Electrónica, Industrial, Mec
+  en ventana [8,400] Este punto
+pieza en ventana Entrar a la mallaNovedades
+  consola warning WebGL: INVALID_ENUM: getParameter: invalid parameter name, WEBGL_debug_renderer_info not enabled
+  consola warning WebGL: INVALID_ENUM: getParameter: invalid parameter name, WEBGL_debug_renderer_info not enabled
+tras recargar 2 Borrador sin guardar PlanificarMalla · Luz verde, NocheEsta letra la siento muy pegadaVerEditarBorrarEntrar a la mallaNovedades · Luz verde, NocheSegunda <b>opinión</b> "con" comillasVerEditarBorrar
+BIEN editar 
+BIEN el borrador sigue tras editar 
+BIEN editar y cambiar de pantalla no duplica 
+BIEN y sí cambia 
+BIEN el borrador conserva su pantalla 
+   Novedades · Luz verde, Noche
+BIEN anota dónde estás de verdad 
+  bajada 400
+BIEN nombre del estado 
+BIEN color y modo 
+BIEN pasar a editar otra guarda la primera 
+BIEN cada texto en su pieza 
+ver ["Horario",400]
+mandar visible true
+enviado [1,{"deliver":"send","attachPresence":false},3630,true,"Mis opiniones de la app Mallas 0.1.125 (8)\n\n1. Malla > Planificar (Luz verde, Noche)\nCambio en A\n\n2. Novedades > Entrar a la malla (Luz verde, Noche)\nSegunda <b>opinión</b> \"con\" comillas\n\n3. Novedades > toda la pantalla (Luz verde, Noche)\nBorrador sin guardar\n\n4. Horario > toda la pantalla (Luz verde, Noche)\nLlegué tocando\n\n5. Cupos, sin conexión > toda la pantalla (Luz verde, Noche)\nCon emoji 😀 y muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo \ud83c","o 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓\n(Sigue. Están completas en los datos de la página.)"]
+nota Mira el canal: ahí deben quedar. Si no las ves, usa «Copiar todo» y pégalas.
+copiado 5860 | Copiadas. Pégalas en el canal de Mallas.
+quedan 7
+en la base {"estado/vistas":{"v":{"portada":1,"bienvenida":1,"bienvenida2":1,"bienvenida4":1,"bienvenida3":1,"cambiando":1,"recorrido1":1,"recorrido2":1,"recorrido3":1,"recorrido4":1,"recorrido5":1,"recorrido6":1,"malla":1,"estados":1,"aprobada":1,"lineas":1,"bloqueada":1,"connota":1,"menu":1,"conexiones":1,"conexionesA":1,"plan":1,"planmenu":1,"planmueve":1,"doble":1,"reiniciar":1,"promedio":1,"promedio2":1,"nivelacion":1,"promvacio":1,"electiva":1,"elegir":1,"eliminar":1,"programa":1,"programa2":1,"cupos":1,"cuposcarga":1,"cuposfallo":1,"resenas":1,"reportar":1,"libre":1,"librefiltros":1,"librevacio":1,"librecarga":1,"librefallo":1,"librepick":1,"grado":1,"horario":1,"clase":1,"horcruce":1,"horausente":1,"horchoca":1,"horario2":1,"horbusca":1,"horcomparar":1,"horcomparar2":1,"horgrupos":1,"horcarga":1,"horfallo":1,"horsinoferta":1,"horsinfav":1,"horquitar":1,"horvaciar":1,"horvacio":1,"horsin":1,"info":1,"info2":1,"info3":1,"info4":1,"buscar":1,"buscar2":1,"buscar3":1,"ajustes":1,"ajustes2":1,"carrera":1,"respaldo":1,"respaldosi":1,"respaldono":1,"novedades":1,"comentarios":1,"comentariosi":1,"comentariono":1,"cafe":1,"nord":1,"nordcarga":1,"nordfallo":1,"aldia":1,"updfallo":1,"updauto":1,"nueva":1,"descarga":1,"permiso":1,"descargafallo":1,"instala":1}},"opiniones/omy4e9sxrt91b":{"k":"malla","pantalla":"Malla","pieza":"Planificar","caja":[20,262,107,48],"baja":0,"color":"Luz verde","modo":"Noche","texto":"Cambio en A","id":"omy4e9sxrt91b","t0":1798288046271,"t":1798288075627,"enviada":1798288087736},"opiniones/omy4e9ukpysl9":{"k":"novedades","pantalla":"Novedades","pieza":"Entrar a la malla","caja":[33,744,318,48],"baja":0,"color":"Luz verde","modo":"Noche","texto":"Segunda <b>opinión</b> \"con\" comillas","id":"omy4e9ukpysl9","t0":1798288048393,"t":1798288088652,"enviada":1798288087736,"borrada":true},"opiniones/omy4ea35ajupk":{"k":"novedades","pantalla":"Novedades","pieza":"","caja":null,"baja":0,"color":"Luz verde","modo":"Noche","texto":"Borrador sin guardar","id":"omy4ea35ajupk","t0":1798288059502,"t":1798288059502,"enviada":1798288087736},"opiniones/omy4ea6un4l4c":{"k":"horario","pantalla":"Horario","pieza":"","caja":null,"baja":400,"color":"Luz verde","modo":"Noche","texto":"Llegué tocando","id":"omy4ea6un4l4c","t0":1798288064303,"t":1798288064303,"enviada":1798288087736},"opiniones/omy4ea97glyzs":{"k":"cuposfallo","pantalla":"Cupos, sin conexión","pieza":"","caja":null,"baja":0,"color":"Luz verde","modo":"Noche","texto":"Con emoji 😀 y muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓","id":"omy4ea97glyzs","t0":1798288067356,"t":1798288067356,"enviada":1798288087736},"opiniones/omy4eafeizeie":{"k":"malla","pantalla":"Malla","pieza":"","caja":null,"baja":0,"color":"Coral","modo":"Día","texto":"En coral de día","id":"omy4eafeizeie","t0":1798288075386,"t":1798288075386,"enviada":1798288087736},"opiniones/omy4eahgxqkw2":{"k":"estados","pantalla":"Los cinco estados de una materia","pieza":"","caja":null,"baja":520,"color":"Coral","modo":"Día","texto":"Borrador en estados","id":"omy4eahgxqkw2","t0":1798288078065,"t":1798288078065,"enviada":1798288087736},"opiniones/omy4eahilpjeg":{"k":"estados","pantalla":"Los cinco estados de una materia","pieza":"Principios de Química, 3 créditos, aprobada","caja":[14,148,176,86],"baja":520,"color":"Coral","modo":"Día","texto":"Sobre la pieza","id":"omy4eahilpjeg","t0":1798288078125,"t":1798288078125,"enviada":1798288087736},"envios/emy4eaoxj":{"t":1798288087736,"total":8,"texto":"Mis opiniones de la app Mallas 0.1.125 (8)\n\n1. Malla > Planificar (Luz verde, Noche)\nCambio en A\n\n2. Novedades > Entrar a la malla (Luz verde, Noche)\nSegunda <b>opinión</b> \"con\" comillas\n\n3. Novedades > toda la pantalla (Luz verde, Noche)\nBorrador sin guardar\n\n4. Horario > toda la pantalla (Luz verde, Noche)\nLlegué tocando\n\n5. Cupos, sin conexión > toda la pantalla (Luz verde, Noche)\nCon emoji 😀 y muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓 muy largo 🎓\n\n6. Malla > toda la pantalla (Coral, Día)\nEn coral de día\n\n7. Los cinco estados de una materia > toda la pantalla (Coral, Día)\nBorrador en estados\n\n8. Los cinco estados de una materia > Principios de Química, 3 créditos, aprobada (Coral, Día)\nSobre la pieza"}}
+  consola warning WebGL: INVALID_ENUM: getParameter: invalid parameter name, WEBGL_debug_renderer_info not enabled
+  consola warning WebGL: INVALID_ENUM: getParameter: invalid parameter name, WEBGL_debug_renderer_info not enabled
+arranque 1 1314 ms
+mandar en celular false ancho 384
+sin app Este puntoHorario 576
