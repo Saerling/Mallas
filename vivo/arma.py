@@ -33,7 +33,9 @@ h = open(W + 'index.html').read()
 h = h.replace('<meta charset="UTF-8">', '<meta charset="UTF-8">\n<script>parent.vivo.preparar(window)</script>', 1); assert 'vivo.preparar' in h
 h = h.replace('upgrade-insecure-requests', '')
 open(P + 'motor/index.html', 'w').write(h)
-shutil.copytree('pagina', P, dirs_exist_ok=True)
+shutil.copytree('pagina', P, dirs_exist_ok=True, ignore=shutil.ignore_patterns('fotos'))
+import base64, json
+json.dump({f[:-5]: 'data:image/webp;base64,' + base64.b64encode(open('pagina/fotos/' + f, 'rb').read()).decode() for f in sorted(os.listdir('pagina/fotos'))}, open(P + 'fotos.json', 'w'))
 T = [(p, os.path.getsize(P + p)) for p in ['app/' + n for n in un if n.endswith('.wasm')] + ['letras/' + n for n in sorted(os.listdir(P + 'letras'))] + ['datos.json']]
 t = open(P + 'index.html').read(); assert '/*TAMANOS*/' in t
 open(P + 'index.html', 'w').write(t.replace('/*TAMANOS*/', 'const TAMANOS=' + repr([list(x) for x in T]).replace("'", '"') + ';'))
