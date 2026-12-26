@@ -24,6 +24,7 @@ class JSONArray(internal val l: List<Any?>) {
     fun optString(i: Int, d: String = ""): String = if (i in l.indices) texto(l[i]) else d
     fun optInt(i: Int, d: Int = 0): Int = when (val v = l.getOrNull(i)) { is Number -> v.toInt(); is String -> v.toDoubleOrNull()?.toInt() ?: d; else -> d }
     fun optJSONObject(i: Int): JSONObject? = (l.getOrNull(i) as? Map<String, Any?>)?.let { JSONObject(it) }
+    fun getJSONObject(i: Int): JSONObject = optJSONObject(i) ?: throw IllegalArgumentException("$i")
     fun optJSONArray(i: Int): JSONArray? = (l.getOrNull(i) as? List<Any?>)?.let { JSONArray(it) }
 }
 private fun texto(v: Any?): String = v?.toString() ?: "null"

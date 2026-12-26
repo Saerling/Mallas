@@ -354,7 +354,7 @@ private fun titulo() = when (Est.tab) { "calc" -> "Promedio"; "agrupaciones" -> 
 
 fun main() {
     ComposeViewport(viewportContainerId = "lienzo") {
-        val d = LocalDensity.current.density; densidad = d
+        val d = LocalDensity.current.density; densidad = d; VISTA.resources.displayMetrics.density = d
         CompositionLocalProvider(LocalView provides VISTA) { SinEstiron {
             Box(Modifier.fillMaxSize().onSizeChanged { VISTA.medir(it.width, it.height) }.pointerInput(Unit) {
                 awaitEachGesture { val t = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial); Dedo.p = t.position; Dedo.t = ahora() }
