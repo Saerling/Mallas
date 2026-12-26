@@ -199,7 +199,7 @@ fun syncCapas() {
     }
 }
 private fun retirarEntrada(ms: Long) { val n = Est.cargas; tras(ms) { if (Est.cargas == n && !Est.listo) { Est.listo = true; syncCapas() } } }
-private fun terminarRecarga() { Est.recargando = false; Est.quietoHasta = ahora() + 900; alcance.launch { pantallaAlfa.animateTo(1f, tween(260)) } }
+private fun terminarRecarga() { Est.recargando = false; Est.quietoHasta = ahora() + 700; alcance.launch { pantallaAlfa.animateTo(1f, tween(240)) }; if (modoNativo == false) alfaWeb(1f) }
 
 private fun recibirEstado(nuevo: Malla) {
     val prev = if (sinCache || Est.malla?.prog != nuevo.prog) null else Est.malla

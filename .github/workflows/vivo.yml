@@ -13,5 +13,8 @@ jobs:
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.10.2' }
-      - run: cd vivo && python3 prep.py && gradle compileProductionExecutableKotlinWasmJsOptimize wasmJsProcessResources --console=plain 2>&1 | grep -vE "^w: |^> Task .*UP-TO-DATE" | tail -150; test ${PIPESTATUS[0]} -eq 0
+      - run: |
+          cd vivo && python3 prep.py
+          gradle compileProductionExecutableKotlinWasmJsOptimize wasmJsProcessResources --console=plain > ../g.txt 2>&1; R=$?
+          grep -vE "^w: |UP-TO-DATE|NO-SOURCE" ../g.txt | tail -150; exit $R
       - run: cd vivo/build && find . -name "*.wasm" -o -name "*.mjs" | xargs ls -la
