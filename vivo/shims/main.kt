@@ -335,8 +335,8 @@ private fun titulo() = if (Est.bienvenida) "Bienvenida" else if (Est.drawer) "Aj
 }
 /** Con la página encima (al planificar), por dónde asoma la interfaz: la barra, o la hoja abierta sobre un velo. */
 @JsExport fun appBarras(): String {
-    if (modoNativo != false) return ""
-    if (Est.bienvenida || Est.recorrido >= 0) return "x"
+    if (modoNativo != false && !(Est.capa && pregunta != null)) return ""
+    if (modoNativo == false && Est.bienvenida || modoNativo == false && Est.recorrido >= 0) return "x"
     val hoja = if (pregunta != null || Est.drawer || Est.respaldo || Est.anuncio) PIEZAS.filter { it.tipo == "capa" }.maxByOrNull { it.n }?.caja else null
     val l = if (hoja != null) listOf(hoja) else if (Est.capa || Est.kb) emptyList() else listOf("mini", "barra", "lupa").mapNotNull { Guia.r[it] }
     return (if (hoja != null) "v" else "") + "[" + l.joinToString(",") { "[${it.left / densidad},${it.top / densidad},${it.width / densidad},${it.height / densidad}]" } + "]"

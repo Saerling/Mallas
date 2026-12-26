@@ -76,6 +76,7 @@ vivo.preparar = w => {
   w.confirm = preg(false); w.prompt = preg(true);
   w.addEventListener('click', e => { if (e.isTrusted) { w.__ultimo = e.target; vivo.reintento = null; } }, true);
   w.addEventListener('error', e => { if (e.error === 'espera') e.preventDefault(); });
+  w.addEventListener('unhandledrejection', e => { if (e.reason === 'espera') e.preventDefault(); });
   w.open = () => { aviso('En el celular se abre en el navegador'); return null; };
   w.addEventListener('click', e => { const a = e.target.closest && e.target.closest('a[href]'); if (a && !a.hasAttribute('download') && !/^(#|javascript:)/.test(a.getAttribute('href'))) { e.preventDefault(); aviso('En el celular se abre en otra app'); } }, true);
   app(a => a.appCarga());
