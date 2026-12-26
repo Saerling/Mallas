@@ -30,7 +30,7 @@ jobs:
         with: { node-version: 20 }
       - run: |
           cd vivo && npm i --no-save playwright@1.49.0 >/dev/null 2>&1; (cd pub && python3 -m http.server 8124 >/dev/null 2>&1 &); sleep 2
-          timeout 900 node prueba.mjs || true
+          timeout 1200 node prueba.mjs || true
       - if: always()
         run: |
           mkdir -p s && cp -r vivo/pub vivo/salida s/ || true; cd s && git init -q -b vivo-pagina && git add -A

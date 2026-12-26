@@ -301,10 +301,10 @@ private fun responder(ok: Boolean, v: String) { pregunta = null; vRespuesta(ok, 
         "fuentes" -> Vivo.fuentes.value = true
         "busca" -> { Vivo.busca.value = x; vJs("mallasNativo.hor.q(${JSONObject.quote(x)})") }
         "bbusca" -> Vivo.bBusca.value = x
-        "bdoble" -> Vivo.bModo.value = "doble"
+        "bdoble" -> { Vivo.bModo.value = "doble"; if (x != "") { Vivo.principal.value = "quimica"; Vivo.segunda.value = "industrial" } }
     }
 }
-private fun titulo() = when (Est.tab) { "calc" -> "Promedio"; "agrupaciones" -> "Programa"; "libre" -> "Libre"; "horario" -> "Horario"; "info" -> "Info"; else -> "Mallas" }
+private fun titulo() = if (Est.bienvenida) "Bienvenida" else if (Est.drawer) "Ajustes" else when (Est.tab) { "calc" -> "Promedio"; "agrupaciones" -> "Programa"; "libre" -> "Libre"; "horario" -> "Horario"; "info" -> "Info"; else -> "Mallas" }
 /** En qué pantalla estás, con su nombre. Vacío si manda una ventana de la página. */
 @JsExport fun appPantalla(): String = when {
     pregunta != null -> "Ventana de confirmar"
@@ -390,5 +390,7 @@ fun main() {
 fun sinDibujos(s: String): String { val b = StringBuilder(); var salto = false
     for (c in s) { val e = c.isSurrogate() || c in '\u2600'..'\u27BF' || c == '\uFE0F'; if (e) { salto = true; continue }; if (salto && c.isWhitespace()) continue; salto = false; b.append(c) }; return b.toString() }
 
-object Vivo { val comparar = mutableStateOf(false); val fuentes = mutableStateOf(false); val busca = mutableStateOf(""); val bBusca = mutableStateOf(""); val bModo = mutableStateOf("una")
-    fun limpia() { comparar.value = false; fuentes.value = false; busca.value = ""; bBusca.value = ""; bModo.value = "una" } }
+object Vivo { val comparar = mutableStateOf(false); val fuentes = mutableStateOf(false); val busca = mutableStateOf(""); val bBusca = mutableStateOf(""); val bModo = mutableStateOf("una"); val principal = mutableStateOf<String?>(null); val segunda = mutableStateOf<String?>(null)
+    fun limpia() { comparar.value = false; fuentes.value = false; busca.value = ""; bBusca.value = ""; bModo.value = "una"; principal.value = null; segunda.value = null; DESPLAZAMIENTOS.remove("Ajustes"); DESPLAZAMIENTOS.remove("Bienvenida") } }
+/** Cuánto está bajada la pantalla de ahora, para volver justo ahí. */
+@JsExport fun appBajada(): Double = ((DESPLAZAMIENTOS[titulo()]?.value ?: 0) / densidad).toDouble()

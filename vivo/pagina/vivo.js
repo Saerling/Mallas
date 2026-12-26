@@ -22,12 +22,13 @@ vivo.letraDato = (n, i) => vivo.letras[n][i];
 
 /* ---------- Ventanas que en el teléfono pone Android ---------- */
 vivo.preguntar = (texto, campo, valor) => cola(() => vivo.app.appPreguntar(String(texto), campo, String(valor || '')));
-vivo.respuesta = (ok, v) => { const f = vivo.reintento; vivo.reintento = null; if (!ok || !f) return; vivo.respuestas = [v]; cola(() => { f(); setTimeout(() => { vivo.respuestas = []; }, 60); }); };
+vivo.respuesta = (ok, v) => { const f = vivo.reintento; vivo.reintento = null; if (!ok || !f) return; vivo.respuestas = [v]; cola(() => { f(); setTimeout(() => { vivo.respuestas = []; vivo.importando = null; }, 900); }); };
 vivo.video = () => { $('video').hidden = false; };
 $('video').addEventListener('click', e => { const k = e.target.dataset && e.target.dataset.v; if (!k) return; $('video').hidden = true; vivo.app.appVideo(k === 'gana', k !== 'falla'); });
 vivo.importar = () => $('archivo').click();
-$('archivo').addEventListener('change', async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; const t = await f.text();
-  vivo.correr('(function(){try{var f=new File([' + JSON.stringify(t).replace(/</g, '\\u003c') + "],'respaldo.json',{type:'application/json'});var d=new DataTransfer();d.items.add(f);var i=document.getElementById('respaldo-file');i.files=d.files;respaldoImportar(i);}catch(e){mallasToast('No pude importar ese archivo')}})()"); });
+vivo.importaTexto = t => { vivo.importando = () => vivo.importaTexto(t);
+  vivo.correr('(function(){try{var f=new File([' + JSON.stringify(t).replace(/</g, '\\u003c') + "],'respaldo.json',{type:'application/json'});var d=new DataTransfer();d.items.add(f);var i=document.getElementById('respaldo-file');i.files=d.files;respaldoImportar(i);}catch(e){mallasToast('No pude importar ese archivo')}})()"); };
+$('archivo').addEventListener('change', async e => { const f = e.target.files[0]; e.target.value = ''; if (f) vivo.importaTexto(await f.text()); });
 const upd = (state, x) => vivo.correr('window.mallasUpdate&&mallasUpdate(' + JSON.stringify(Object.assign({ state, current: VERSION }, x || {})) + ')');
 const NUEVA = { name: '0.1.126', mb: 2.9, notes: 'Aquí salen las novedades de la versión nueva.' };
 let bajando = 0;
@@ -71,7 +72,7 @@ vivo.preparar = w => {
   const mm = w.matchMedia.bind(w); w.matchMedia = q => mm(/pointer: ?coarse|hover: ?none/.test(q) ? 'all' : /pointer: ?fine|hover: ?hover/.test(q) ? 'not all' : q);
   w.addEventListener('keydown', e => { if (e.key === 'Tab') w.document.documentElement.classList.add('con-tab'); }, true); w.addEventListener('pointerdown', () => w.document.documentElement.classList.remove('con-tab'), true);
   const preg = campo => (m, v) => { if (vivo.respuestas.length) { const r = vivo.respuestas.shift(); return campo ? r : true; }
-    if (!vivo.reintento) { const t = w.__ultimo; vivo.reintento = () => t && t.isConnected && t.click(); } vivo.preguntar(m, campo, v); throw 'espera'; };
+    if (vivo.importando) { vivo.reintento = vivo.importando; vivo.importando = null; } else if (!vivo.reintento) { const t = w.__ultimo; vivo.reintento = () => t && t.isConnected && t.click(); } vivo.preguntar(m, campo, v); throw 'espera'; };
   w.confirm = preg(false); w.prompt = preg(true);
   w.addEventListener('click', e => { if (e.isTrusted) { w.__ultimo = e.target; vivo.reintento = null; } }, true);
   w.addEventListener('error', e => { if (e.error === 'espera') e.preventDefault(); });
@@ -86,11 +87,13 @@ const DEMO = () => ({ mallas_programa: 'quimica', malla_iq_novedades_visto: '5.0
   calc_iq_history_v7: JSON.stringify([{ id: 1, materias: [{ materiaId: 'CD', nombre: 'Cálculo Diferencial', nota: 4.1, creds: 4 }, { materiaId: 'IIQ', nombre: 'Intro. Ing. Química', nota: 4.6, creds: 3 }] }, { id: 2, materias: [{ materiaId: 'ED', nombre: 'Ecuaciones Diferenciales', nota: 3.8, creds: 4 }] }]),
   horario_iq_v1: JSON.stringify([{ key: 'a', codigo: '2015714', nombre: 'Fluidos', grupo: '1', slots: [{ d: 'MAR', s: 420, e: 540, salon: '453-201' }, { d: 'JUE', s: 420, e: 540, salon: '453-201' }] }, { key: 'b', codigo: '1000017', nombre: 'Fundamentos de electricidad y magnetismo', grupo: '4', slots: [{ d: 'LUN', s: 660, e: 780, salon: '404-105' }, { d: 'MIE', s: 660, e: 780, salon: '404-105' }] }]) });
 /** Abre la app como si tocaras su ícono. tipo: demo (con avance de ejemplo), igual (lo que llevas) o nueva (recién instalada). */
+vivo.tema = () => { const d = vivo.disco.mallas_modo; return { color: vivo.prefs.nord === 'true' ? 'Nord' : vivo.prefs.color || 'Luz verde', modo: d === 'dia' || (d === 'auto' && !vivo.oscuro()) ? 'Día' : 'Noche' }; };
 vivo.abrir = tipo => new Promise(r => {
+  const antes = vivo.listo && vivo.tipo ? vivo.tema() : null;
   if (tipo !== 'igual') { for (const k in vivo.disco) delete vivo.disco[k]; for (const k in vivo.sesion) delete vivo.sesion[k]; const m = vivo.prefs.modoPagina; vivo.prefs = m ? { modoPagina: m } : {}; }
   if (tipo === 'demo') { Object.assign(vivo.disco, DEMO()); Object.assign(vivo.prefs, { ult_pct: '22,2%', ult_cr: '40 de 180 créditos', recorrido_pendiente: 'false', bienvenida_ok: 'true', pista_vista: 'false' }); }
   vivo.tipo = tipo === 'igual' ? vivo.tipo : tipo; vivo.sinRed = false; vivo.lento = false; bajando++;
-  marco.onload = () => setTimeout(r, 350);
+  marco.onload = () => setTimeout(() => { if (antes && tipo !== 'igual') { if (antes.modo === 'Día') vivo.app.appModo('dia'); if (antes.color !== 'Luz verde') vivo.app.appColor(antes.color); } r(); }, 350);
   vivo.app.appAbrir(); marco.src = 'motor/index.html?' + (vivo.n = (vivo.n || 0) + 1);
 });
 vivo.lista = () => { vivo.listo = true; cola(async () => { vivo.app.appMargenes(ARRIBA, ABAJO); if (matchMedia('(prefers-reduced-motion:reduce)').matches) vivo.app.appReducir(true); await vivo.abrir('demo'); document.dispatchEvent(new Event('app-lista')); }); };
@@ -106,9 +109,10 @@ vivo.hueco = () => { // al planificar, la página va encima: se le abren huecos 
   try {
     const todo = await Promise.all(TAMANOS.map(([u, n]) => baja(u, n)));
     TAMANOS.forEach(([u], i) => { const b = todo[i]; if (/\.wasm$/.test(u)) (window.WASM = window.WASM || {})[u.split('/').pop()] = b; else if (/\.json$/.test(u)) vivo.datos = JSON.parse(new TextDecoder().decode(b)); else { const q = new Uint8Array(Math.ceil(b.length / 4) * 4); q.set(b); vivo.letras[u.split('/').pop().replace('.ttf', '')] = new Int32Array(q.buffer); } });
-    vivo.app = window.MALLAS = await import('./app/mallas.js');
+    vivo.bajo = Date.now(); vivo.app = window.MALLAS = await import('./app/mallas.js');
     vivo.hueco();
   } catch (e) { console.error(e); vivo.fallo(e); }
 })();
 vivo.fallo = e => { document.body.classList.add('fotos'); $('carga').hidden = true; document.dispatchEvent(new CustomEvent('app-fallo', { detail: String(e) })); };
+setInterval(() => { const n = vivo.bajo && !vivo.listo && Date.now() - vivo.bajo > 30000; if (n && !document.body.classList.contains('fotos')) vivo.fallo('no arrancó'); }, 3000);
 setTimeout(() => { if (!vivo.listo) $('carga-t').textContent = 'Sigue cargando. La primera vez pesa como un video corto.'; }, 15000);
