@@ -47,8 +47,8 @@ vivo.puente = {
   ancla: i => app(a => a.appAncla(String(i))), ajustes: () => app(a => a.appAjustes()), aviso: j => app(a => { const o = JSON.parse(j); a.appAviso(o.t || '', o.s || ''); }),
   version: () => VERSION, checkUpdate: () => vivo.actualizar(0), downloadUpdate: () => vivo.actualizar(2), insets: () => `${ARRIBA},${ABAJO},0,0`, vibrate() {}, setDark: d => { vivo.prefs.oscuro = String(!!d); app(a => a.appOscuro(!!d)); },
   copy: t => { try { navigator.clipboard.writeText(t).catch(() => {}); } catch (e) {} }, print: () => aviso('En el celular se abre la ventana de imprimir'), saveFile: n => aviso('En el celular eliges dónde guardar ' + n),
-  http: async (id, metodo, url, cab, cuerpo) => {
-    const w = marco.contentWindow, u = new URL(url), da = (s, o) => w.__mallasHttp && w.__mallasHttp(id, s, 'application/json', typeof o === 'string' ? o : JSON.stringify(o));
+  http: async (id, metodo, url, cab, cuerpo, cb) => {
+    const w = marco.contentWindow, u = new URL(url), da = (s, o) => cb ? cb(s, typeof o === 'string' ? o : JSON.stringify(o)) : w.__mallasHttp && w.__mallasHttp(id, s, 'application/json', typeof o === 'string' ? o : JSON.stringify(o));
     if (vivo.lento) return; await espera(vivo.sinRed ? 500 : 650);
     if (vivo.sinRed) return da(0, 'Sin conexión');
     if (metodo !== 'GET') return da(200, { ok: true });
@@ -63,6 +63,8 @@ vivo.preparar = w => {
   const caja = o => ({ getItem: k => (k in o ? o[k] : null), setItem: (k, v) => { o[k] = String(v); }, removeItem: k => { delete o[k]; }, clear: () => { for (const k in o) delete o[k]; }, key: i => Object.keys(o)[i] ?? null, get length() { return Object.keys(o).length; } });
   Object.defineProperty(w, 'localStorage', { value: caja(vivo.disco), configurable: true }); Object.defineProperty(w, 'sessionStorage', { value: caja(vivo.sesion), configurable: true });
   w.MallasApp = vivo.puente;
+  const red = w.fetch.bind(w); let n = 0; // lo que la página pide antes de tener el puente también sale de lo grabado
+  w.fetch = (i, o) => { const u = typeof i === 'string' ? i : i.url; if (!/onrender\.com/.test(u)) return red(i, o); return new Promise((si, no) => vivo.puente.http('p' + (++n), (o && o.method) || 'GET', u, '', '', (s, b) => s ? si(new w.Response(b, { status: s, headers: { 'Content-Type': 'application/json' } })) : no(new w.TypeError(b)))); };
   const preg = campo => (m, v) => { if (vivo.respuestas.length) { const r = vivo.respuestas.shift(); return campo ? r : true; }
     if (!vivo.reintento) { const t = w.__ultimo; vivo.reintento = () => t && t.isConnected && t.click(); } vivo.preguntar(m, campo, v); throw 'espera'; };
   w.confirm = preg(false); w.prompt = preg(true);
@@ -87,10 +89,11 @@ vivo.abrir = tipo => new Promise(r => {
   vivo.app.appAbrir(); marco.src = 'motor/index.html?' + (vivo.n = (vivo.n || 0) + 1);
 });
 vivo.lista = () => { vivo.listo = true; cola(async () => { vivo.app.appMargenes(ARRIBA, ABAJO); if (matchMedia('(prefers-reduced-motion:reduce)').matches) vivo.app.appReducir(true); await vivo.abrir('demo'); document.dispatchEvent(new Event('app-lista')); }); };
-vivo.hueco = () => { // al planificar, la página va encima y se le abren huecos donde está la barra de la app
-  requestAnimationFrame(vivo.hueco); if (!vivo.listo) return; const b = vivo.app.appBarras(); if (b === vivo.barras) return; vivo.barras = b; const l = JSON.parse(b);
-  if (!l.length) { marco.style.clipPath = ''; return; } const w = marco.offsetWidth, h = marco.offsetHeight;
-  marco.style.clipPath = `path(evenodd,"M0 0H${w}V${h}H0Z` + l.map(([x, y, a, c]) => { const q = c / 2; return `M${x + q} ${y}H${x + a - q}A${q} ${q} 0 0 1 ${x + a - q} ${y + c}H${x + q}A${q} ${q} 0 0 1 ${x + q} ${y}Z`; }).join('') + '")';
+vivo.hueco = () => { // al planificar, la página va encima: se le abren huecos donde asoma la app
+  requestAnimationFrame(vivo.hueco); if (!vivo.listo) return; const b = vivo.app.appBarras(); if (b === vivo.barras) return; vivo.barras = b;
+  marco.style.visibility = b === 'x' ? 'hidden' : ''; const velo = b[0] === 'v'; marco.style.filter = velo ? 'brightness(.42)' : ''; marco.classList.toggle('velo', velo);
+  const l = !b || b === 'x' ? [] : JSON.parse(velo ? b.slice(1) : b); vivo.huecos = l; if (!l.length) { marco.style.clipPath = ''; return; } const w = marco.offsetWidth, h = marco.offsetHeight;
+  marco.style.clipPath = `path(evenodd,"M0 0H${w}V${h}H0Z` + l.map(([x, y, a, c]) => { const q = velo ? 28 : c / 2; return `M${x + q} ${y}H${x + a - q}A${q} ${q} 0 0 1 ${x + a} ${y + q}V${y + c - q}A${q} ${q} 0 0 1 ${x + a - q} ${y + c}H${x + q}A${q} ${q} 0 0 1 ${x} ${y + c - q}V${y + q}A${q} ${q} 0 0 1 ${x + q} ${y}Z`; }).join('') + '")';
 };
 (async () => {
   const avance = {}, total = TAMANOS.reduce((a, x) => a + x[1], 0), pinta = () => { const p = Math.min(99, Math.round(Object.values(avance).reduce((a, b) => a + b, 0) / total * 100)); $('carga-n').textContent = p + ' %'; $('carga-b').style.width = p + '%'; };

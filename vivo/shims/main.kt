@@ -27,6 +27,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -129,7 +130,7 @@ private fun piezaEn(p: Offset): Pair<String, Rect>? {
 
 // ---------- La actividad, en una página ----------
 val VISTA = android.view.View()
-private val alcance = CoroutineScope(Dispatchers.Main)
+private var alcance = CoroutineScope(Dispatchers.Main + kotlinx.coroutines.SupervisorJob())
 private var densidad = 1f
 private var modoNativo: Boolean? = null
 private var pantallaVista by mutableStateOf(true)
@@ -279,7 +280,7 @@ private fun responder(ok: Boolean, v: String) { pregunta = null; vRespuesta(ok, 
 /** Lleva la app a una pantalla o estado (el índice). */
 @JsExport fun appHacer(c: String, x: String) {
     when (c) {
-        "cerrar" -> { Est.drawer = false; Est.menu = null; Est.foco = null; Est.focoA = null; Est.picker = null; Est.horDet = null; Est.respaldo = false; Est.anuncio = false; Est.anuncioEstado = ""; Est.aviso = null; Est.dice = null; Est.upd = ""
+        "cerrar" -> { Est.drawer = false; if (Est.menu != null) vJs("mallasNativo.cerrarMenu()"); Est.menu = null; Est.foco = null; Est.focoA = null; Est.picker = null; Est.horDet = null; Est.respaldo = false; Est.anuncio = false; Est.anuncioEstado = ""; Est.aviso = null; Est.dice = null; Est.upd = ""
             if (Est.recorrido >= 0) { Est.recorrido = -1; ACC.recorridoListo() }; if (Est.recargando) terminarRecarga(); if (pregunta != null) responder(false, ""); Portada.entrar() }
         "portada" -> { Portada.p.floatValue = 0f; Portada.pedir = false; Portada.visible = false; vuelta++ }
         "tab" -> ACC.ir(x)
@@ -327,8 +328,14 @@ private fun titulo() = when (Est.tab) { "calc" -> "Promedio"; "agrupaciones" -> 
     val ls = PIEZAS.filter { it.tipo != "capa" && it.nombre.contains(q, true) }.mapNotNull { p -> p.caja?.let { p.nombre to it } }
     return "[" + ls.joinToString(",") { (n, r) -> "{\"n\":${JSONObject.quote(n)},\"x\":${r.center.x / densidad},\"y\":${r.center.y / densidad}}" } + "]"
 }
-/** Los huecos que la barra ocupa sobre la página al planificar. */
-@JsExport fun appBarras(): String = if (modoNativo != false || Est.capa || Est.kb) "[]" else "[" + listOf("mini", "barra", "lupa").mapNotNull { Guia.r[it] }.joinToString(",") { "[${it.left / densidad},${it.top / densidad},${it.width / densidad},${it.height / densidad}]" } + "]"
+/** Con la página encima (al planificar), por dónde asoma la interfaz: la barra, o la hoja abierta sobre un velo. */
+@JsExport fun appBarras(): String {
+    if (modoNativo != false) return ""
+    if (Est.bienvenida || Est.recorrido >= 0) return "x"
+    val hoja = if (pregunta != null || Est.drawer || Est.respaldo || Est.anuncio) PIEZAS.filter { it.tipo == "capa" }.maxByOrNull { it.n }?.caja else null
+    val l = if (hoja != null) listOf(hoja) else if (Est.capa || Est.kb) emptyList() else listOf("mini", "barra", "lupa").mapNotNull { Guia.r[it] }
+    return (if (hoja != null) "v" else "") + "[" + l.joinToString(",") { "[${it.left / densidad},${it.top / densidad},${it.width / densidad},${it.height / densidad}]" } + "]"
+}
 @JsExport fun appNativo(): Boolean = modoNativo != false
 @JsExport fun appMargenes(arriba: Int, abajo: Int) { Est.top = arriba.dp; Est.bottom = abajo.dp }
 
@@ -355,6 +362,7 @@ private fun titulo() = when (Est.tab) { "calc" -> "Promedio"; "agrupaciones" -> 
 fun main() {
     ComposeViewport(viewportContainerId = "lienzo") {
         val d = LocalDensity.current.density; densidad = d; VISTA.resources.displayMetrics.density = d
+        val sc = rememberCoroutineScope(); remember(sc) { alcance = CoroutineScope(sc.coroutineContext + kotlinx.coroutines.SupervisorJob()); 0 }
         CompositionLocalProvider(LocalView provides VISTA) { SinEstiron {
             Box(Modifier.fillMaxSize().onSizeChanged { VISTA.medir(it.width, it.height) }.pointerInput(Unit) {
                 awaitEachGesture { val t = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial); Dedo.p = t.position; Dedo.t = ahora() }
@@ -373,3 +381,6 @@ fun main() {
 }
 @JsExport fun appModo(m: String) = ACC.modo(m)
 @JsExport fun appColor(c: String) { if (c == "Nord") { Est.nordOk = true }; ACC.color(c) }
+/** El navegador no entiende la misma expresión: quita los emojis y el espacio que dejan. */
+fun sinDibujos(s: String): String { val b = StringBuilder(); var salto = false
+    for (c in s) { val e = c.isSurrogate() || c in '\u2600'..'\u27BF' || c == '\uFE0F'; if (e) { salto = true; continue }; if (salto && c.isWhitespace()) continue; salto = false; b.append(c) }; return b.toString() }
