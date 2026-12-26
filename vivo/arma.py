@@ -28,13 +28,14 @@ shutil.copy(R + 'instrument_serif.ttf', P + 'letras/serif-400.ttf'); shutil.copy
 # En el teléfono, los signos que no trae la letra (el chulo, la flecha circular) los pone el sistema: aquí se toman de DejaVu Sans
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.pens.transformPen import TransformPen
+from fontTools.pens.recordingPen import DecomposingRecordingPen
 D = ttLib.TTFont('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf'); dg, dc = D.getGlyphSet(), D.getBestCmap()
 for f in glob.glob(P + 'letras/*.ttf'):
     x = ttLib.TTFont(f); e = x['head'].unitsPerEm / D['head'].unitsPerEm; c = x.getBestCmap(); n = 0
     for ch in '✓✔✕✖↺↻⚠★☆▾▴→←↗‹›ℹ⋮⌄♻✏⌛':
         u = ord(ch)
         if u in c or u not in dc: continue
-        k = 'u%04X' % u; pen = TTGlyphPen(None); dg[dc[u]].draw(TransformPen(pen, (e, 0, 0, e, 0, 0))); g = pen.glyph(); x.setGlyphOrder(x.getGlyphOrder() + [k]) if k not in x.getGlyphOrder() else None
+        k = 'u%04X' % u; pen = TTGlyphPen(None); r = DecomposingRecordingPen(dg); dg[dc[u]].draw(r); r.replay(TransformPen(pen, (e, 0, 0, e, 0, 0))); g = pen.glyph(); x.setGlyphOrder(x.getGlyphOrder() + [k]) if k not in x.getGlyphOrder() else None
         x['glyf'].glyphs[k] = g; x['glyf'].glyphOrder = x.getGlyphOrder(); g.recalcBounds(x['glyf']); x['hmtx'][k] = (round(dg[dc[u]].width * e), getattr(g, 'xMin', 0)); n += 1
         for s in x['cmap'].tables:
             if s.isUnicode(): s.cmap[u] = k
