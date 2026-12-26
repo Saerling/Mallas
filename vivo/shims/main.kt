@@ -261,6 +261,7 @@ private fun primeraVez(m: Malla) {
 }
 /** Como abrir la app de nuevo. */
 @JsExport fun appAbrir() {
+    Est.version = vLeer("version")
     Est.nordOk = vLeer("nord_ok") == "true"; Est.nord = Est.nordOk && vLeer("nord") == "true"; Est.colorUltimo = vLeer("color")
     Est.pista = vLeer("pista_vista") != "true"; Est.presionModo = if (vLeer("presion_modo") == "A") "A" else "B"; Ultimo.pct = vLeer("ult_pct"); Ultimo.creditos = vLeer("ult_cr")
     Est.dark = vLeer("oscuro") != "false"

@@ -13,9 +13,9 @@ vivo.alfa = (v, ms) => { marco.style.transition = ms ? `opacity ${ms}ms linear` 
 vivo.pasar = p => { marco.style.pointerEvents = p ? 'none' : 'auto'; };
 vivo.baja = y => { marco.style.transform = y ? `translateY(${y}px)` : ''; };
 vivo.css = c => { vivo.cssApp = c; vivo.pintar(); };
-vivo.pintar = () => { const d = marco.contentDocument; if (!d || !d.head || !vivo.cssApp) return; let s = d.getElementById('app-fondo'); if (!s) { s = d.createElement('style'); s.id = 'app-fondo'; d.head.append(s); } s.textContent = vivo.cssApp + ':root{color-scheme:dark!important}#plan-toast{backdrop-filter:none!important}'; d.documentElement.setAttribute('data-fondo', '1'); };
+vivo.pintar = () => { const d = marco.contentDocument; if (!d || !d.head || !vivo.cssApp) return; let s = d.getElementById('app-fondo'); if (!s) { s = d.createElement('style'); s.id = 'app-fondo'; d.head.append(s); } s.textContent = vivo.cssApp + ':root{color-scheme:dark!important}#plan-toast{backdrop-filter:none!important}html[data-app]:not(.con-tab) :focus-visible{outline:none!important}'; d.documentElement.setAttribute('data-fondo', '1'); };
 vivo.guardar = (k, v) => { vivo.prefs[k] = v; };
-vivo.leer = k => vivo.prefs[k] || '';
+vivo.leer = k => k === 'version' ? VERSION : vivo.prefs[k] || '';
 vivo.oscuro = () => matchMedia('(prefers-color-scheme: dark)').matches;
 vivo.letraLargo = n => vivo.letras[n].length;
 vivo.letraDato = (n, i) => vivo.letras[n][i];
@@ -67,6 +67,9 @@ vivo.preparar = w => {
   w.MallasApp = vivo.puente;
   const red = w.fetch.bind(w); let n = 0; // lo que la página pide antes de tener el puente también sale de lo grabado
   w.fetch = (i, o) => { const u = typeof i === 'string' ? i : i.url; if (!/onrender\.com/.test(u)) return red(i, o); return new Promise((si, no) => vivo.puente.http('p' + (++n), (o && o.method) || 'GET', u, '', '', (s, b) => s ? si(new w.Response(b, { status: s, headers: { 'Content-Type': 'application/json' } })) : no(new w.TypeError(b)))); };
+  // Como en un teléfono: se toca con el dedo, y el borde de foco sale solo si se navega con el teclado
+  const mm = w.matchMedia.bind(w); w.matchMedia = q => mm(/pointer: ?coarse|hover: ?none/.test(q) ? 'all' : /pointer: ?fine|hover: ?hover/.test(q) ? 'not all' : q);
+  w.addEventListener('keydown', e => { if (e.key === 'Tab') w.document.documentElement.classList.add('con-tab'); }, true); w.addEventListener('pointerdown', () => w.document.documentElement.classList.remove('con-tab'), true);
   const preg = campo => (m, v) => { if (vivo.respuestas.length) { const r = vivo.respuestas.shift(); return campo ? r : true; }
     if (!vivo.reintento) { const t = w.__ultimo; vivo.reintento = () => t && t.isConnected && t.click(); } vivo.preguntar(m, campo, v); throw 'espera'; };
   w.confirm = preg(false); w.prompt = preg(true);
