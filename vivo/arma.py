@@ -25,6 +25,20 @@ for n, f, ws in (('geist', 'geist.ttf', (400, 500, 600, 700)), ('mono', 'geist_m
     for w in ws:
         x = instancer.instantiateVariableFont(ttLib.TTFont(R + f), {'wght': w}); x.save(f'{P}letras/{n}-{w}.ttf')
 shutil.copy(R + 'instrument_serif.ttf', P + 'letras/serif-400.ttf'); shutil.copy(R + 'instrument_serif_italic.ttf', P + 'letras/serif-i-400.ttf')
+# En el teléfono, los signos que no trae la letra (el chulo, la flecha circular) los pone el sistema: aquí se toman de DejaVu Sans
+from fontTools.pens.ttGlyphPen import TTGlyphPen
+from fontTools.pens.transformPen import TransformPen
+D = ttLib.TTFont('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf'); dg, dc = D.getGlyphSet(), D.getBestCmap()
+for f in glob.glob(P + 'letras/*.ttf'):
+    x = ttLib.TTFont(f); e = x['head'].unitsPerEm / D['head'].unitsPerEm; c = x.getBestCmap(); n = 0
+    for ch in '✓✔✕✖↺↻⚠★☆▾▴→←↗‹›ℹ⋮⌄♻✏⌛':
+        u = ord(ch)
+        if u in c or u not in dc: continue
+        k = 'u%04X' % u; pen = TTGlyphPen(None); dg[dc[u]].draw(TransformPen(pen, (e, 0, 0, e, 0, 0))); g = pen.glyph(); x.setGlyphOrder(x.getGlyphOrder() + [k]) if k not in x.getGlyphOrder() else None
+        x['glyf'].glyphs[k] = g; x['glyf'].glyphOrder = x.getGlyphOrder(); g.recalcBounds(x['glyf']); x['hmtx'][k] = (round(dg[dc[u]].width * e), getattr(g, 'xMin', 0)); n += 1
+        for s in x['cmap'].tables:
+            if s.isUnicode(): s.cmap[u] = k
+    x.save(f); print(f, n, 'signos')
 W = A + 'assets/www/'
 for f in ('app.min.js', 'anden.min.css', 'migrar.js'): shutil.copy(W + f, P + 'motor/' + f)
 shutil.copy(R + 'geist.ttf', P + 'motor/geist.ttf'); shutil.copy(R + 'geist_mono.ttf', P + 'motor/geist_mono.ttf'); shutil.copy(R + 'instrument_serif.ttf', P + 'motor/instrument_serif.ttf'); shutil.copy(R + 'instrument_serif_italic.ttf', P + 'motor/instrument_serif_italic.ttf')

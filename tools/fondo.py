@@ -154,11 +154,8 @@ def corto(cs):
             pestana('Malla'); tocar(r'\| Ajustes$|^Ajustes \|', 2); foto(k + '-ajustes'); cerrar()
 def ventanas(modo):
     # Con el ancho de un Galaxy (384 dp), para poner al lado de la página donde se opina
-    k = 'v-' + modo; sh('shell', 'wm', 'density', '450'); sh('shell', 'pm', 'clear', PK); abrir(1, modo, 'Luz verde'); time.sleep(12); lista(); time.sleep(3)
-    for _ in range(3):
-        abrir(1, modo, 'Luz verde')
-        if lista(): break
-    entrar(k); foto(k + '-malla')
+    k = 'v-' + modo; sh('shell', 'wm', 'density', '450'); sh('shell', 'pm', 'clear', PK); abrir(1, modo, 'Luz verde', False); time.sleep(14)
+    tocar(r'Ingenier[ií]a Qu[ií]mica', 4, primero=True); tocar(r'^Saltar', 2, t=8); time.sleep(2); foto(k + '-malla')
     if tocar(r'Líneas entre materias', 1.5): desliza(500); foto(k + '-lineas'); [sh('shell', 'input', 'swipe', '540', '700', '540', '1900', '300') for _ in range(3)]; tocar(r'Líneas entre materias', 1)
     for t in ['Promedio', 'Programa', 'Libre', 'Horario', 'Info']:
         if pestana(t): time.sleep(2); foto(k + '-' + t.lower())
