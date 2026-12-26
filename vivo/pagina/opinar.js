@@ -7,8 +7,8 @@ const TODAS = G.flatMap(g => g[1]), nombreDe = k => (TODAS.find(x => x[0] === k)
 const el = (t, p, ...h) => { const e = Object.assign(document.createElement(t), p || {}); e.append(...h.filter(x => x != null)); return e; };
 
 /* ---------- Dónde estás ---------- */
-const ventana = () => { const d = marco.contentDocument; if (!d) return ''; if (d.querySelector('#app-hoja')) return 'Aviso de la app'; if (d.querySelector('#fx-cmd.on')) return 'Buscar';  const m = [...d.querySelectorAll('.modal-overlay.active')].pop(); return m ? VENTANAS[m.id] || 'Ventana' : 'Ventana'; };
-const elige = () => { const d = marco.contentDocument; return d && d.documentElement.matches('.landing.ld-desde-app'); };
+const ventana = () => { const d = marco.contentDocument; if (!d) return ''; if (d.querySelector('#app-hoja.on')) return 'Aviso de la app'; if (d.querySelector('#fx-cmd.on')) return 'Buscar';  const m = [...d.querySelectorAll('.modal-overlay.active')].pop(); return m ? VENTANAS[m.id] || 'Ventana' : 'Ventana'; };
+const elige = () => { const d = marco.contentDocument; return d && d.documentElement && d.documentElement.matches('.landing.ld-desde-app'); };
 const donde = () => { if (fallo) return nombreDe(actual); if (!vivo.app) return ''; const p = vivo.app.appPantalla(); return !p ? ventana() : elige() && !vivo.app.appNativo() && /^(Malla|Promedio|Programa|Libre|Horario|Info)$/.test(p) ? 'Cambiar de carrera' : p; };
 setInterval(() => { if (vivo.listo || fallo) $('donde').textContent = on ? 'Toca lo que no te cuadre. Con Opinar apagado la app vuelve a responder.' : donde(); const d = new Date(); $('hora').textContent = d.getHours() % 12 || 12, $('hora').textContent += ':' + String(d.getMinutes()).padStart(2, '0'); }, 400);
 
@@ -18,8 +18,8 @@ const ir = (k, y) => yendo = yendo.then(async () => {
   const p = TODAS.find(x => x[0] === k); if (!p) return; soltar(); actual = k; vistas[k] = 1; pon(KV, vistas); guardaVistas(); indice(); cierra();
   if (fallo) return foto();
   if (vivo.deshacer) { const f = vivo.deshacer; vivo.deshacer = null; f(); }
-  if (vivo.tipo === 'nueva' && k !== 'bienvenida') await vivo.abrir('demo');
-  A('cerrar'); J('for(var i=0;i<4;i++)if(!document.querySelector("#app-hoja,.modal-overlay.active,#fx-cmd.on,html.landing.ld-desde-app")||!mallasBack())break'); if (vivo.app.appPantalla() === 'Portada') await E(650); await E(260);
+  if ((vivo.tipo === 'nueva' || vivo.doble) && !/^bienvenida/.test(k)) vivo.doble = false, await vivo.abrir('demo');
+  A('cerrar'); J('for(var i=0;i<4;i++)if(!document.querySelector("#app-hoja.on,.modal-overlay.active,#fx-cmd.on,html.landing.ld-desde-app")||!mallasBack())break'); if (vivo.app.appPantalla() === 'Portada') await E(650); await E(260);
   await p[2](); if (y) await E(500);
 }).catch(e => console.error('ir', k, e));
 window.irA = ir;
@@ -47,7 +47,7 @@ function pieza(x, y) {
   if (fallo) return { n: 'este punto', x: x - 26, y: y - 26, w: 52, h: 52 };
   const barras = marco.classList.contains('velo') || (vivo.huecos || []).some(([a, b, c, d]) => x > a && x < a + c && y > b && y < b + d);
   if (!barras && (marco.style.pointerEvents === 'auto' || !vivo.app.appNativo())) { const p = enMotor(x, y); if (p) return p; }
-  const s = vivo.app.appPieza(x, y); return s ? JSON.parse(s) : null;
+  const s = vivo.app.appPieza(x, y); return s ? JSON.parse(s) : { n: 'Este punto', x: x - 26, y: y - 26, w: 52, h: 52 };
 }
 function pinta(p) { if (!p) { marca.hidden = true; return; } const W = 384, H = $('tel').offsetHeight, x = Math.max(2, p.x - 4), y = Math.max(2, p.y - 4), w = Math.min(W - 2, p.x + p.w + 4) - x, h = Math.min(H - 2, p.y + p.h + 4) - y;
   Object.assign(marca.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' }); marca.className = (sel ? 'fija ' : '') + (y < 60 ? 'abajo ' : '') + (x > W / 2 ? 'der' : ''); marca.firstChild.textContent = p.n; marca.hidden = false; }
@@ -74,7 +74,7 @@ function guarda() {
 $('nueva').onsubmit = e => { e.preventDefault(); guarda(); };
 $('quita').onclick = () => { if (editando) $('texto').value = lee(K + '-borrador', ''); soltar(); $('lado').classList.remove('escribe'); };
 function todo() { pon(K, ops); indice(); sobre(); const l = vivas(); document.querySelectorAll('.n').forEach(n => n.textContent = l.length);
-  $('lista').replaceChildren(...(l.length ? l.map(o => { const a = el('article', {}, el('b', { textContent: o.pieza || 'Toda la pantalla' }), el('small', { textContent: `${o.pantalla} · ${o.color}, ${o.modo}${o.enviada ? ' · ya la mandaste' : ''}` }), el('p', { textContent: o.texto }), el('div', { className: 'fila' }, ...[['ver', 'Ver'], ['editar', 'Editar'], ['borrar', 'Borrar']].map(([k, t]) => { const b = el('button', { textContent: t, type: 'button' }); b.dataset.a = k; b.dataset.id = o.id; return b; }))); return a; }) : [el('p', { className: 'vacia', textContent: 'Aquí van quedando. Puedes escribir sobre toda la pantalla, o prender Opinar y tocar una pieza.' })]));
+  $('lista').replaceChildren(...(l.length ? l.map(o => { const a = el('article', {}, el('b', { textContent: o.pieza || 'Toda la pantalla' }), el('small', { textContent: `${o.pantalla} · ${o.color}, ${o.modo}${o.enviada ? ' · le diste a mandar' : ''}` }), el('p', { textContent: o.texto }), el('div', { className: 'fila' }, ...[['ver', 'Ver'], ['editar', 'Editar'], ['borrar', 'Borrar']].map(([k, t]) => { const b = el('button', { textContent: t, type: 'button' }); b.dataset.a = k; b.dataset.id = o.id; return b; }))); return a; }) : [el('p', { className: 'vacia', textContent: 'Aquí van quedando. Puedes escribir sobre toda la pantalla, o prender Opinar y tocar una pieza.' })]));
   $('plano').value = plano(); botones(); }
 $('lista').onclick = async e => { const b = e.target.closest('button'); if (!b) return; const o = ops.find(x => x.id === b.dataset.id);
   if (b.dataset.a === 'borrar') { if (b.textContent === 'Borrar') { b.textContent = '¿Seguro?'; setTimeout(() => { if (b.isConnected) b.textContent = 'Borrar'; }, 3000); return; } Object.assign(o, { borrada: true, t: Date.now() }); sube(o); if (editando === o.id) { editando = null; $('texto').value = ''; } todo(); return; }

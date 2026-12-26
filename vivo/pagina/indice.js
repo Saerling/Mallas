@@ -3,21 +3,26 @@
 'use strict';
 const A = (c, x = '') => vivo.app.appHacer(c, String(x)), J = c => vivo.correr(c, () => J(c)), E = ms => new Promise(r => setTimeout(r, ms));
 const T = async (t, y = 0) => { A('tab', t); await E(420); A('bajar', y); await E(120); };
+const lineas = v => J(`(function(){var b=document.getElementById('links-toggle');if((b.getAttribute('aria-pressed')==='true')!==${v})b.click();window.mallasNativo.estado()})()`);
 const G = [
  ['Al abrir', [
   ['portada', 'Portada', async () => { await T('malla'); A('portada'); }],
   ['bienvenida', 'Bienvenida: ¿Qué estudias?', () => vivo.abrir('nueva')],
+  ['bienvenida2', 'Bienvenida, doble titulación', async () => { await vivo.abrir('nueva'); await E(700); A('bdoble'); }],
+  ['bienvenida3', 'Bienvenida, sin resultados', async () => { await vivo.abrir('nueva'); await E(700); A('bbusca', 'medicina'); }],
   ['cambiando', 'Cambiando de malla', async () => { await T('malla'); A('cambiando'); }],
   ...['Toca una materia', 'Mantén presionado', 'Todo se pone al día', 'Cada pestaña, lo suyo', 'Busca lo que sea', 'Hazla tuya'].map((t, i) => ['recorrido' + (i + 1), `Recorrido ${i + 1}: ${t}`, async () => { await T('malla'); A('recorrido', i); }])]],
  ['Malla', [
   ['malla', 'Malla', () => T('malla')],
   ['estados', 'Los cinco estados de una materia', async () => { await T('malla', 520); }],
   ['aprobada', 'El signo avisa «Aprobada»', async () => { await T('malla'); A('dice', 'Cálculo Integral'); }],
-  ['lineas', 'Líneas entre materias', async () => { await T('malla', 300); J('document.getElementById("grid").classList.contains("links-off")&&toggleLinks()'); vivo.deshacer = () => J('document.getElementById("grid").classList.contains("links-off")||toggleLinks()'); }],
+  ['lineas', 'Líneas entre materias', async () => { await T('malla', 300); lineas(true); vivo.deshacer = () => lineas(false); }],
+  ['bloqueada', 'Tocar una materia bloqueada', async () => { await T('malla', 300); J('mallasNativo.tocar("TQ")'); }],
   ['menu', 'Menú de una materia', async () => { await T('malla', 300); J('mallasNativo.menu("CVV")'); }, 'CVV'],
   ['conexiones', 'Conexiones, tarjeta flotante', async () => { await T('malla', 300); A('foco', 'CVV'); }],
   ['conexionesA', 'Conexiones, en la malla', async () => { await T('malla', 300); A('focoA', 'CVV'); }],
-  ['plan', 'Planificar', async () => { await T('malla'); J('MallaPlan.toggle()'); vivo.deshacer = () => J('MallaPlan.on&&MallaPlan.toggle()'); }],
+  ['plan', 'Planificar', async () => { await T('malla'); J('window.ttHide&&ttHide();MallaPlan.toggle()'); vivo.deshacer = () => J('MallaPlan.on&&MallaPlan.toggle()'); }],
+  ['doble', 'Malla de doble titulación', async () => { vivo.doble = true; J('mallasNativo.carrera("quimica","industrial")'); await E(1700); }],
   ['reiniciar', 'Reiniciar, con confirmación', async () => { await T('malla'); vivo.preguntar('¿Borrar marcas manuales de la Malla?', false, ''); }]]],
  ['Promedio', [
   ['promedio', 'Promedio', () => T('calc')],
@@ -34,16 +39,18 @@ const G = [
   ['resenas', 'Reseñas de un profesor', async () => { await T('agrupaciones'); J('openResenas("Profesor de ejemplo","Cálculo Integral")'); }]]],
  ['Libre elección', [
   ['libre', 'Libre', () => T('libre')],
+  ['librefiltros', 'Libre, dónde buscar', async () => { await T('libre'); A('fuentes'); }],
   ['librevacio', 'Libre, sin resultados', async () => { await T('libre'); J('mallasNativo.lib.q("zzz")'); vivo.deshacer = () => J('mallasNativo.lib.q("")'); }],
   ['librecarga', 'Libre, mientras consulta', async () => { await T('libre'); vivo.lento = true; J('mallasNativo.lib.actualizar()'); vivo.deshacer = () => { vivo.lento = false; J('mallasNativo.lib.actualizar()'); }; }],
   ['librefallo', 'Libre, sin conexión', async () => { await T('libre'); vivo.sinRed = true; J('mallasNativo.lib.actualizar()'); vivo.deshacer = () => { vivo.sinRed = false; J('mallasNativo.lib.actualizar()'); }; }],
   ['librepick', 'Elegir tu libre elección', async () => { await T('malla', 1500); J('libPickAbrir(data.flatMap(s=>s.mat).find(m=>/libre/i.test(m.n)).id)'); }],
-  ['grado', 'Prácticas y modalidades de grado', async () => { await T('libre'); J('openGrado()'); }]]],
+  ['grado', 'Prácticas y modalidades de grado', async () => { await T('libre'); await E(700); J('openGrado()'); }]]],
  ['Horario', [
   ['horario', 'Horario', () => T('horario')],
   ['clase', 'Una clase', async () => { await T('horario'); A('clase'); }],
   ['horario2', 'Tus materias', () => T('horario', 640)],
-  ['horbusca', 'Agregar una materia', async () => { await T('horario', 520); J('mallasNativo.hor.q("calculo")'); vivo.deshacer = () => J('mallasNativo.hor.q("")'); }],
+  ['horbusca', 'Agregar una materia', async () => { await T('horario', 520); A('busca', 'calculo'); }],
+  ['horcomparar', 'Comparar planes', async () => { await T('horario', 480); A('comparar'); }],
   ['horgrupos', 'Grupos de una materia', async () => { await T('horario', 640); J('mallasNativo.hor.abrir("2015714")'); vivo.deshacer = () => J('mallasNativo.hor.abrir("2015714")'); }],
   ['horvacio', 'Plan vacío', async () => { await T('horario'); J('mallasNativo.hor.plan("B")'); vivo.deshacer = () => J('mallasNativo.hor.plan("A")'); }]]],
  ['Info', [

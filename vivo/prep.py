@@ -21,6 +21,9 @@ val Serif = Letras.serif()
         t = cambia(t, 'if (px != null && Est.tab != "horario") MiniBarra(px, palB)', 'if (px != null && Est.tab != "horario") Box(Modifier.guia("mini")) { MiniBarra(px, palB)')
         t = cambia(t, '{ Portada.entrar(); a.ir("horario") }', '{ Portada.entrar(); a.ir("horario") } }')
     if f == 'Horario': t = cambia(t, r'l.estado.replace(Regex("[\\x{1F300}-\\x{1FAFF}\\x{2600}-\\x{27BF}\\x{FE0F}]\\s*"), "")', 'sinDibujos(l.estado)')
+    # Lo que cada pantalla guarda para sí (búsquedas, desplegables): el índice también lo puede abrir
+    for g, v, n, x in (('Horario', 'comparar', 'comparar', 'false'), ('Horario', 'busca', 'busca', '""'), ('Horario', 'fuentesAbiertas', 'fuentes', 'false'), ('Bienvenida', 'modo', 'bModo', '"una"'), ('Bienvenida', 'q', 'bBusca', '""')):
+        if f == g: t = cambia(t, f'var {v} by remember {{ mutableStateOf({x}) }}', f'var {v} by Vivo.{n}')
     if f in ('Signo', 'Efectos', 'Bienvenida'): t = re.sub(r'^@file:OptIn.*\n', '', t, flags=re.M) if f == 'Signo' else t
     open('gen/' + f + '.kt', 'w').write(t)
 print('listo')

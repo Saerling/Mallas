@@ -7,7 +7,8 @@
 <link rel="stylesheet" href="pagina.css"></head><body>
 <header><h1>Mallas, toda la app</h1><p>Es la 0.1.125 con su propio código. Tócala, y donde algo no te cuadre, márcalo.</p></header>
 <main>
-<nav id="indice" class="panel" aria-label="Pantallas"><div class="cab"><h2>Pantallas</h2><span id="vistas"></span><button class="x" data-cierra aria-label="Cerrar">Cerrar</button></div><div id="grupos" class="rueda"></div></nav>
+<nav id="indice" class="panel" aria-label="Pantallas"><div class="cab"><h2>Pantallas</h2><span id="vistas"></span><button class="x" data-cierra aria-label="Cerrar">Cerrar</button></div><div id="grupos" class="rueda"></div>
+<details id="distinto"><summary>Lo que aquí no es igual al celular</summary><ul><li>No vibra, y el teclado es el de tu equipo.</li><li>El gesto de volver desde el borde es el botón Atrás.</li><li>El video del tema Nord es un aviso, sin video.</li><li>Guardar archivos, imprimir e instalar solo avisan.</li><li>Las reseñas salen vacías y lo que envíes desde la app no le llega a nadie.</li><li>El avance es de ejemplo y los cupos son los del SIA de hoy, 26 de diciembre.</li><li>La suavidad depende de este equipo, no de tu celular.</li></ul></details></nav>
 <section id="centro">
  <div id="hueco"><div id="tel"><div id="lienzo"></div><iframe id="motor" title="Ventanas de la app" allow="clipboard-write"></iframe>
   <div id="barra" aria-hidden="true"><b id="hora"></b><i></i></div>
@@ -23,7 +24,7 @@
 <aside id="lado" class="panel" aria-label="Opiniones"><div class="cab"><h2>Tus opiniones</h2><span class="n">0</span><button class="x" data-cierra aria-label="Cerrar">Cerrar</button></div>
  <form id="nueva"><p id="sobre"></p><textarea id="texto" rows="3" placeholder="¿Qué no te cuadra aquí?" aria-label="Tu opinión"></textarea><div class="fila"><button id="guarda" type="submit">Guardar</button><button id="quita" type="button">Quitar la marca</button></div></form>
  <div id="lista" class="rueda"></div>
- <div id="envio"><button id="manda" hidden>Mandar mis opiniones</button><button id="copia">Copiar todo</button><p id="nota" role="status">También puedes copiarlas y pegarlas en el canal de Mallas.</p><textarea id="plano" rows="6" readonly hidden aria-label="Tus opiniones en texto"></textarea></div>
+ <div id="envio"><button id="manda" hidden>Mandar mis opiniones</button><button id="copia">Copiar todo</button><p id="nota" role="status">También puedes copiarlas y pegarlas en el canal de Mallas.</p><textarea id="plano" rows="4" readonly hidden aria-label="Tus opiniones en texto"></textarea></div>
 </aside>
 </main>
 <input id="archivo" type="file" accept="application/json,.json,.txt" hidden>

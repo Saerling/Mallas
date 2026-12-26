@@ -264,7 +264,7 @@ private fun primeraVez(m: Malla) {
     Est.nordOk = vLeer("nord_ok") == "true"; Est.nord = Est.nordOk && vLeer("nord") == "true"; Est.colorUltimo = vLeer("color")
     Est.pista = vLeer("pista_vista") != "true"; Est.presionModo = if (vLeer("presion_modo") == "A") "A" else "B"; Ultimo.pct = vLeer("ult_pct"); Ultimo.creditos = vLeer("ult_cr")
     Est.dark = vLeer("oscuro") != "false"
-    Est.reiniciar(); Est.bienvenida = false; Est.entradaFin = false; Est.dice = null; Est.aviso = null; Est.tab = "malla"; pregunta = null; VISTOS.clear(); DESPLAZAMIENTOS.clear()
+    Vivo.limpia(); Est.reiniciar(); Est.bienvenida = false; Est.entradaFin = false; Est.dice = null; Est.aviso = null; Est.tab = "malla"; pregunta = null; VISTOS.clear(); DESPLAZAMIENTOS.clear()
     modoNativo = null; pantallaVista = true; recorridoProgramado = false; recargaTab = null; alcance.launch { pantallaAlfa.snapTo(1f) }
     Portada.p.floatValue = 0f; Portada.pedir = false; Portada.visible = false; vuelta++
 }
@@ -280,8 +280,8 @@ private fun responder(ok: Boolean, v: String) { pregunta = null; vRespuesta(ok, 
 /** Lleva la app a una pantalla o estado (el índice). */
 @JsExport fun appHacer(c: String, x: String) {
     when (c) {
-        "cerrar" -> { Est.drawer = false; if (Est.menu != null) vJs("mallasNativo.cerrarMenu()"); Est.menu = null; Est.foco = null; Est.focoA = null; Est.picker = null; Est.horDet = null; Est.respaldo = false; Est.anuncio = false; Est.anuncioEstado = ""; Est.aviso = null; Est.dice = null; Est.upd = ""
-            if (Est.recorrido >= 0) { Est.recorrido = -1; ACC.recorridoListo() }; if (Est.recargando) terminarRecarga(); if (pregunta != null) responder(false, ""); Portada.entrar() }
+        "cerrar" -> { Vivo.limpia(); Est.drawer = false; if (Est.menu != null) vJs("mallasNativo.cerrarMenu()"); Est.menu = null; Est.foco = null; Est.focoA = null; Est.picker = null; Est.horDet = null; Est.respaldo = false; Est.anuncio = false; Est.anuncioEstado = ""; Est.aviso = null; Est.dice = null; Est.upd = ""
+            if (Est.recorrido >= 0) { Est.recorrido = -1; ACC.recorridoListo() }; if (Est.recargando) terminarRecarga(); if (pregunta != null) responder(false, ""); Est.presionModo = if (vLeer("presion_modo") == "A") "A" else "B"; Portada.entrar() }
         "portada" -> { Portada.p.floatValue = 0f; Portada.pedir = false; Portada.visible = false; vuelta++ }
         "tab" -> ACC.ir(x)
         "ajustes" -> Est.drawer = true
@@ -296,7 +296,11 @@ private fun responder(ok: Boolean, v: String) { pregunta = null; vRespuesta(ok, 
         "dice" -> Est.decir("Aprobada", x)
         "cambiando" -> { Est.recargando = true; tras(3500) { if (Est.recargando) terminarRecarga() } }
         "bajar" -> alcance.launch { DESPLAZAMIENTOS[titulo()]?.let { it.scrollTo((x.toFloat() * densidad).toInt()) } }
-        "malla" -> Est.malla = null
+        "comparar" -> Vivo.comparar.value = true
+        "fuentes" -> Vivo.fuentes.value = true
+        "busca" -> { Vivo.busca.value = x; vJs("mallasNativo.hor.q(${JSONObject.quote(x)})") }
+        "bbusca" -> Vivo.bBusca.value = x
+        "bdoble" -> Vivo.bModo.value = "doble"
     }
 }
 private fun titulo() = when (Est.tab) { "calc" -> "Promedio"; "agrupaciones" -> "Programa"; "libre" -> "Libre"; "horario" -> "Horario"; "info" -> "Info"; else -> "Mallas" }
@@ -384,3 +388,6 @@ fun main() {
 /** El navegador no entiende la misma expresión: quita los emojis y el espacio que dejan. */
 fun sinDibujos(s: String): String { val b = StringBuilder(); var salto = false
     for (c in s) { val e = c.isSurrogate() || c in '\u2600'..'\u27BF' || c == '\uFE0F'; if (e) { salto = true; continue }; if (salto && c.isWhitespace()) continue; salto = false; b.append(c) }; return b.toString() }
+
+object Vivo { val comparar = mutableStateOf(false); val fuentes = mutableStateOf(false); val busca = mutableStateOf(""); val bBusca = mutableStateOf(""); val bModo = mutableStateOf("una")
+    fun limpia() { comparar.value = false; fuentes.value = false; busca.value = ""; bBusca.value = ""; bModo.value = "una" } }
