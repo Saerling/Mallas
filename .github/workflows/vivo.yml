@@ -1,0 +1,17 @@
+name: App en vivo
+on:
+  push: { branches: [main], paths: ['vivo/**', '.github/workflows/vivo.yml'] }
+  workflow_dispatch:
+permissions: { contents: write }
+concurrency: { group: vivo, cancel-in-progress: true }
+jobs:
+  vivo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.10.2' }
+      - run: cd vivo && python3 prep.py && gradle compileProductionExecutableKotlinWasmJsOptimize wasmJsProcessResources --console=plain 2>&1 | grep -vE "^w: |^> Task .*UP-TO-DATE" | tail -150; test ${PIPESTATUS[0]} -eq 0
+      - run: cd vivo/build && find . -name "*.wasm" -o -name "*.mjs" | xargs ls -la
