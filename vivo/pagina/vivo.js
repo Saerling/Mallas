@@ -60,8 +60,10 @@ vivo.puente = {
 };
 /** Se llama desde el motor antes que cualquier otro código suyo. */
 vivo.preparar = w => {
-  const caja = o => ({ getItem: k => (k in o ? o[k] : null), setItem: (k, v) => { o[k] = String(v); }, removeItem: k => { delete o[k]; }, clear: () => { for (const k in o) delete o[k]; }, key: i => Object.keys(o)[i] ?? null, get length() { return Object.keys(o).length; } });
-  Object.defineProperty(w, 'localStorage', { value: caja(vivo.disco), configurable: true }); Object.defineProperty(w, 'sessionStorage', { value: caja(vivo.sesion), configurable: true });
+  // Memoria propia, con la misma forma que la del navegador: la página la separa por carrera cambiando Storage.prototype
+  const O = Symbol('datos'); class Storage { getItem(k) { return k in this[O] ? this[O][k] : null; } setItem(k, v) { this[O][k] = String(v); } removeItem(k) { delete this[O][k]; } clear() { for (const k in this[O]) delete this[O][k]; } key(i) { return Object.keys(this[O])[i] ?? null; } get length() { return Object.keys(this[O]).length; } }
+  const caja = o => { const s = new Storage(); Object.defineProperty(s, O, { value: o }); return s; }, pone = (k, v) => Object.defineProperty(w, k, { value: v, configurable: true, writable: true });
+  pone('Storage', Storage); pone('localStorage', caja(vivo.disco)); pone('sessionStorage', caja(vivo.sesion));
   w.MallasApp = vivo.puente;
   const red = w.fetch.bind(w); let n = 0; // lo que la página pide antes de tener el puente también sale de lo grabado
   w.fetch = (i, o) => { const u = typeof i === 'string' ? i : i.url; if (!/onrender\.com/.test(u)) return red(i, o); return new Promise((si, no) => vivo.puente.http('p' + (++n), (o && o.method) || 'GET', u, '', '', (s, b) => s ? si(new w.Response(b, { status: s, headers: { 'Content-Type': 'application/json' } })) : no(new w.TypeError(b)))); };

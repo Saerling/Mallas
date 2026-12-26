@@ -44,10 +44,10 @@ function enMotor(x, y) {
   return r.height > 560 ? null : { n: t.slice(0, 80) || 'Parte de la ventana', x: r.left, y: r.top, w: r.width, h: r.height };
 }
 function pieza(x, y) {
-  if (fallo) return { n: 'este punto', x: x - 26, y: y - 26, w: 52, h: 52 };
+  const aqui = { n: 'Este punto', x: x - 26, y: y - 26, w: 52, h: 52 }; if (fallo) return aqui;
   const barras = marco.classList.contains('velo') || (vivo.huecos || []).some(([a, b, c, d]) => x > a && x < a + c && y > b && y < b + d);
-  if (!barras && (marco.style.pointerEvents === 'auto' || !vivo.app.appNativo())) { const p = enMotor(x, y); if (p) return p; }
-  const s = vivo.app.appPieza(x, y); return s ? JSON.parse(s) : { n: 'Este punto', x: x - 26, y: y - 26, w: 52, h: 52 };
+  if (!barras && (marco.style.pointerEvents === 'auto' || !vivo.app.appNativo())) { return enMotor(x, y) || aqui; }
+  const s = vivo.app.appPieza(x, y); return s ? JSON.parse(s) : aqui;
 }
 function pinta(p) { if (!p) { marca.hidden = true; return; } const W = 384, H = $('tel').offsetHeight, x = Math.max(2, p.x - 4), y = Math.max(2, p.y - 4), w = Math.min(W - 2, p.x + p.w + 4) - x, h = Math.min(H - 2, p.y + p.h + 4) - y;
   Object.assign(marca.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' }); marca.className = (sel ? 'fija ' : '') + (y < 60 ? 'abajo ' : '') + (x > W / 2 ? 'der' : ''); marca.firstChild.textContent = p.n; marca.hidden = false; }

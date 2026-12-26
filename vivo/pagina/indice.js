@@ -22,7 +22,7 @@ const G = [
   ['conexiones', 'Conexiones, tarjeta flotante', async () => { await T('malla', 300); A('foco', 'CVV'); }],
   ['conexionesA', 'Conexiones, en la malla', async () => { await T('malla', 300); A('focoA', 'CVV'); }],
   ['plan', 'Planificar', async () => { await T('malla'); J('window.ttHide&&ttHide();MallaPlan.toggle()'); vivo.deshacer = () => J('MallaPlan.on&&MallaPlan.toggle()'); }],
-  ['doble', 'Malla de doble titulación', async () => { vivo.doble = true; J('mallasNativo.carrera("quimica","industrial")'); await E(1700); }],
+  ['doble', 'Malla de doble titulación', async () => { vivo.doble = true; J('mallasNativo.carrera("quimica","industrial")'); await E(2600); }],
   ['reiniciar', 'Reiniciar, con confirmación', async () => { await T('malla'); vivo.preguntar('¿Borrar marcas manuales de la Malla?', false, ''); }]]],
  ['Promedio', [
   ['promedio', 'Promedio', () => T('calc')],
