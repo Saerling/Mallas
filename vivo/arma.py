@@ -1,0 +1,39 @@
+# Junta la página: la interfaz compilada, la página-motor de la app, las letras y lo de opinar. Sale en pub/.
+import glob, os, re, shutil, sys
+from fontTools import ttLib
+from fontTools.varLib import instancer
+A = '../app/src/main/'; P = 'pub/'
+shutil.rmtree(P, ignore_errors=True)
+for d in ('app', 'motor', 'letras'): os.makedirs(P + d)
+b = [f for f in glob.glob('build/compileSync/wasmJs/main/productionExecutable/optimized/*')] or glob.glob('build/compileSync/wasmJs/main/productionExecutable/kotlin/*')
+sk = [f for f in glob.glob('build/**/skiko.*', recursive=True) if re.search(r'skiko\.(mjs|wasm)$', f)]
+un = {}
+for f in glob.glob('build/compileSync/wasmJs/main/productionExecutable/kotlin/*') + b + sk:
+    if f.endswith(('.mjs', '.wasm')) and '.map' not in f: un[os.path.basename(f)] = f
+print({k: (v, os.path.getsize(v)) for k, v in un.items()})
+for n, f in un.items():
+    if n.endswith('.wasm'): shutil.copy(f, P + 'app/' + n); continue
+    t = open(f).read()
+    t = re.sub(r"(['\"])\./([\w.-]+)\.mjs\1", r"\1./\2.js\1", t)
+    # Los binarios ya bajaron con su barra de avance: se usan esos
+    t = re.sub(r"WebAssembly\.instantiateStreaming\(\s*fetch\(\s*new URL\(\s*(['\"])\./([\w.-]+\.wasm)\1\s*,\s*import\.meta\.url\)\.href\)\s*,", r"WebAssembly.instantiate(globalThis.WASM['\2'],", t)
+    t = re.sub(r"WebAssembly\.instantiateStreaming\(\s*fetch\(\s*new URL\(\s*(['\"])\./([\w.-]+\.wasm)\1\s*,\s*import\.meta\.url\)\s*\)\s*,", r"WebAssembly.instantiate(globalThis.WASM['\2'],", t)
+    open(P + 'app/' + n.replace('.mjs', '.js'), 'w').write(t); print(n, 'instantiate' in t, 'instantiateStreaming' in t)
+R = A + 'res/font/'
+for n, f, ws in (('geist', 'geist.ttf', (400, 500, 600, 700)), ('mono', 'geist_mono.ttf', (400, 500, 600))):
+    for w in ws:
+        x = instancer.instantiateVariableFont(ttLib.TTFont(R + f), {'wght': w}); x.save(f'{P}letras/{n}-{w}.ttf')
+shutil.copy(R + 'instrument_serif.ttf', P + 'letras/serif-400.ttf'); shutil.copy(R + 'instrument_serif_italic.ttf', P + 'letras/serif-i-400.ttf')
+W = A + 'assets/www/'
+for f in ('app.min.js', 'anden.min.css', 'migrar.js'): shutil.copy(W + f, P + 'motor/' + f)
+shutil.copy(R + 'geist.ttf', P + 'motor/geist.ttf'); shutil.copy(R + 'geist_mono.ttf', P + 'motor/geist_mono.ttf'); shutil.copy(R + 'instrument_serif.ttf', P + 'motor/instrument_serif.ttf'); shutil.copy(R + 'instrument_serif_italic.ttf', P + 'motor/instrument_serif_italic.ttf')
+open(P + 'motor/fonts.css', 'w').write(open(W + 'fonts.css').read().replace('/res/font/', ''))
+h = open(W + 'index.html').read()
+h = h.replace('<meta charset="UTF-8">', '<meta charset="UTF-8">\n<script>parent.vivo.preparar(window)</script>', 1); assert 'vivo.preparar' in h
+h = h.replace('upgrade-insecure-requests', '')
+open(P + 'motor/index.html', 'w').write(h)
+shutil.copytree('pagina', P, dirs_exist_ok=True)
+T = [(p, os.path.getsize(P + p)) for p in ['app/' + n for n in un if n.endswith('.wasm')] + ['letras/' + n for n in sorted(os.listdir(P + 'letras'))] + ['datos.json']]
+t = open(P + 'index.html').read(); assert '/*TAMANOS*/' in t
+open(P + 'index.html', 'w').write(t.replace('/*TAMANOS*/', 'const TAMANOS=' + repr([list(x) for x in T]).replace("'", '"') + ';'))
+print(sum(os.path.getsize(os.path.join(d, f)) for d, _, fs in os.walk(P) for f in fs) / 1e6, 'MB')

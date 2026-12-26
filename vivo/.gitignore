@@ -2,3 +2,7 @@ gen/
 build/
 .gradle/
 kotlin-js-store/
+pub/
+salida/
+node_modules/
+pagina/datos.json

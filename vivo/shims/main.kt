@@ -86,7 +86,7 @@ object Letras {
         for (i in 0 until l) { val v = letraDato(n, i); b[i * 4] = v.toByte(); b[i * 4 + 1] = (v shr 8).toByte(); b[i * 4 + 2] = (v shr 16).toByte(); b[i * 4 + 3] = (v shr 24).toByte() }; return b }
     private fun una(n: String, w: Int, e: FontStyle = FontStyle.Normal) = androidx.compose.ui.text.platform.Font(n, datos(n), FontWeight(w), e)
     fun familia(n: String, vararg w: Int) = FontFamily(w.map { una("$n-$it", it) })
-    fun serif() = FontFamily(una("serif", 400), una("serif-i", 400, FontStyle.Italic))
+    fun serif() = FontFamily(una("serif-400", 400), una("serif-i-400", 400, FontStyle.Italic))
 }
 
 // ---------- Piezas ----------
@@ -371,3 +371,5 @@ fun main() {
         } }
     }
 }
+@JsExport fun appModo(m: String) = ACC.modo(m)
+@JsExport fun appColor(c: String) { if (c == "Nord") { Est.nordOk = true }; ACC.color(c) }

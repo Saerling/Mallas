@@ -1,4 +1,5 @@
 name: App en vivo
+# Compila la interfaz de la app para el navegador y arma con ella la página donde se opina. No publica ni cambia la app.
 on:
   push: { branches: [main], paths: ['vivo/**', '.github/workflows/vivo.yml'] }
   workflow_dispatch:
@@ -13,8 +14,25 @@ jobs:
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.10.2' }
-      - run: |
-          cd vivo && python3 prep.py
-          R=0; gradle compileProductionExecutableKotlinWasmJsOptimize wasmJsProcessResources --console=plain > ../g.txt 2>&1 || R=$?
+      - uses: actions/cache@v4
+        with: { path: vivo/pagina/datos.json, key: "datos-${{ hashFiles('vivo/datos.py') }}" }
+      - run: cd vivo && if [ ! -f pagina/datos.json ]; then python3 datos.py; fi
+      - run: cd vivo && python3 prep.py
+      - id: c
+        uses: actions/cache@v4
+        with: { path: vivo/build, key: "wasm-${{ hashFiles('vivo/gen/**', 'vivo/shims/**', 'vivo/build.gradle.kts') }}" }
+      - if: steps.c.outputs.cache-hit != 'true'
+        run: |
+          cd vivo; R=0; gradle compileProductionExecutableKotlinWasmJsOptimize wasmJsProcessResources --console=plain > ../g.txt 2>&1 || R=$?
           grep -vE "^w: |UP-TO-DATE|NO-SOURCE" ../g.txt | tail -150 || true; exit $R
-      - run: cd vivo/build && find . -name "*.wasm" -o -name "*.mjs" | xargs ls -la
+      - run: cd vivo && pip install -q fonttools && python3 arma.py
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: |
+          cd vivo && npm i --no-save playwright@1.49.0 >/dev/null 2>&1; (cd pub && python3 -m http.server 8124 >/dev/null 2>&1 &); sleep 2
+          timeout 900 node prueba.mjs || true
+      - if: always()
+        run: |
+          mkdir -p s && cp -r vivo/pub vivo/salida s/ || true; cd s && git init -q -b vivo-pagina && git add -A
+          git -c user.name="github-actions" -c user.email="github-actions@users.noreply.github.com" commit -qm "App en vivo"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" vivo-pagina
