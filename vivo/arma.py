@@ -14,10 +14,11 @@ print({k: (v, os.path.getsize(v)) for k, v in un.items()})
 for n, f in un.items():
     if n.endswith('.wasm'): shutil.copy(f, P + 'app/' + n); continue
     t = open(f).read()
-    t = re.sub(r"(['\"])\./([\w.-]+)\.mjs\1", r"\1./\2.js\1", t)
+    t = re.sub(r"((?:from|import)\s*\(?\s*['\"])\./([\w.-]+)\.mjs", r"\1./\2.js", t)
     # Los binarios ya bajaron con su barra de avance: se usan esos
     t = re.sub(r"WebAssembly\.instantiateStreaming\(\s*fetch\(\s*new URL\(\s*(['\"])\./([\w.-]+\.wasm)\1\s*,\s*import\.meta\.url\)\.href\)\s*,", r"WebAssembly.instantiate(globalThis.WASM['\2'],", t)
     t = re.sub(r"WebAssembly\.instantiateStreaming\(\s*fetch\(\s*new URL\(\s*(['\"])\./([\w.-]+\.wasm)\1\s*,\s*import\.meta\.url\)\s*\)\s*,", r"WebAssembly.instantiate(globalThis.WASM['\2'],", t)
+    if n == 'skiko.mjs': assert 'var wasmBinary;' in t; t = t.replace('var wasmBinary;', "var wasmBinary=globalThis.WASM['skiko.wasm'];", 1)
     open(P + 'app/' + n.replace('.mjs', '.js'), 'w').write(t); print(n, 'instantiate' in t, 'instantiateStreaming' in t)
 R = A + 'res/font/'
 for n, f, ws in (('geist', 'geist.ttf', (400, 500, 600, 700)), ('mono', 'geist_mono.ttf', (400, 500, 600))):
