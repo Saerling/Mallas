@@ -18,6 +18,8 @@ for n, f in un.items():
     # Los binarios ya bajaron con su barra de avance: se usan esos
     t = re.sub(r"WebAssembly\.instantiateStreaming\(\s*fetch\(\s*new URL\(\s*(['\"])\./([\w.-]+\.wasm)\1\s*,\s*import\.meta\.url\)\.href\)\s*,", r"WebAssembly.instantiate(globalThis.WASM['\2'],", t)
     t = re.sub(r"WebAssembly\.instantiateStreaming\(\s*fetch\(\s*new URL\(\s*(['\"])\./([\w.-]+\.wasm)\1\s*,\s*import\.meta\.url\)\s*\)\s*,", r"WebAssembly.instantiate(globalThis.WASM['\2'],", t)
+    if n == 'mallas.uninstantiated.mjs':   # con el celular achicado, el dedo llegaba corrido: se mide en la escala de la pantalla
+        for e in 'XY': k = '(_this) => _this.client' + e; assert k in t, k; t = t.replace(k, f"(_this) => globalThis.dedo(_this.client{e}, '{e}')")
     if n == 'skiko.mjs': assert 'var wasmBinary;' in t; t = t.replace('var wasmBinary;', "var wasmBinary=globalThis.WASM['skiko.wasm'];", 1)
     open(P + 'app/' + n.replace('.mjs', '.js'), 'w').write(t); print(n, 'instantiate' in t, 'instantiateStreaming' in t)
 R = A + 'res/font/'

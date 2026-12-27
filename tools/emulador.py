@@ -99,7 +99,8 @@ if esperar(r'Qu[ée] estudias', 25):
         rafaga('b06-ab', ['input', 'keyevent', '0'], [0.3, 0.9, 1.5, 2.1, 2.7, 3.3])
         open(f'{OUT}/recorrido-ab.txt', 'w').write('\n'.join(t for t, _ in nodos()))
         if tocar(r'Opci[óo]n A'): time.sleep(0.35); subprocess.run(f'adb exec-out screencap -p > {OUT}/b07-elegida-a.png', shell=True)
-        time.sleep(0.6); foto('b08-paso3')
+        time.sleep(1.5); print('elegir A no salta el paso:', bool(buscar(r'Recorrido, paso 2')))
+        tocar(r'^Siguiente'); time.sleep(1.2); foto('b08-paso3')
         for n in ['b09-paso4', 'b10-paso5', 'b11-paso6']:
             tocar(r'^Siguiente'); time.sleep(1.2); foto(n)
         tocar(r'^Empezar'); time.sleep(1.5)
@@ -125,7 +126,7 @@ if esperar(r'Qu[ée] estudias', 25):
     asegurar(); esperar(r'(^|\| )Ajustes( \|)?\s*$', 6); tocar(r'(^|\| )Ajustes( \|)?\s*$'); time.sleep(1.5)
     sh('shell', 'input', 'swipe', '700', '1700', '700', '500', '400'); time.sleep(1.2)
     esperar(r'Al mantener presionado', 6); foto('b14-ajustes-presion')
-    tocar(r'B · Tarjeta flotante'); time.sleep(1); foto('b15-ajustes-b')
+    tocar(r'B · En una hoja'); time.sleep(1); foto('b15-ajustes-b')
     if tocar(r'Ver recorrido otra vez'): time.sleep(2.5); foto('b16-recorrido-otra-vez'); tocar(r'^Saltar'); time.sleep(1.2)
     atras_si_hace_falta()
 else: print('no apareció la bienvenida nativa')
@@ -220,8 +221,10 @@ for i, tab in enumerate(['Promedio', 'Programa', 'Libre', 'Horario', 'Info']):
         if tocar(r'^Nota|\| Nota'): sh('shell', 'input', 'text', '4.2'); time.sleep(1.5)
         sh('shell', 'input', 'keyevent', '4'); foto('08c-promedio-nota')
     if tab == 'Libre':
-        time.sleep(4)
-        if tocar(r'cr[ée]ditos|C[óo]digo'): time.sleep(2); foto('10b-libre-cupos'); sh('shell', 'input', 'keyevent', '4'); time.sleep(1)
+        # Los cupos reales: se baja hasta la lista y se deja que el SIA conteste
+        time.sleep(4); sh('shell', 'input', 'swipe', '540', '1700', '540', '700', '500'); time.sleep(45); foto('10a-libre-cupos')
+        open(f'{OUT}/libre-cupos.txt', 'w').write('\n'.join(t for t, _ in nodos()))
+        if tocar(r'cr[ée]ditos|C[óo]digo'): time.sleep(2.5); foto('10b-libre-cupos'); sh('shell', 'input', 'keyevent', '4'); time.sleep(1)
     if tab == 'Horario':
         if tocar(r'Buscar|A[ñn]adir materia'): sh('shell', 'input', 'text', 'calculo'); time.sleep(2); foto('11b-horario-buscar'); sh('shell', 'input', 'keyevent', '4'); time.sleep(1)
         for _ in range(3):

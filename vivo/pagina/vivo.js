@@ -5,6 +5,8 @@ const $ = i => document.getElementById(i), VERSION = '0.1.125', ARRIBA = 34, ABA
 const vivo = window.vivo = { app: null, listo: false, prefs: {}, disco: {}, sesion: {}, sinRed: false, datos: {}, cssApp: '', letras: {}, respuestas: [], reintento: null };
 const marco = $('motor'), cola = f => queueMicrotask(() => { try { f(); } catch (e) { console.error('recado', e); } }), espera = ms => new Promise(r => setTimeout(r, ms));
 
+globalThis.dedo = (v, e) => { const l = $('lienzo'), r = l.getBoundingClientRect(), o = e === 'X' ? r.left : r.top; return o + (v - o) * (l.offsetWidth / r.width || 1); };
+
 /* ---------- De la app hacia la página-motor ---------- */
 vivo.js = c => cola(() => vivo.correr(c, () => vivo.js(c)));
 vivo.correr = (c, otra) => { const d = marco.contentDocument; if (!d || !d.head) return; vivo.reintento = otra || null; const s = d.createElement('script'); s.textContent = 'try{' + c + '}catch(e){if(e!=="espera")console.error(e)}'; d.head.append(s); s.remove(); };
