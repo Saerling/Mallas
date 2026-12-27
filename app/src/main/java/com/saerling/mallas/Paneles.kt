@@ -178,9 +178,10 @@ private val SUBE = spring<Float>(dampingRatio = 0.86f, stiffness = 380f)
  * Se baja con el dedo desde cualquier parte (si lo de adentro está arriba del todo), tocando fuera o con atrás.
  */
 @Composable
-fun HojaAbajo(visible: Boolean, pal: Pal, onCerrar: () -> Unit, content: @Composable () -> Unit) {
+fun HojaAbajo(visible: Boolean, pal: Pal, onCerrar: () -> Unit, sc: androidx.compose.foundation.ScrollState = rememberScrollState(), content: @Composable () -> Unit) {
     val scope = rememberCoroutineScope()
     val sube = remember { Animatable(0f) }
+    LaunchedEffect(visible) { if (visible) sc.scrollTo(0) }
     val baja = remember { Animatable(0f) }      // cuánto la llevas bajada con el dedo
     val atras = remember { Animatable(0f) }
     var montada by remember { mutableStateOf(false) }
@@ -248,7 +249,7 @@ fun HojaAbajo(visible: Boolean, pal: Pal, onCerrar: () -> Unit, content: @Compos
             .sombra(FORMA_ABAJO).clip(FORMA_ABAJO).background(pal.sheet).filoDock(FORMA_ABAJO, pal)) {
             Column {
                 Box(Modifier.fillMaxWidth().padding(top = 10.dp).height(4.dp), contentAlignment = Alignment.Center) { Box(Modifier.size(38.dp, 4.dp).clip(RoundedCornerShape(2.dp)).background(pal.text.copy(alpha = .26f))) }
-                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).then(if (Est.reducido) Modifier else Modifier.animateContentSize(spring(dampingRatio = .9f, stiffness = 420f)))
+                Column(Modifier.weight(1f, fill = false).verticalScroll(sc).then(if (Est.reducido) Modifier else Modifier.animateContentSize(spring(dampingRatio = .9f, stiffness = 420f)))
                     .padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 18.dp)) { content() }
                 Spacer(Modifier.height(abajo + 48.dp))
             }

@@ -303,7 +303,7 @@ class MainActivity : ComponentActivity() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 // Mientras cambia de malla, atrás no cierra la app
-                if (Est.recargando) return
+                if (Est.recargando || Elegir.elegida != null) return
                 if (Est.drawer) { Est.drawer = false; return }
                 if (Est.respaldo) { Est.respaldo = false; return }
                 if (Est.anuncio) { if (Est.anuncioEstado != "mostrando") acciones.anuncioNo(); return }

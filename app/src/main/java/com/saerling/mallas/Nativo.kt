@@ -697,6 +697,8 @@ fun relaciones(m: Malla, id: String?): Rel {
 @Composable
 fun Cuadricula(m: Malla, pal: Pal, rel: Rel, a: Acciones, vs: ScrollState, irA: String? = null) {
     val hs = rememberScrollState()
+    var deQuien by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(m.prog) }     // otra carrera empieza en su primer semestre
+    LaunchedEffect(m.prog) { if (deQuien != m.prog) { deQuien = m.prog; hs.scrollTo(0) } }
     val coords = remember { HashMap<String, LayoutCoordinates>() }
     val cajas = remember { HashMap<String, Rect>() }
     var raiz by remember { mutableStateOf<LayoutCoordinates?>(null) }
@@ -1431,7 +1433,7 @@ fun Apariencia(pal: Pal, a: Acciones) {
         ops.forEach { (id, t) ->
             val on = id == sel
             val col by animateColorAsState(if (on) pal.inkOn else pal.dim, tween(200, easing = SALIDA), label = "segt")
-            Box(Modifier.weight(1f).heightIn(min = 44.dp).clip(CircleShape)
+            Box(Modifier.weight(1f).heightIn(min = 48.dp).clip(CircleShape)
                 .semantics { role = Role.RadioButton; selected = on }.toque(id) { if (id != sel) Tacto.tic(); onSel(id) }, contentAlignment = Alignment.Center) {
                 if (serif) TS(t, 20, col, max = 1) else T(t, ts(14, if (on) 600 else 500, col), max = 1)
             }

@@ -858,7 +858,7 @@
       var c = H.classList.contains('fxo-cmdk'); if (!c) H.classList.add('fxo-cmdk');
       try { if (window.fxCmd) fxCmd(true); } finally { if (!c) H.classList.remove('fxo-cmdk'); }
     },
-    comando: function (i) { var x = CMD[i]; if (!x) return; if (window.gtag) gtag('event', 'fx_comando', { grupo: x.g }); if (/novedades/.test(x.t)) nvManual = true; setTimeout(x.run, 30); },
+    comando: function (i) { var x = CMD[i]; if (!x) return; if (window.gtag) gtag('event', 'fx_comando', { grupo: x.g }); if (/d[ií]a\/noche/.test(x.t)) { mallasNativo.ajuste('tema'); return; } if (/novedades/.test(x.t)) nvManual = true; setTimeout(x.run, 30); },
     // Cambiar de carrera desde la hoja: una, o las dos de la doble titulación (principal y segunda)
     cambiar: function (k, s) {
       var P = window.PROG; if (!P || !k) return;

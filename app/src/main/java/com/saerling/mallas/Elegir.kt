@@ -65,6 +65,8 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -103,6 +105,7 @@ object Elegir {
     var q by mutableStateOf("")
     var n by mutableIntStateOf(0); var bn by mutableIntStateOf(0)   // cuántas veces se abrió: cada vez empieza limpia
     /** Cómo se dibuja la pantalla mientras cambia: 0 = en su sitio, 1 = ya salió (se lee al dibujar, no recompone). */
+    var vino = false                               // la página ya empezó a traerla
     var llega by mutableStateOf(false)            // la malla nueva ya está entrando
     /** Entre que se cierra la hoja y queda la malla nueva: el encabezado de paso manda. */
     val pasa get() = elegida != null && !abierta && Est.tab == "malla"
@@ -148,7 +151,7 @@ fun Modifier.cambioDeMalla(): Modifier = drawWithContent {
 private fun Encabezado(pal: Pal, viejo: String, nuevo: String, visible: Boolean) {
     AnimatedVisibility(visible, enter = fadeIn(tween(1)), exit = fadeOut(tween(160))) {
         var nombre by remember { mutableStateOf(viejo) }; LaunchedEffect(nuevo) { if (nuevo != "") { delay(120); nombre = nuevo } }
-        Row(Modifier.padding(top = Est.top + 12.dp).padding(horizontal = 20.dp).fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.clearAndSetSemantics { }.padding(top = Est.top + 12.dp).padding(horizontal = 20.dp).fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).drawBehind { drawRect(Verde.A); drawImage(Luz.verde, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()), alpha = .75f) }, contentAlignment = Alignment.Center) { SignoVivo(Color.White, 27.dp, false) }
             Spacer(Modifier.width(12.dp))
             androidx.compose.animation.AnimatedContent(nombre, Modifier.weight(1f), transitionSpec = { if (Est.reducido) fadeIn(tween(1)) togetherWithX fadeOut(tween(1)) else
@@ -186,18 +189,19 @@ fun ElegirCapa(pal: Pal, a: Acciones) {
     fun elegir(k: String, s: String?) {
         if (Elegir.elegida != null) return
         if (k == Elegir.actual && (if (s == null) Elegir.doble == null else Elegir.doble == (k to s))) { Tacto.tic(); Elegir.cierra(); return }
-        Tacto.confirmar(); Elegir.llega = false; Elegir.elegida = k; val vez = Elegir.n
+        Tacto.confirmar(); Elegir.llega = false; Elegir.vino = false; Elegir.elegida = k; val vez = Elegir.n
         sc.launch {
             delay(if (Est.reducido) 0 else 360); Elegir.abierta = false; delay(if (Est.reducido) 0 else 120)
             if (Elegir.elegida != k || Elegir.n != vez) return@launch
             Elegir.lado = 1f; Elegir.fuera.va(1f, tween(240, easing = FastOutLinearInEasing))
             a.js("window.mallasNativo && mallasNativo.cambiar(${JSONObject.quote(k)}, ${JSONObject.quote(s ?: "")})")
             // Si la página no contesta, la pantalla vuelve como estaba
-            delay(9000); if (Elegir.elegida == k && Elegir.n == vez && !Est.recargando) { Elegir.elegida = null; Elegir.fuera.va(0f, tween(240)) }
+            delay(3500); if (Elegir.elegida == k && Elegir.n == vez && !Elegir.vino) { Est.aviso = "No pude cambiar de malla" to "Vuelve a intentarlo"; Est.avisoN++; Elegir.elegida = null; Elegir.fuera.va(0f, tween(240)) }
         }
     }
     // La malla nueva llegó: entra por el otro lado y el encabezado de paso se retira
     LaunchedEffect(Est.recargando) {
+        if (Est.recargando) Elegir.vino = true
         if (Est.recargando || Elegir.elegida == null) return@LaunchedEffect
         delay(if (Est.reducido) 0 else 380); Elegir.actual = Elegir.elegida ?: return@LaunchedEffect
         DESPLAZAMIENTOS.values.forEach { it.scrollTo(0) }
@@ -234,7 +238,8 @@ private fun CarreraHoja(pal: Pal, a: Acciones, ir: (String, String?) -> Unit) {
     }
     val corto = { k: String? -> Elegir.carreras.firstOrNull { it.k == k }?.corto ?: "" }
     LaunchedEffect(Elegir.n) { if (Elegir.abierta && modo == "doble") { pide(); if (s != null) lista = false } }
-    HojaAbajo(Elegir.abierta, pal, { if (Elegir.elegida == null) Elegir.cierra() }) {
+    val sc = remember(Elegir.n) { androidx.compose.foundation.ScrollState(0) }; LaunchedEffect(lista, modo) { sc.scrollTo(0) }
+    HojaAbajo(Elegir.abierta, pal, { if (Elegir.elegida == null) Elegir.cierra() }, sc) {
         val conDos = modo == "doble" && !lista && p != null && s != null
         Eyebrow(if (conDos) "Doble titulación" else "Tu carrera", pal.faint); Spacer(Modifier.height(4.dp))
         if (conDos) TS("${corto(p)} y *${corto(s)}*", 32, pal.text, max = 2) else TS("¿A cuál te *pasas*?", 32, pal.text)
@@ -344,11 +349,12 @@ private fun LupaEstira(pal: Pal, a: Acciones) {
     val d = LocalDensity.current.density
     val l = remember(q, Elegir.hallazgos) { val t = sinTildes(q.trim()); if (t.isEmpty()) Elegir.hallazgos.filter { it.g != "Materias" } else Elegir.hallazgos.filter { sinTildes(it.t + " " + it.sub + " " + it.k).contains(t) }.take(60) }
     fun corre(h: Hallazgo) { if (!Elegir.busca) return; Tacto.tic(); Elegir.cierra(); if (h.t.startsWith("Importar un respaldo")) a.importarRespaldo() else a.js("window.mallasNativo && mallasNativo.comando(${h.i})") }
-    BoxWithConstraints(Modifier.fillMaxSize()) {
+    BoxWithConstraints(Modifier.fillMaxSize().semantics { paneTitle = "Buscar" }) {
         val W = constraints.maxWidth; val H = constraints.maxHeight
-        val alto0 = remember(Elegir.bn) { H }                                   // sin teclado
-        val caja = remember(Elegir.bn) { Guia.r["lupa"]?.takeIf { it.width > 1f && it.right <= W + 1f && it.bottom <= H + 1f } ?: Rect(W - 76f * d, H - 80f * d, W - 12f * d, H - 16f * d) }
-        val der = W - caja.right; val piso = if (H < alto0) 10f * d else alto0 - caja.bottom
+        val alto0 = remember(Elegir.bn, W) { H }                                   // sin teclado
+        val caja = remember(Elegir.bn, W) { Guia.r["lupa"]?.takeIf { it.width > 1f && it.right <= W + 1f && it.bottom <= H + 1f } ?: Rect(W - 76f * d, H - 80f * d, W - 12f * d, H - 16f * d) }
+        val der = (W - caja.right).coerceIn(8f * d, max(8f * d, (W - 300f * d) / 2f)); val dx = W - der   // al girar, la caja guardada puede ser la de antes
+         val piso = if (H < alto0) 10f * d else alto0 - caja.bottom
         // Al salir o irse el teclado, el campo sube o baja con él en vez de saltar
         val salto = remember { mutableFloatStateOf(0f) }; val antes = remember { floatArrayOf(H - piso) }
         if (antes[0] != H - piso) { if (!Est.reducido) salto.floatValue += antes[0] - (H - piso); antes[0] = H - piso }
@@ -363,9 +369,9 @@ private fun LupaEstira(pal: Pal, a: Acciones) {
             Column(Modifier.heightIn(max = min(alto0 / d * .58f, max(96f, lugar)).dp).verticalScroll(sc).padding(10.dp)) { Filas(l, q, pal, { i -> fila(f.value, if (q.isEmpty()) max(0, 9 - i) else 0, 640f) }) { corre(it) } }
         }
         // La lupa: el mismo círculo, que se estira hacia la izquierda hasta ser el campo
-        Row(Modifier.offset { val an = mezcla(caja.width, W - 2f * der, v.value); IntOffset((caja.right - an).roundToInt(), (H - piso - caja.height + salto.floatValue).roundToInt()) }.anchoDe { mezcla(caja.width, W - 2f * der, v.value) }.height((caja.height / d).dp).sombra(CircleShape).clip(CircleShape).background(pal.dock).filoDock(CircleShape, pal).pointerInput(Unit) { detectTapGestures { } }, verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.offset { val an = mezcla(caja.width, W - 2f * der, v.value); IntOffset((dx - an).roundToInt(), (H - piso - caja.height + salto.floatValue).roundToInt()) }.anchoDe { mezcla(caja.width, W - 2f * der, v.value) }.height((caja.height / d).dp).sombra(CircleShape).clip(CircleShape).background(pal.dock).filoDock(CircleShape, pal).pointerInput(Unit) { detectTapGestures { } }, verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size((caja.width / d).dp), contentAlignment = Alignment.Center) { Ico(P.buscar, pal.text, 23.dp, 2f) }
-            CampoBusca(q, pal, foco, Modifier.weight(1f).graphicsLayer { alpha = ((v.value - .45f) / .4f).coerceIn(0f, 1f) }, { l.firstOrNull()?.let { corre(it) } }) { Elegir.q = it }
+            CampoBusca(q, pal, foco, Modifier.weight(1f).graphicsLayer { alpha = ((v.value - .45f) / .4f).coerceIn(0f, 1f) }, { if (q.isNotBlank()) l.firstOrNull()?.let { corre(it) } }) { Elegir.q = it }
             Box(Modifier.graphicsLayer { val t = ((v.value - .6f) / .4f).coerceIn(0f, 1f); alpha = t; rotationZ = (1f - t) * -90f }.size(48.dp).clip(CircleShape).semantics { contentDescription = if (q.isEmpty()) "Cerrar la búsqueda" else "Borrar"; role = Role.Button }.toque("x") { if (q.isNotEmpty()) Elegir.q = "" else Elegir.cierra() }, contentAlignment = Alignment.Center) { Ico(P.cerrar, pal.text, 18.dp, 2f) }
         }
     }

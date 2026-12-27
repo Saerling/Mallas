@@ -263,6 +263,10 @@ tocar(r'\| Buscar'); time.sleep(1); foto('15-buscar')
 # La lupa que se estira, con el teclado de verdad: el campo debe quedar encima
 sh('shell', 'input', 'text', 'calculo'); time.sleep(1.2); foto('15b-buscar-calculo'); print('la búsqueda halla materias:', bool(buscar(r'C[áa]lculo Integral')))
 tocar(r'C[áa]lculo Integral'); time.sleep(1.5); foto('15c-buscar-va'); atras_si_hace_falta(); time.sleep(1)
+# Girar con la búsqueda abierta, ida y vuelta: ni se cae ni se sale
+asegurar(); tocar(r'\| Buscar'); time.sleep(1); sh('shell', 'settings', 'put', 'system', 'accelerometer_rotation', '0')
+for i, r in enumerate(['1', '0']): sh('shell', 'settings', 'put', 'system', 'user_rotation', r); time.sleep(2.5); foto('15d-gira-%d' % i)
+print('la búsqueda sigue viva al girar:', bool(buscar(r'Cerrar la b[úu]squeda|Borrar'))); atras_si_hace_falta(); time.sleep(1)
 # Cambiar de carrera en la hoja: una, y la doble con «Tu camino»
 asegurar(); tocar(r'\| Malla$'); time.sleep(1); sh('shell', 'input', 'swipe', '540', '700', '540', '1900', '300'); time.sleep(1)
 if tocar(r'Carrera: '):

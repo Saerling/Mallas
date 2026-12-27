@@ -38,6 +38,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -82,7 +83,9 @@ fun Rueda(valor: String, style: TextStyle, modifier: Modifier = Modifier) {
     val num = numeroDe(valor)
     val ant = remember { doubleArrayOf(num) }
     val sube = remember(valor) { val s = num >= ant[0]; ant[0] = num; s }
-    Row(modifier.clearAndSetSemantics { contentDescription = valor }) {
+    // La línea base es fija: si saliera de una cifra a medio rodar, el número entero quedaría caído
+    val tm = androidx.compose.ui.text.rememberTextMeasurer(); val base = remember(style) { tm.measure("0", style, maxLines = 1).firstBaseline.toInt() }
+    Row(modifier.layout { m, c -> val p = m.measure(c); layout(p.width, p.height, mapOf(androidx.compose.ui.layout.FirstBaseline to base, androidx.compose.ui.layout.LastBaseline to base)) { p.place(0, 0) } }.clearAndSetSemantics { contentDescription = valor }) {
         val n = valor.length
         valor.forEachIndexed { i, ch ->
             // Cada cifra se reconoce por su lugar desde la derecha (unidades, decenas…), así 9,8 → 10,1 rueda donde debe
