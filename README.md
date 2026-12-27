@@ -11,7 +11,7 @@ Es la misma malla interactiva del lab de Mallas, con las mismas pestañas en el 
 1. **Malla:** la malla por semestre, con el estado de cada materia, planificar y buscar.
 2. **Promedio:** la calculadora histórica de PAPA y PAPI.
 3. **Programa:** el programa por agrupaciones, con grupos, cupos y horarios del SIA.
-4. **Libre:** libre elección con los grupos del SIA.
+4. **Libre:** libre elección con los créditos y los cupos de cada materia, y sus grupos del SIA.
 5. **Horario:** el horario semanal con planes A, B y C y choques.
 6. **Info:** información, calendario académico, trámites y contactos.
 

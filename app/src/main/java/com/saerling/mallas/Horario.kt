@@ -480,7 +480,7 @@ fun PantallaLibre(m: Malla, a: Acciones) {
             if (!l.cargando && l.items.isEmpty() && l.estado.isNotBlank() && !l.estado.contains("⚠"))
                 T(if (l.q.isNotBlank() || l.ocultar) "Sin resultados para ese filtro." else "El SIA no tiene asignaturas en este filtro.", ts(14, 400, pal.dim), Modifier.padding(horizontal = 4.dp))
             if (l.items.isNotEmpty()) Tarjeta2(pal) {
-                // Los cupos se le piden al SIA de a una materia y solo de las que tienes a la vista: se avisa cuáles son al dejar de mover la lista
+                // Los cupos se le piden al SIA de a una materia y solo de las que tienes a la vista: se avisa cuáles son al dejar de mover la lista. Al terminar «Actualizar» se avisa otra vez
                 val filas = remember { HashMap<String, LayoutCoordinates>() }
                 val alto = LocalView.current.height
                 LaunchedEffect(l.items.map { it.codigo }, l.fuente, l.cargando) {
