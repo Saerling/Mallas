@@ -183,7 +183,7 @@
   function vestirVentana() {
     abiertas = abiertas.filter(function (x) { return x.classList.contains('active') || x.classList.contains('on'); });
     var vs = document.querySelectorAll('.modal-overlay.active, #fx-cmd.on'), v = vs[vs.length - 1]; if (!v || v === vestida) return; vestida = v; var yaEstaba = abiertas.indexOf(v) >= 0; if (!yaEstaba) abiertas.push(v); altoLibre = Math.max(altoLibre, innerHeight); var alto = altoLibre;
-    var c = v.querySelector('.modal-content, .fx-cmd-box'), mide = function () { if (c && v.classList.contains('modal-overlay')) v.classList.toggle('larga', v.classList.contains('larga') || c.scrollHeight > alto * .68); };
+    var c = v.querySelector('.modal-content, .fx-cmd-box'), mide = function () { if (c && v.classList.contains('modal-overlay') && !v.classList.contains('hoja')) v.classList.toggle('larga', v.classList.contains('larga') || c.scrollHeight > alto * .68); };
     v.classList.remove('larga'); if (window.mallasIconos) mallasIconos(v); mide();
     if (ventanaMO) ventanaMO.disconnect();
     ventanaMO = new MutationObserver(function (ms) {
@@ -191,7 +191,7 @@
       ms.forEach(function (m) { m.addedNodes.forEach(function (n) { if (n.isConnected && window.mallasIconos) mallasIconos(n); }); }); mide();
     });
     ventanaMO.observe(v, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
-    if (!yaEstaba && c && c.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (!yaEstaba && c && c.animate && !v.classList.contains('hoja') && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
       var b = c.getBoundingClientRect(), o = ultimoToque && Date.now() - ultimoToque.t < 1200 ? ultimoToque : { x: b.left + b.width / 2, y: b.bottom };
       c.style.transformOrigin = (o.x - b.left) + 'px ' + (o.y - b.top) + 'px';
       c.animate([{ transform: 'scale(.4)', opacity: 0 }, { opacity: 1, offset: .35 }, { transform: 'none', opacity: 1 }], { duration: 420, easing: 'cubic-bezier(.2,1.25,.35,1)' });
@@ -584,9 +584,10 @@
       var sel = $('libre-fuente'), qi = $('libre-q'), oc = $('libre-solo-prog');
       return { fuente: sel ? sel.value : '', fuentes: sel ? Array.prototype.map.call(sel.options, function (o) { return { v: o.value, t: o.textContent.trim() }; }) : [],
         q: qi ? qi.value : '', ocultar: !!(oc && oc.checked), estado: texto($('libre-status')), cargando: !libreData && texto($('libre-status')).indexOf('⚠') < 0, total: libreView.length,
-        items: libreView.slice(0, libLim).map(function (a, i) { return { i: i, codigo: String(a.codigo), nombre: a.nombre, cred: a.creditos == null ? '' : String(a.creditos), sin: !!a.sinProgramar }; }) };
+        items: libreView.slice(0, libLim).map(function (a, i) { return { i: i, codigo: String(a.codigo), nombre: a.nombre, cred: a.creditos == null ? '' : String(a.creditos), sin: !!a.sinProgramar, cup: a.sinProgramar || typeof libreCupo !== 'function' ? -1 : libreCupo(a.codigo) }; }) };
     } catch (e) { return null; }
   }
+  window.libreCuposAviso = function () { if (tabAct === 'libre') enviarEstado(); };
   // Info: la página arma sus tarjetas; la app las lee como bloques y cada toque se le pasa al elemento real
   var infoNid = 0;
   function nid(el) { if (!el.dataset.nid) el.dataset.nid = String(++infoNid); return el.dataset.nid; }
@@ -791,6 +792,8 @@
       ocultar: function (on) { var oc = $('libre-solo-prog'); if (oc) { oc.checked = !!on; libLim = 60; libreRender(true); } enviarEstado(); },
       mas: function () { libLim = Math.min(180, libLim + 60); enviarEstado(); },
       actualizar: function () { libreLoad(true); enviarEstado(); },
+      // Las materias que la lista nativa tiene a la vista: de esas se piden los cupos, de a una
+      visibles: function (cs) { if (typeof libreCuposVer === 'function') libreCuposVer(cs || []); },
       abrir: function (i, codigo) {
         var a = libreView[i];
         // Si la lista cambió entre el toque y este llamado, se busca por código

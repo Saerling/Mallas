@@ -255,14 +255,14 @@ object Est {
     var quietoHasta = 0L                                   // justo tras un cambio de malla: las tarjetas cambian sin tinta
     var colorUltimo = ""                                  // el color elegido la última vez, para abrir ya con él
     var reducido = false                                   // el sistema tiene las animaciones quitadas
-    var presionModo by mutableStateOf("B")                 // al mantener presionado: "A" = en la malla (como antes), "B" = tarjeta flotante
+    var presionModo by mutableStateOf("B")                 // al mantener presionado: "A" = en la malla, "B" = hoja que sube desde abajo
     var focoA by mutableStateOf<String?>(null)             // materia enfocada en la propia malla (modo A)
     var bienvenida by mutableStateOf(false)                // «¿Qué estudias?» de la primera vez
     var recorrido by mutableIntStateOf(-1)                 // paso del recorrido (-1 = no se muestra)
     var pista by mutableStateOf(true)                      // mostrar la pista de la Malla (hasta el primer toque largo)                    // cuántas veces empezó a cargar la página   // estado que se muestra antes de que la página confirme   // elegir materia en Promedio: (semestre, fila)
     /** Al recrear la pantalla no quedan hojas ni paneles abiertos de antes. */
     fun reiniciar() { drawer = false; menu = null; foco = null; capa = false; malla = null; upd = ""; picker = null; horDet = null; listo = false; respaldo = false; ancla = null; opt.clear(); anuncio = false; anuncioEstado = ""; recargando = false; focoA = null; recorrido = -1 }
-    /** Enfoca una materia como lo elegiste: en la malla (A) o en la tarjeta flotante (B). */
+    /** Enfoca una materia como lo elegiste: en la malla (A) o en la hoja (B). */
     fun enfocar(id: String?) { if (presionModo == "A") { foco = null; focoA = id } else { focoA = null; foco = id } }
 }
 
@@ -286,7 +286,7 @@ interface Acciones {
     fun pistaVista()
     /** Bienvenida: carga la carrera elegida (y la segunda, si es doble titulación). */
     fun elegirCarrera(k: String, segunda: String?)
-    /** Cómo se ve la presión larga: "A" en la malla, "B" tarjeta flotante. */
+    /** Cómo se ve la presión larga: "A" en la malla, "B" en una hoja. */
     fun presion(m: String)
     /** El recorrido terminó o se saltó. */
     fun recorridoListo()
@@ -804,7 +804,7 @@ fun Cuadricula(m: Malla, pal: Pal, rel: Rel, a: Acciones, vs: ScrollState, irA: 
                         val x1 = s.right; val y1 = s.center.y; val x2 = d.left; val y2 = d.center.y
                         val dx = max(50f, abs(x2 - x1) * 0.45f)
                         if (enFoco) {
-                            // Siempre desde la materia: hacia atrás a su requisito, hacia adelante a lo que abre (como la tarjeta flotante).
+                            // Siempre desde la materia: hacia atrás a su requisito, hacia adelante a lo que abre (como en la hoja).
                             // Entre columnas vecinas el hueco es de 12 dp: la línea baja por el medio del hueco con codos redondeados
                             // (como un mapa de metro) en vez de una curva que se esconde detrás de las tarjetas.
                             val vecina = x2 > x1 && abs((colDe[if (esIn) rid else t.id] ?: fc) - fc) == 1
@@ -1171,8 +1171,8 @@ fun HojaFoco(pal: Pal, a: Acciones) {
     var ultimo by remember { mutableStateOf<Mat?>(null) }
     if (mt != null) ultimo = mt
     val mostrar = ultimo
-    // Como la tarjeta de vista previa del iPhone al abrir los AirPods: flota abajo, con la vista de conexiones dentro
-    HojaBase(mt != null, pal, { Est.foco = null }) {
+    // Sube desde abajo, de borde a borde, y se baja con el dedo
+    HojaAbajo(mt != null, pal, { Est.foco = null }) {
         if (mostrar != null && m != null && rel != null) {
             Box(Modifier.fillMaxWidth()) {
                 Column(Modifier.fillMaxWidth().padding(end = 56.dp)) {

@@ -24,7 +24,7 @@ const G = [
   ['bloqueada', 'Tocar una materia bloqueada', async () => { await T('malla', 300); J('mallasNativo.tocar("TQ")'); }],
   ['connota', 'Tocar una materia con nota', async () => { await T('malla', 300); J('mallasNativo.tocar("CD")'); }],
   ['menu', 'Menú de una materia', async () => { await T('malla', 300); J('mallasNativo.menu("CVV")'); }, 'CVV'],
-  ['conexiones', 'Conexiones, tarjeta flotante', async () => { await T('malla', 300); A('foco', 'CVV'); }],
+  ['conexiones', 'Conexiones, hoja', async () => { await T('malla', 300); A('foco', 'CVV'); }],
   ['conexionesA', 'Conexiones, en la malla', async () => { await T('malla', 300); A('focoA', 'CVV'); }],
   ['plan', 'Planificar', async () => { await T('malla'); J('window.ttHide&&ttHide();MallaPlan.toggle()'); vivo.deshacer = () => J('MallaPlan.on&&MallaPlan.toggle()'); }],
   ['planmenu', 'Planificar, menú de una materia', async () => { await T('malla'); J('window.ttHide&&ttHide();MallaPlan.toggle()'); vivo.deshacer = () => J('closeMateriaMenu();MallaPlan.on&&MallaPlan.toggle()'); await E(700); J('(function(){var b=document.querySelector(\'.materia[data-id="CVV"] .dots-btn\');b.scrollIntoView({block:"center",inline:"center"});setTimeout(function(){b.click()},120)})()'); }],

@@ -415,18 +415,25 @@ fun HojaClase(h: Hor?, pal: Pal, a: Acciones) {
 // Libre elección nativa: el catálogo del SIA lo trae y filtra la página; aquí se busca y se toca.
 // =================================================================================================
 @androidx.compose.runtime.Immutable data class LibFuente(val v: String, val t: String)
-@androidx.compose.runtime.Immutable data class LibItem(val i: Int, val codigo: String, val nombre: String, val cred: String, val sin: Boolean)
+@androidx.compose.runtime.Immutable data class LibItem(val i: Int, val codigo: String, val nombre: String, val cred: String, val sin: Boolean,
+    /** Cupos libres en el SIA: un número, o -1 sin preguntar, -2 preguntando, -3 no hay grupos, -4 el SIA no dio el dato. */
+    val cupos: Int = -1)
 @androidx.compose.runtime.Immutable data class Lib(val fuente: String, val fuentes: List<LibFuente>, val q: String, val ocultar: Boolean, val estado: String, val cargando: Boolean, val total: Int, val items: List<LibItem>)
+
+/** Una cifra con su nombre debajo, en una columna de ancho fijo para que toda la lista quede alineada. */
+@Composable private fun Dato(v: String, n: String, c: Color, pal: Pal) = Column(Modifier.width(44.dp), horizontalAlignment = Alignment.End) {
+    T(v, ts(15, 600, c, mono = true), max = 1); T(n, ts(12, 500, pal.faint, 0.2f, true), max = 1)
+}
 
 fun parseLib(o: JSONObject) = Lib(o.optString("fuente"), o.optJSONArray("fuentes").objs { LibFuente(it.optString("v"), it.optString("t")) }, o.optString("q"),
     o.optBoolean("ocultar"), o.optString("estado"), o.optBoolean("cargando"), o.optInt("total"),
-    o.optJSONArray("items").objs { LibItem(it.optInt("i"), it.optString("codigo"), it.optString("nombre"), it.optString("cred"), it.optBoolean("sin")) })
+    o.optJSONArray("items").objs { LibItem(it.optInt("i"), it.optString("codigo"), it.optString("nombre"), it.optString("cred"), it.optBoolean("sin"), it.optInt("cup", -1)) })
 
 @Composable
 fun PantallaLibre(m: Malla, a: Acciones) {
     val pal = paleta(); val l = m.lib
     var fuentesAbiertas by remember { mutableStateOf(false) }
-    Marco(m, a, "Libre") {
+    Marco(m, a, "Libre") { sc ->
         Column(Modifier.padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(pal.chip).toque { a.js("openGrado()") }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -472,18 +479,36 @@ fun PantallaLibre(m: Malla, a: Acciones) {
             if (!l.cargando && l.items.isEmpty() && l.estado.isNotBlank() && !l.estado.contains("⚠"))
                 T(if (l.q.isNotBlank() || l.ocultar) "Sin resultados para ese filtro." else "El SIA no tiene asignaturas en este filtro.", ts(14, 400, pal.dim), Modifier.padding(horizontal = 4.dp))
             if (l.items.isNotEmpty()) Tarjeta2(pal) {
+                // Los cupos se le piden al SIA de a una materia y solo de las que tienes a la vista: se avisa cuáles son al dejar de mover la lista
+                val filas = remember { HashMap<String, LayoutCoordinates>() }
+                val alto = LocalView.current.height
+                LaunchedEffect(l.items.map { it.codigo }, l.fuente) {
+                    val vivos = l.items.mapTo(HashSet()) { it.codigo }; filas.keys.retainAll(vivos)
+                    androidx.compose.runtime.snapshotFlow { sc.isScrollInProgress to sc.value }.collect { (moviendo, _) ->
+                        if (moviendo) return@collect
+                        kotlinx.coroutines.delay(120)
+                        val v = l.items.filter { x -> filas[x.codigo]?.takeIf { c -> c.isAttached }?.boundsInWindow()?.let { b -> b.height > 8f && b.bottom > 0f && b.top < alto } == true }.map { x -> JSONObject.quote(x.codigo) }
+                        a.js("mallasNativo.lib.visibles && mallasNativo.lib.visibles([${v.joinToString(",")}])")
+                    }
+                }
+                androidx.compose.runtime.DisposableEffect(Unit) { onDispose { a.js("window.mallasNativo && mallasNativo.lib.visibles && mallasNativo.lib.visibles([])") } }
                 l.items.forEachIndexed { k, it ->
                     if (k > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(pal.border))
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).toque(it.codigo) { a.js("mallasNativo.lib.abrir(${it.i}, ${JSONObject.quote(it.codigo)})") }.padding(vertical = 11.dp, horizontal = 2.dp),
+                    Row(Modifier.fillMaxWidth().onPlaced { c -> filas[it.codigo] = c }.clip(RoundedCornerShape(12.dp)).toque(it.codigo) { a.js("mallasNativo.lib.abrir(${it.i}, ${JSONObject.quote(it.codigo)})") }.padding(vertical = 11.dp, horizontal = 2.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            T(it.nombre, ts(14, 500, pal.text, lh = 18f), max = 2)
+                            T(it.nombre, ts(14, 500, pal.text, lh = 18f), max = 3)
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 T(it.codigo, ts(12, 500, pal.faint, 0.4f, true))
                                 if (it.sin) { Spacer(Modifier.width(8.dp)); T("SIN PROGRAMAR", ts(12, 600, pal.lateT, 0.4f, true)) }
+                                else if (it.cupos == -3) { Spacer(Modifier.width(8.dp)); T("SIN GRUPOS", ts(12, 600, pal.lateT, 0.4f, true)) }
                             }
                         }
-                        T(it.cred.ifBlank { "—" }, ts(14, 600, pal.dim, mono = true))
+                        Spacer(Modifier.width(10.dp))
+                        Dato(it.cred.ifBlank { "—" }, "CRÉD.", pal.dim, pal)
+                        Spacer(Modifier.width(12.dp))
+                        Dato(when { it.cupos >= 0 -> "${it.cupos}"; it.cupos == -2 && !it.sin -> "···"; else -> "—" }, "CUPOS",
+                            when { it.cupos > 0 -> pal.live; it.cupos == 0 -> pal.alert; else -> pal.faint }, pal)
                     }
                 }
             }

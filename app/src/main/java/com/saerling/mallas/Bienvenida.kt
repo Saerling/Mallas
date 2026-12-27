@@ -64,7 +64,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -146,7 +145,7 @@ import androidx.compose.ui.graphics.drawscope.translate
 /* ============================================================================
    Primera vez: «¿Qué estudias?» (bienvenida nativa en lugar de la portada web) y el recorrido por la app
    con foco recortado sobre lo real. En el paso de la presión larga se elige cómo verla: A (en la malla, como
-   antes) o B (tarjeta flotante, como ahora). Y el modo A de verdad: la barra «Listo» y la fila de Ajustes.
+   antes) o B (hoja que sube desde abajo). Y el modo A de verdad: la barra «Listo» y la fila de Ajustes.
    ============================================================================ */
 
 // ---------- Dónde está cada cosa que el recorrido señala ----------
@@ -323,7 +322,7 @@ private class Paso(val claves: List<String>, val etiqueta: String, val titulo: S
 
 private val PASOS = listOf(
     Paso(listOf("materia"), "Tocar", "Toca una *materia*", "Un toque la marca como aprobada: se llena de luz verde desde tu dedo. Otro toque la desmarca.", radio = 24.dp, bajar = 0.34f),
-    Paso(listOf("materia"), "Mantener presionado", "Mantén *presionado*", "Ves qué necesita y qué abre. ¿Cómo prefieres verlo?", ab = true, radio = 24.dp, bajar = 0.15f),
+    Paso(listOf("materia"), "Mantener presionado", "Mantén *presionado*", "Ves qué necesita y qué abre. Elige cómo prefieres verlo.", ab = true, radio = 24.dp, bajar = 0.15f),
     Paso(listOf("frase", "kpis"), "Tu avance", "Todo se pone *al día*", "La frase y las cifras cambian cada vez que apruebas: porcentaje, créditos y materias."),
     Paso(listOf("barra"), "Pestañas", "Cada pestaña, *lo suyo*", "Promedio, Programa, Libre, Horario e Info. Malla siempre te trae de vuelta aquí.", radio = 34.dp, margen = 6.dp),
     Paso(listOf("lupa"), "Buscar", "Busca *lo que sea*", "Una materia, una pestaña o una acción: escribe y salta directo.", radio = 38.dp, margen = 6.dp),
@@ -344,7 +343,6 @@ fun Recorrido(pal: Pal, a: Acciones) {
 private fun CuerpoRecorrido(pal: Pal, a: Acciones, i: Int) {
     val p = PASOS[i]
     val dens = LocalDensity.current
-    val scope = rememberCoroutineScope()
     var origen by remember { mutableStateOf(Offset.Zero) }
     var tam by remember { mutableStateOf(IntSize.Zero) }
     var altoTarjeta by remember { mutableIntStateOf(0) }
@@ -374,8 +372,6 @@ private fun CuerpoRecorrido(pal: Pal, a: Acciones, i: Int) {
         val d = rr.top - origen.y - tam.height * b
         if (abs(d) > 4f) sc.animateScrollBy(d, spring(dampingRatio = 0.92f, stiffness = 240f))
     }
-    var elegida by remember { mutableStateOf<String?>(null) }
-    var avanzando by remember { mutableStateOf(false) }
     fun avanzar() {
         if (i >= PASOS.lastIndex) { Tacto.confirmar(); Est.recorrido = -1; a.recorridoListo() }
         else { Tacto.tic(); Est.recorrido = i + 1 }
@@ -420,12 +416,8 @@ private fun CuerpoRecorrido(pal: Pal, a: Acciones, i: Int) {
                         T(q.texto, ts(14, 400, pal.dim, lh = 20f))
                         if (q.ab) {
                             Spacer(Modifier.height(14.dp))
-                            CajasAB(pal, elegida) { x ->
-                                if (avanzando) return@CajasAB
-                                avanzando = true; elegida = x; Tacto.confirmar(); a.presion(x)
-                                // La palomita alcanza a trazarse y el recorrido sigue solo
-                                scope.launch { delay(if (Est.reducido) 250 else 750); avanzando = false; if (Est.recorrido == k) avanzar() }
-                            }
+                            // Tocar solo elige (y se puede cambiar): el paso lo pasa «Siguiente». La que está marcada es la que queda.
+                            CajasAB(pal, Est.presionModo) { x -> Tacto.confirmar(); if (x != Est.presionModo) a.presion(x) }
                         }
                     }
                 }
@@ -442,7 +434,7 @@ private fun CuerpoRecorrido(pal: Pal, a: Acciones, i: Int) {
                         }
                     }
                     Spacer(Modifier.weight(1f))
-                    Box(Modifier.height(48.dp).clip(CircleShape).background(pal.ink).semantics { role = Role.Button }.toque("sig$i") { if (!avanzando) avanzar() }.padding(horizontal = 20.dp),
+                    Box(Modifier.height(48.dp).clip(CircleShape).background(pal.ink).semantics { role = Role.Button }.toque("sig$i") { avanzar() }.padding(horizontal = 20.dp),
                         contentAlignment = Alignment.Center) { T(if (i >= PASOS.lastIndex) "Empezar" else "Siguiente", ts(14, 600, pal.inkOn)) }
                 }
             }
@@ -455,8 +447,8 @@ private fun CuerpoRecorrido(pal: Pal, a: Acciones, i: Int) {
 fun CajasAB(pal: Pal, sel: String?, onSel: (String) -> Unit) {
     // Las dos del mismo alto aunque una línea se parta en dos
     Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        CajaAB("A", "Como antes: en la malla", sel == "A", pal, Modifier.weight(1f).fillMaxHeight()) { onSel("A") }
-        CajaAB("B", "Como ahora: tarjeta flotante", sel == "B", pal, Modifier.weight(1f).fillMaxHeight()) { onSel("B") }
+        CajaAB("A", "En la malla, con sus líneas", sel == "A", pal, Modifier.weight(1f).fillMaxHeight()) { onSel("A") }
+        CajaAB("B", "En una hoja que sube", sel == "B", pal, Modifier.weight(1f).fillMaxHeight()) { onSel("B") }
     }
 }
 
@@ -542,7 +534,7 @@ private fun MiniA(pal: Pal) {
     })
 }
 
-/** B, como ahora: la malla queda igual y sube una tarjeta flotante con los requisitos, la materia y lo que abre. */
+/** B: la malla queda igual y sube una hoja desde abajo con los requisitos, la materia y lo que abre. */
 @Composable
 private fun MiniB(pal: Pal) {
     val t = bucle(!Est.reducido, 3600)
@@ -551,7 +543,7 @@ private fun MiniB(pal: Pal) {
         val w = (size.width - 2 * pad - 3 * gap) / 4f; val h = (size.height - 2 * pad - 2 * gap) / 3f
         fun caja(c: Int, f: Int) = Rect(Offset(pad + c * (w + gap), pad + f * (h + gap)), Size(w, h))
         val fc = caja(1, 0)
-        val altoT = size.height * 0.62f; val mT = 6.dp.toPx()
+        val altoT = size.height * 0.66f; val mT = 0f
         // Dentro de la tarjeta: requisito · materia · lo que abre, en fila
         val iw = (size.width - 2 * mT - 2 * 12.dp.toPx() - 2 * 10.dp.toPx()) / 3f; val ih = altoT * 0.34f
         val iy = altoT * 0.5f
@@ -576,11 +568,11 @@ private fun MiniB(pal: Pal) {
             val dedo = rampa(u, 0.1f, 0.16f) * (1f - rampa(u, 0.26f, 0.36f))
             if (dedo > 0f) drawCircle(pal.text.copy(alpha = 0.28f * dedo), 11.dp.toPx() * (0.8f + 0.2f * dedo), fc.center)
             if (sube > 0f) {
-                val top = size.height + 2f - (altoT + mT + 2f) * sube
+                val top = size.height + 2f - (altoT + 2f) * sube; val altoH = altoT + 20.dp.toPx()   // lo de sobra queda por debajo del borde
                 translate(0f, top) {
-                    drawRoundRect(pal.sheet, Offset(mT, 0f), Size(size.width - 2 * mT, altoT), forma)
-                    drawRoundRect(pal.text.copy(alpha = 0.14f), Offset(mT, 0f), Size(size.width - 2 * mT, altoT), forma, style = Stroke(1.dp.toPx()))
-                    // Asa y título de la tarjeta
+                    drawRoundRect(pal.sheet, Offset(mT, 0f), Size(size.width - 2 * mT, altoH), forma)
+                    drawRoundRect(pal.text.copy(alpha = 0.14f), Offset(mT, 0f), Size(size.width - 2 * mT, altoH), forma, style = Stroke(1.dp.toPx()))
+                    // Asa y título de la hoja
                     drawRoundRect(pal.text.copy(alpha = 0.25f), Offset(size.width / 2f - 9.dp.toPx(), 5.dp.toPx()), Size(18.dp.toPx(), 3.dp.toPx()), CornerRadius(2f))
                     drawRoundRect(pal.text.copy(alpha = 0.5f), Offset(size.width / 2f - 22.dp.toPx(), 12.dp.toPx()), Size(44.dp.toPx(), 4.dp.toPx()), CornerRadius(2f))
                     cajasT.forEachIndexed { j, r ->
@@ -643,6 +635,6 @@ fun PresionAjuste(pal: Pal, a: Acciones) {
             T("Al mantener presionado", ts(15, 500, pal.text, -0.15f))
         }
         Spacer(Modifier.height(10.dp))
-        Segmentos(listOf("A" to "A · En la malla", "B" to "B · Tarjeta flotante"), Est.presionModo, pal) { a.presion(it) }
+        Segmentos(listOf("A" to "A · En la malla", "B" to "B · En una hoja"), Est.presionModo, pal) { a.presion(it) }
     }
 }

@@ -3,6 +3,7 @@ package com.saerling.mallas
 import androidx.compose.ui.semantics.dismiss
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
@@ -12,9 +13,14 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -25,6 +31,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
@@ -55,7 +62,8 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 // =================================================================================================
-// Qué abre qué: lo corto crece donde tocaste (Panel); lo largo es una pantalla que nace del botón y vuelve a él.
+// Qué abre qué: lo corto crece donde tocaste (Panel); lo largo es una pantalla que nace del botón y vuelve a él;
+// lo que se abre de una materia (sus conexiones, sus cupos) es una hoja que sube desde abajo (Juan, 27 dic).
 // Ya no hay hojas que suban desde abajo por costumbre.
 // =================================================================================================
 
@@ -157,6 +165,92 @@ fun HojaBase(visible: Boolean, pal: Pal, onCerrar: () -> Unit, conFondo: Boolean
             .semantics { paneTitle = "Panel"; dismiss { cerrar(); true } }
             .sombra(FORMA_HOJA).clip(FORMA_HOJA).background(pal.sheet).filoDock(FORMA_HOJA, pal)) {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 18.dp)) { content() }
+        }
+    }
+}
+
+private val FORMA_ABAJO = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+private val SUBE = spring<Float>(dampingRatio = 0.86f, stiffness = 380f)
+
+/**
+ * Hoja que sube desde abajo, de borde a borde: para lo que se abre de una materia y conviene leer con el pulgar cerca.
+ * Se baja con el dedo desde cualquier parte (si lo de adentro está arriba del todo), tocando fuera o con atrás.
+ */
+@Composable
+fun HojaAbajo(visible: Boolean, pal: Pal, onCerrar: () -> Unit, content: @Composable () -> Unit) {
+    val scope = rememberCoroutineScope()
+    val sube = remember { Animatable(0f) }
+    val baja = remember { Animatable(0f) }      // cuánto la llevas bajada con el dedo
+    val atras = remember { Animatable(0f) }
+    var montada by remember { mutableStateOf(false) }
+    val alto = remember { floatArrayOf(1f) }
+    val cerrar by rememberUpdatedState(onCerrar)
+    LaunchedEffect(visible) {
+        if (visible) {
+            if (!montada) sube.snapTo(0f)
+            baja.snapTo(0f); atras.snapTo(0f); montada = true
+            if (Est.reducido) sube.snapTo(1f) else sube.animateTo(1f, SUBE)
+        } else if (montada) {
+            if (Est.reducido) sube.snapTo(0f) else sube.animateTo(0f, tween(220, easing = androidx.compose.animation.core.FastOutLinearInEasing))
+            montada = false
+        }
+    }
+    PideFrecuencia(visible, 700)
+    androidx.activity.compose.PredictiveBackHandler(enabled = visible && !Est.recargando) { progreso ->
+        try { progreso.collect { e -> atras.snapTo(CURVA_ATRAS.transform(e.progress)) }; cerrar() }
+        catch (e: kotlin.coroutines.cancellation.CancellationException) { scope.launch { atras.animateTo(0f, resorte) }; throw e }
+    }
+    if (!montada) return
+    val d = androidx.compose.ui.platform.LocalDensity.current.density
+    fun umbral() = min(alto[0] * .3f, 140f * d)
+    fun soltar(v: Float) {
+        if (baja.value > umbral() || (baja.value > 20f * d && v > 1300f)) { Est.aterriza++; cerrar() }
+        else scope.launch { baja.animateTo(0f, spring(dampingRatio = .8f, stiffness = 420f)) }
+    }
+    LaunchedEffect(Unit) { snapshotFlow { baja.value > umbral() }.collect { if (it && visible) Tacto.umbral() } }
+    val anidado = remember { object : NestedScrollConnection {
+        override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+            val y = baja.value
+            if (available.y < 0f && y > 0f) { val c = max(available.y, -y); scope.launch { baja.snapTo(y + c) }; return Offset(0f, c) }
+            return Offset.Zero
+        }
+        override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+            @Suppress("DEPRECATION")
+            if (available.y > 0f && source == NestedScrollSource.Drag) { scope.launch { baja.snapTo(baja.value + available.y) }; return Offset(0f, available.y) }
+            return Offset.Zero
+        }
+        override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity { if (baja.value != 0f) soltar(available.y); return available }
+    } }
+    val arriba = Est.top; val abajo = Est.bottom
+    Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = (sube.value * (1f - .7f * (baja.value / alto[0]).coerceIn(0f, 1f))).coerceIn(0f, 1f) }.background(pal.scrim)
+            .pointerInput(Unit) { detectTapGestures { cerrar() } })
+        Box(Modifier.layout { m, c ->
+                // Un pedazo de sobra queda por debajo del borde: el rebote y el tirón hacia arriba nunca dejan ver el fondo
+                val sobra = 48.dp.roundToPx(); val w = c.maxWidth; val h = c.maxHeight; val an = min(w, 640.dp.roundToPx())
+                val pl = m.measure(Constraints(minWidth = an, maxWidth = an, maxHeight = max(200.dp.roundToPx(), h - arriba.roundToPx() - 28.dp.roundToPx()) + sobra))
+                alto[0] = (pl.height - sobra).coerceAtLeast(1).toFloat()
+                layout(w, h) { pl.place((w - an) / 2, h - pl.height + sobra) }
+            }
+            .graphicsLayer {
+                translationY = (1f - sube.value) * alto[0] + baja.value + atras.value * 36.dp.toPx()
+                val s = 1f - .04f * atras.value; scaleX = s; scaleY = s; transformOrigin = TransformOrigin(.5f, 1f)
+            }
+            .nestedScroll(anidado)
+            .pointerInput(Unit) {
+                val vt = VelocityTracker(); var crudo = 0f
+                androidx.compose.foundation.gestures.detectVerticalDragGestures(onDragStart = { vt.resetTracking(); crudo = baja.value }, onDragEnd = { soltar(vt.calculateVelocity().y) },
+                    onDragCancel = { soltar(0f) }) { ch, y -> crudo += y; vt.addPosition(ch.uptimeMillis, Offset(0f, crudo)); val v = if (crudo > 0f) crudo else max(crudo * .16f, -40f * d); scope.launch { baja.snapTo(v) } }
+            }
+            .pointerInput(Unit) { detectTapGestures { } }
+            .semantics { paneTitle = "Hoja"; dismiss { cerrar(); true } }
+            .sombra(FORMA_ABAJO).clip(FORMA_ABAJO).background(pal.sheet).filoDock(FORMA_ABAJO, pal)) {
+            Column {
+                Box(Modifier.fillMaxWidth().padding(top = 10.dp).height(4.dp), contentAlignment = Alignment.Center) { Box(Modifier.size(38.dp, 4.dp).clip(RoundedCornerShape(2.dp)).background(pal.text.copy(alpha = .26f))) }
+                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).then(if (Est.reducido) Modifier else Modifier.animateContentSize(spring(dampingRatio = .9f, stiffness = 420f)))
+                    .padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 18.dp)) { content() }
+                Spacer(Modifier.height(abajo + 48.dp))
+            }
         }
     }
 }

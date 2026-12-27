@@ -317,7 +317,7 @@ private fun titulo() = if (Est.bienvenida) "Bienvenida" else if (Est.drawer) "Aj
     Est.drawer -> "Ajustes"
     Est.capa -> ""
     Est.menu != null -> "Menú de una materia"
-    Est.foco != null -> "Conexiones, tarjeta flotante"
+    Est.foco != null -> "Conexiones, hoja"
     Est.focoA != null -> "Conexiones, en la malla"
     Est.picker != null -> "Elegir materia"
     Est.horDet != null -> "Una clase"
