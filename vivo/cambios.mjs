@@ -32,3 +32,4 @@ try {
   di('cupos', await p.evaluate(() => vivo.disco && Object.entries(vivo.disco).filter(([k]) => /libre_cupos/.test(k)).map(x => x[1])));
 } catch (e) { di('CORTE', String(e).slice(0, 600)); }
 fs.writeFileSync('salida/cambios.txt', log.join('\n')); await b.close();
+// 27 dic

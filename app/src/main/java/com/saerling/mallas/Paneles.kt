@@ -11,6 +11,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -239,7 +240,7 @@ fun HojaAbajo(visible: Boolean, pal: Pal, onCerrar: () -> Unit, content: @Compos
             .nestedScroll(anidado)
             .pointerInput(Unit) {
                 val vt = VelocityTracker(); var crudo = 0f
-                androidx.compose.foundation.gestures.detectVerticalDragGestures(onDragStart = { vt.resetTracking(); crudo = baja.value }, onDragEnd = { soltar(vt.calculateVelocity().y) },
+                detectVerticalDragGestures(onDragStart = { vt.resetTracking(); crudo = baja.value }, onDragEnd = { soltar(vt.calculateVelocity().y) },
                     onDragCancel = { soltar(0f) }) { ch, y -> crudo += y; vt.addPosition(ch.uptimeMillis, Offset(0f, crudo)); val v = if (crudo > 0f) crudo else max(crudo * .16f, -40f * d); scope.launch { baja.snapTo(v) } }
             }
             .pointerInput(Unit) { detectTapGestures { } }
