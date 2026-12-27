@@ -23,8 +23,8 @@ try {
   // Doble titulación con la tuya de principal, en las tres
   for (const o of [1, 2, 3]) {
     await p.evaluate(o => irA('malla').then(() => vivo.app.appOpcion(o, 0)), o); await W(1500); await toca('Carrera: '); await W(1200);
-    if (o === 2) { await toca('Doble', 0); await W(500); await p.mouse.click(...en(364, 420)); await W(1100); await f('dob2-a'); await p.mouse.click(...en(270, 780)); await W(500); await f('dob2-b'); await p.mouse.click(...en(270, 780)); }
-    else { await toca('Doble titulación', 1); await W(500); await toca(o === 1 ? 'Ingeniería Química' : 'Química'); await W(400); await toca(o === 1 ? 'Ingeniería Industrial' : 'Industrial'); await W(600); await p.mouse.move(...en(190, 600)); await p.mouse.wheel(0, 900); await W(600); await f(`dob${o}-b`); await toca('Entrar con las dos', 1); }
+    if (o === 2) { await toca('Doble', 1); await W(500); await p.mouse.click(...en(364, 420)); await W(1100); await f('dob2-a'); await p.mouse.click(...en(270, 780)); await W(500); await f('dob2-b'); await p.mouse.click(...en(270, 780)); }
+    else { await toca('Doble titulación', 1); await W(500); await toca(o === 1 ? 'Ingeniería Química' : 'Química', o === 1); await W(400); await toca(o === 1 ? 'Ingeniería Industrial' : 'Industrial'); await W(600); await p.mouse.move(...en(190, 600)); await p.mouse.wheel(0, 900); await W(600); await f(`dob${o}-b`); await toca('Entrar con las dos', 1); }
     for (const t of [150, 200, 300, 500, 900]) { await W(t); await f(`dob${o}-e${t}`); } await W(1500); di('  doble', String(o), await prog(), await donde()); await f(`dob${o}-fin`); await p.evaluate(() => vivo.abrir('demo')); await W(3500);
   }
   for (const o of [1, 2, 3]) {
