@@ -140,7 +140,7 @@ private fun mezcla(a: Float, b: Float, t: Float) = a + (b - a) * t
 /** Con movimiento reducido, todo llega de una. */
 private suspend fun Animatable<Float, androidx.compose.animation.core.AnimationVector1D>.va(a: Float, c: androidx.compose.animation.core.AnimationSpec<Float>) { if (Est.reducido) snapTo(a) else animateTo(a, c) }
 
-/** La malla vieja sale por la izquierda y la nueva entra por la derecha. */
+/** La malla vieja sale por la izquierda y la nueva entra por la derecha; el encabezado se queda quieto. */
 fun Modifier.cambioDeMalla(): Modifier = drawWithContent {
     // Mientras cambia, el encabezado lo pone la hoja (quieto): el de la página se tapa para que no se vean dos
     if (Elegir.pasa && Elegir.fuera.value != 0f) clipRect(top = Est.top.toPx() + 64.dp.toPx()) { this@drawWithContent.drawContent() } else drawContent()

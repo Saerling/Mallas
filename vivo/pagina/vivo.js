@@ -1,7 +1,7 @@
 /* Lo que en el teléfono hace Android, aquí en una página: carga la interfaz de la app (compilada de su propio código),
    abre su página-motor en un marco aparte y pasa los recados entre las dos. */
 'use strict';
-const $ = i => document.getElementById(i), VERSION = '0.1.131', ARRIBA = 34, ABAJO = 18;
+const $ = i => document.getElementById(i), VERSION = '0.1.135', ARRIBA = 34, ABAJO = 18;
 const vivo = window.vivo = { app: null, listo: false, prefs: {}, disco: {}, sesion: {}, sinRed: false, datos: {}, cssApp: '', letras: {}, respuestas: [], reintento: null };
 const marco = $('motor'), cola = f => queueMicrotask(() => { try { f(); } catch (e) { console.error('recado', e); } }), espera = ms => new Promise(r => setTimeout(r, ms));
 
