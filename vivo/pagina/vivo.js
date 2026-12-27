@@ -22,9 +22,6 @@ vivo.oscuro = () => matchMedia('(prefers-color-scheme: dark)').matches;
 vivo.letraLargo = n => vivo.letras[n].length;
 vivo.letraDato = (n, i) => vivo.letras[n][i];
 
-/* Las carreras con su avance, para las formas nuevas de cambiar de carrera (lo mismo que app.js arma en la bienvenida) */
-vivo.codigos = () => vivo.valor('JSON.stringify(data.flatMap(function(s){return s.mat}).reduce(function(o,m){if(m.siaId)o[m.id]=String(m.siaId);return o},{}))') || '{}';
-vivo.carreras = () => vivo.valor(`(function(){var P=window.PROG,L=P.lista||{},o=[];['quimica','sistemas','industrial','civil','mecanica','mecatronica','electrica','electronica','agricola'].forEach(function(k){try{var s=k==='quimica'?dataIQ:L[k].semestres,cr=s.map(function(x){return x.mat.reduce(function(a,m){return a+(+m.c||0)},0)}),av=P.avance?P.avance(k):{pct:0};o.push({k:k,n:P.nombreDe(k),c:P.corto(k),cr:k==='quimica'?180:(L[k].creditos||cr.reduce(function(a,b){return a+b},0)),m:s.reduce(function(a,x){return a+x.mat.length},0),s:cr,p:Math.round(av.pct||0)})}catch(e){}});return JSON.stringify({id:P.id,dp:P.doble?P.doble.p:'',ds:P.doble?P.doble.s:'',l:o})})()`) || '{}';
 
 /* ---------- Ventanas que en el teléfono pone Android ---------- */
 vivo.preguntar = (texto, campo, valor) => cola(() => vivo.app.appPreguntar(String(texto), campo, String(valor || '')));
@@ -51,6 +48,7 @@ const aviso = t => vivo.correr('window.mallasToast&&mallasToast(' + JSON.stringi
 const app = f => cola(() => vivo.app && f(vivo.app));
 vivo.puente = {
   estado: j => app(a => a.appEstado(j)), capa: b => app(a => a.appCapa(!!b)), tab: t => app(a => a.appTab(t)), menu: j => app(a => a.appMenu(j)), foco: i => app(a => a.appFoco(String(i))),
+  carreras: j => app(a => a.appCarreras(j)), camino: j => app(a => a.appCamino(j)), buscar: j => app(a => a.appBusca(j)),
   ancla: i => app(a => a.appAncla(String(i))), ajustes: () => app(a => a.appAjustes()), aviso: j => app(a => { const o = JSON.parse(j); a.appAviso(o.t || '', o.s || ''); }),
   version: () => VERSION, checkUpdate: () => vivo.actualizar(0), downloadUpdate: () => vivo.actualizar(2), insets: () => `${ARRIBA},${ABAJO},0,0`, vibrate() {}, setDark: d => { vivo.prefs.oscuro = String(!!d); app(a => a.appOscuro(!!d)); },
   copy: t => { try { navigator.clipboard.writeText(t).catch(() => {}); } catch (e) {} }, print: () => aviso('En el celular se abre la ventana de imprimir'), saveFile: n => aviso('En el celular eliges dónde guardar ' + n),

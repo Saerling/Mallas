@@ -81,8 +81,8 @@ const G = [
   ['info4', 'Contactos y trámites', () => T('info', 2100)]]],
  ['Buscar', [
   ['buscar', 'Buscar', async () => { await T('malla'); J('mallasNativo.buscar()'); }],
-  ['buscar2', 'Buscar, con resultados', async () => { await T('malla'); J('mallasNativo.buscar()'); await E(400); J('(function(){var i=document.querySelector("#fx-cmd input");i.value="calculo";i.dispatchEvent(new Event("input",{bubbles:true}))})()'); }],
-  ['buscar3', 'Buscar, sin resultados', async () => { await T('malla'); J('mallasNativo.buscar()'); await E(400); J('(function(){var i=document.querySelector("#fx-cmd input");i.value="zzzz";i.dispatchEvent(new Event("input",{bubbles:true}))})()'); }]]],
+  ['buscar2', 'Buscar, con resultados', async () => { await T('malla'); J('mallasNativo.buscar()'); await E(700); A('lupa', 'calculo'); }],
+  ['buscar3', 'Buscar, sin resultados', async () => { await T('malla'); J('mallasNativo.buscar()'); await E(700); A('lupa', 'zzzz'); }]]],
  ['Ajustes y ventanas', [
   ['ajustes', 'Ajustes', async () => { await T('malla'); A('ajustes'); }],
   ['ajustes2', 'Ajustes, más abajo', async () => { await T('malla'); A('ajustes'); await E(500); A('bajar', 900); }],

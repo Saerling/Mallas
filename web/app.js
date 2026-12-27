@@ -850,8 +850,26 @@
     },
     dt: function (i) { var b = document.querySelectorAll('#dt-switch button')[i]; if (b) b.click(); },
     buscar: function () {
+      // La búsqueda la dibuja la app; la lista y lo que hace cada fila siguen siendo de la página
+      if (NAT && A.buscar && window.fxCmdLista && H.classList.contains('nativo')) {
+        CMD = window.fxCmdLista(); CMD = ['Materias', 'Pestañas', 'Acciones'].reduce(function (r, g) { return r.concat(CMD.filter(function (x) { return x.g === g; })); }, []);
+        A.buscar(JSON.stringify(CMD.map(function (x) { return { g: x.g, t: x.t, s: x.sub || '', k: (x.ic === '✅' ? 'ok ' : '') + (x.k || '').replace(/undefined|null/g, '') }; }))); return;
+      }
       var c = H.classList.contains('fxo-cmdk'); if (!c) H.classList.add('fxo-cmdk');
       try { if (window.fxCmd) fxCmd(true); } finally { if (!c) H.classList.remove('fxo-cmdk'); }
+    },
+    comando: function (i) { var x = CMD[i]; if (!x) return; if (window.gtag) gtag('event', 'fx_comando', { grupo: x.g }); if (/novedades/.test(x.t)) nvManual = true; setTimeout(x.run, 30); },
+    // Cambiar de carrera desde la hoja: una, o las dos de la doble titulación (principal y segunda)
+    cambiar: function (k, s) {
+      var P = window.PROG; if (!P || !k) return;
+      if (s && s !== k) { P.setDoble({ p: k, s: s }); if (window.gtag) gtag('event', 'doble_entrar', { principal: k, segunda: s }); } else if (P.doble) P.setDoble(null);
+      window.setPrograma(k);
+    },
+    camino: function (p, s) {
+      var P = window.PROG; if (!P || !P.comunes || !A.camino) return;
+      var o = { p: p, s: s || '', com: {} }; ORDEN_N.forEach(function (k) { if (k !== p) o.com[k] = P.comunes(p, k).n; });
+      if (s && P.dtCamino) { var c = P.dtCamino(p, s); o.n = c.n; o.cr = c.cr; o.ya = c.ya; o.falta = c.falta; o.fuente = c.fuente; o.pasos = c.pasos.map(function (x) { return { t: x.t, s: x.s, d: x.d.replace(/<[^>]+>/g, ''), st: x.st, bar: x.bar == null ? -1 : x.bar }; }); }
+      A.camino(JSON.stringify(o));
     },
     // Apariencia nativa: modo (noche, dia, auto; en auto la app dice si el sistema está oscuro) y color
     aparModo: function (m, sistemaOscuro) {
@@ -889,6 +907,7 @@
   };
   // Recién elegida la carrera en la bienvenida (la página se recargó): sigue siendo la primera vez (sin Novedades encima del recorrido)
   var trasBienvenida = false; try { trasBienvenida = !!sessionStorage.getItem('mallas_bienvenida'); sessionStorage.removeItem('mallas_bienvenida'); } catch (e) {}
+  var CMD = [];
   var nvManual = false, primeraVez = H.classList.contains('landing') || trasBienvenida;
   if (NAT) {
     H.classList.add('con-nativo');
@@ -899,6 +918,13 @@
       if (!manual && primeraVez) { try { var nvv = ((texto($('nv-chip')) || '').match(/v\s*([\d.]+)/) || [])[1]; if (nvv) localStorage.setItem('malla_iq_novedades_visto', nvv); } catch (e) {} var ch = $('nv-chip'); if (ch) ch.classList.remove('nuevo'); return; }
       if (!manual && performance.now() < 1800) { var self = this, args = arguments; setTimeout(function () { nvN.apply(self, args); }, 1800 - performance.now()); return; }
       return nvN.apply(this, arguments);
+    };
+    // Cambiar de carrera (desde el nombre, Ajustes, Info o la búsqueda): la hoja de la app en vez de la portada de la página
+    var olN = window.openLanding;
+    if (typeof olN === 'function' && A.carreras) window.openLanding = function (desdeApp) {
+      var l = desdeApp && !primeraNativo() ? carrerasNativo() : null; if (!l || !l.length) return olN.apply(this, arguments);
+      var P = window.PROG, D = P.doble; if (window.gtag) gtag('event', 'abrir_portada');
+      A.carreras(JSON.stringify({ id: P.id, dp: D ? D.p : '', ds: D ? D.s : '', l: l }));
     };
     // «Modalidades de grado»: en la app se va a Info nativa y se lleva la vista a esa tarjeta
     var grN = window.openGrado;

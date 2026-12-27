@@ -147,7 +147,7 @@ class MainActivity : ComponentActivity() {
                         Est.recargando = true; recargaTab = Est.tab
                         if (eraNativo) {
                             web.animate().cancel(); web.alpha = 0f
-                            pantalla.animate().cancel(); pantalla.animate().alpha(0.45f).setDuration(160).start()
+                            if (Elegir.elegida == null) { pantalla.animate().cancel(); pantalla.animate().alpha(0.45f).setDuration(160).start() }   // con la hoja, la malla vieja ya salió
                         }
                         val n = ++recargas
                         view.postDelayed({ if (recargas == n && Est.recargando) { terminarRecarga(); syncCapas() } }, 6000)
@@ -263,7 +263,7 @@ class MainActivity : ComponentActivity() {
             }
         }
         acc = acciones
-        pantalla = ComposeView(this).apply { visibility = View.INVISIBLE; setContent { SinEstiron { Pantalla(acciones) } } }
+        pantalla = ComposeView(this).apply { visibility = View.INVISIBLE; setContent { SinEstiron { androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.cambioDeMalla()) { Pantalla(acciones) } } } }
         val capa = ComposeView(this).apply { setContent { SinEstiron { Capa(acciones) } } }
         root = FrameLayout(this).apply {
             if (Fondo.activo) addView(ComposeView(this@MainActivity).apply { setContent {
@@ -719,6 +719,10 @@ class Bridge(private val a: MainActivity) {
     @JavascriptInterface fun menu(json: String) = a.runOnUiThread { Est.menu = parseMenu(json) }
     @JavascriptInterface fun foco(id: String) = a.runOnUiThread { if (Est.tab != "malla") a.acc.ir("malla"); Est.enfocar(id) }
     @JavascriptInterface fun ancla(id: String) = a.runOnUiThread { Est.ancla = id; Est.anclaN++ }
+    /** Cambiar de carrera, «Tu camino» y la búsqueda: la página da los datos y la app los muestra. */
+    @JavascriptInterface fun carreras(json: String) { val o = runCatching { JSONObject(json) }.getOrNull() ?: return; a.runOnUiThread { Elegir.abrirCarreras(o) } }
+    @JavascriptInterface fun camino(json: String) { val o = runCatching { JSONObject(json) }.getOrNull() ?: return; a.runOnUiThread { Elegir.ponerCamino(o) } }
+    @JavascriptInterface fun buscar(json: String) { val l = runCatching { org.json.JSONArray(json) }.getOrNull() ?: return; a.runOnUiThread { Elegir.abrirBusca(l) } }
     @JavascriptInterface fun ajustes() = a.runOnUiThread { Est.drawer = true }
     @JavascriptInterface fun aviso(json: String) = a.runOnUiThread {
         runCatching { JSONObject(json) }.getOrNull()?.let { Est.aviso = it.optString("t") to it.optString("s"); Est.avisoN++ }

@@ -261,7 +261,7 @@ object Est {
     var recorrido by mutableIntStateOf(-1)                 // paso del recorrido (-1 = no se muestra)
     var pista by mutableStateOf(true)                      // mostrar la pista de la Malla (hasta el primer toque largo)                    // cuántas veces empezó a cargar la página   // estado que se muestra antes de que la página confirme   // elegir materia en Promedio: (semestre, fila)
     /** Al recrear la pantalla no quedan hojas ni paneles abiertos de antes. */
-    fun reiniciar() { drawer = false; menu = null; foco = null; capa = false; malla = null; upd = ""; picker = null; horDet = null; listo = false; respaldo = false; ancla = null; opt.clear(); anuncio = false; anuncioEstado = ""; recargando = false; focoA = null; recorrido = -1 }
+    fun reiniciar() { Elegir.reiniciar(); drawer = false; menu = null; foco = null; capa = false; malla = null; upd = ""; picker = null; horDet = null; listo = false; respaldo = false; ancla = null; opt.clear(); anuncio = false; anuncioEstado = ""; recargando = false; focoA = null; recorrido = -1 }
     /** Enfoca una materia como lo elegiste: en la malla (A) o en la hoja (B). */
     fun enfocar(id: String?) { if (presionModo == "A") { foco = null; focoA = id } else { focoA = null; foco = id } }
 }
@@ -1025,7 +1025,7 @@ val TAB_ICON = mapOf("malla" to P.malla, "calc" to P.calc, "agrupaciones" to P.a
 fun Capa(a: Acciones) {
     val pal = paleta()
     val m = Est.malla
-    val oculto = m == null || !Est.listo || Est.drawer || Est.respaldo || Est.anuncio || Est.picker != null || Est.horDet != null || Est.capa || Est.foco != null || Est.focoA != null || Est.kb || m?.landing == true || Est.menu != null || Est.bienvenida
+    val oculto = m == null || !Est.listo || Est.drawer || Est.respaldo || Est.anuncio || Est.picker != null || Est.horDet != null || Est.capa || Est.foco != null || Est.focoA != null || Est.kb || m?.landing == true || Est.menu != null || Est.bienvenida || Elegir.tapa
     val enPortada = Portada.visible
     // La portada se retira cuando algo pide la pantalla (una ventana de la página, el recorrido, una pestaña)
     LaunchedEffect(Est.capa, Est.recorrido, Est.tab, Est.bienvenida, Est.focoA) { if (Portada.visible && Est.listo && (Est.capa || Est.recorrido >= 0 || Est.tab != "malla" || Est.focoA != null)) Portada.entrar() }
@@ -1063,9 +1063,10 @@ fun Capa(a: Acciones) {
         HojaRespaldo(pal, a)
         VentanaRecompensa(pal, a)
         // Mientras cambia de malla: nada se toca y un aviso pequeño dice qué pasa
+        ElegirCapa(pal, a)
         if (Est.recargando) Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { } }) {
             var ver by remember { mutableStateOf(false) }
-            LaunchedEffect(Unit) { kotlinx.coroutines.delay(250); ver = true }
+            LaunchedEffect(Unit) { kotlinx.coroutines.delay(if (Elegir.elegida != null) 1600 else 250); ver = true }
             AnimatedVisibility(ver, Modifier.align(Alignment.Center), enter = fadeIn(tween(200)) + androidx.compose.animation.scaleIn(tween(220), initialScale = 0.94f)) {
                 Row(Modifier.sombra(CircleShape).clip(CircleShape).background(pal.dock).filoDock(CircleShape, pal).padding(horizontal = 18.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Orbita(pal.text, Modifier.size(18.dp)); Spacer(Modifier.width(10.dp))

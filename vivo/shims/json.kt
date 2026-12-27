@@ -19,6 +19,7 @@ class JSONObject(internal val m: Map<String, Any?>) {
     }
 }
 class JSONArray(internal val l: List<Any?>) {
+    constructor(s: String) : this(Lector(s).todo() as? List<Any?> ?: throw IllegalArgumentException("no es una lista"))
     fun length() = l.size
     fun opt(i: Int): Any? = l.getOrNull(i)
     fun optString(i: Int, d: String = ""): String = if (i in l.indices) texto(l[i]) else d
