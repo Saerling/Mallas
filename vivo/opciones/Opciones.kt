@@ -73,7 +73,6 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.math.abs
 import kotlin.math.hypot
@@ -107,7 +106,7 @@ object Opc {
 
     fun abrirCarrera(a: Acciones) {
         val o = runCatching { JSONObject(vCarreras()) }.getOrNull() ?: return
-        val l = o.optJSONArray("l") ?: JSONArray()
+        val l = o.optJSONArray("l") ?: return
         lista = (0 until l.length()).mapNotNull { i -> l.optJSONObject(i)?.let { c -> val s = c.optJSONArray("s")
             Carrera(c.optString("k"), c.optString("n"), c.optString("c"), c.optInt("cr"), c.optInt("m"), if (s == null) emptyList() else (0 until s.length()).map { s.optInt(it) }, c.optInt("p"), "") } }
         actual = o.optString("id"); val p = o.optString("dp"); val s = o.optString("ds"); doble = if (p.isNotBlank() && s.isNotBlank()) p to s else null
