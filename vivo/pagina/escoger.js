@@ -34,7 +34,7 @@ async function pon(t, i, corre) {
 }
 async function muestra(yo) {
   if (cual === 0) vivo.js(tema === 'carrera' ? 'openProgramas()' : 'mallasNativo.buscar()'); else { vivo.app.appProbar(tema); }
-  $('esto').textContent = tema === 'carrera' ? 'Toca otra carrera para ver el cambio completo.' : 'Escribe algo, o ciérrala para verla volver.';
+  $('esto').textContent = tema === 'carrera' ? cual === 2 ? 'Desliza hasta otra carrera y entra.' : 'Toca otra carrera para ver el cambio completo.' : 'Escribe algo, o ciérrala para verla volver.';
 }
 $('ver').onclick = () => fallo ? 0 : pon(tema, cual, true);
 $('escoge').onclick = () => { el[tema] = el[tema] === cual ? undefined : cual; guarda(); pinta(); };

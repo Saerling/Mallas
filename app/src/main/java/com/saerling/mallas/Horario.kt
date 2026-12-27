@@ -86,6 +86,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
@@ -421,7 +422,7 @@ fun HojaClase(h: Hor?, pal: Pal, a: Acciones) {
 @androidx.compose.runtime.Immutable data class Lib(val fuente: String, val fuentes: List<LibFuente>, val q: String, val ocultar: Boolean, val estado: String, val cargando: Boolean, val total: Int, val items: List<LibItem>)
 
 /** Una cifra con su nombre debajo, en una columna de ancho fijo para que toda la lista quede alineada. */
-@Composable private fun Dato(v: String, n: String, c: Color, pal: Pal) = Column(Modifier.width(44.dp), horizontalAlignment = Alignment.End) {
+@Composable private fun Dato(v: String, n: String, c: Color, pal: Pal, voz: String) = Column(Modifier.width(44.dp).clearAndSetSemantics { contentDescription = voz }, horizontalAlignment = Alignment.End) {
     T(v, ts(15, 600, c, mono = true), max = 1); T(n, ts(12, 500, pal.faint, 0.2f, true), max = 1)
 }
 
@@ -482,7 +483,7 @@ fun PantallaLibre(m: Malla, a: Acciones) {
                 // Los cupos se le piden al SIA de a una materia y solo de las que tienes a la vista: se avisa cuáles son al dejar de mover la lista
                 val filas = remember { HashMap<String, LayoutCoordinates>() }
                 val alto = LocalView.current.height
-                LaunchedEffect(l.items.map { it.codigo }, l.fuente) {
+                LaunchedEffect(l.items.map { it.codigo }, l.fuente, l.cargando) {
                     val vivos = l.items.mapTo(HashSet()) { it.codigo }; filas.keys.retainAll(vivos)
                     androidx.compose.runtime.snapshotFlow { sc.isScrollInProgress to sc.value }.collect { (moviendo, _) ->
                         if (moviendo) return@collect
@@ -505,10 +506,11 @@ fun PantallaLibre(m: Malla, a: Acciones) {
                             }
                         }
                         Spacer(Modifier.width(10.dp))
-                        Dato(it.cred.ifBlank { "—" }, "CRÉD.", pal.dim, pal)
+                        Dato(it.cred.ifBlank { "—" }, "CRÉD.", pal.dim, pal, if (it.cred.isBlank()) "Créditos sin dato" else "${it.cred} créditos")
                         Spacer(Modifier.width(12.dp))
                         Dato(when { it.cupos >= 0 -> "${it.cupos}"; it.cupos == -2 && !it.sin -> "···"; else -> "—" }, "CUPOS",
-                            when { it.cupos > 0 -> pal.live; it.cupos == 0 -> pal.alert; else -> pal.faint }, pal)
+                            when { it.cupos > 0 -> pal.live; it.cupos == 0 -> pal.alert; else -> pal.faint }, pal,
+                            when { it.sin || it.cupos == -3 -> "Sin cupos por mostrar"; it.cupos >= 0 -> "${it.cupos} cupos"; it.cupos == -2 -> "Consultando cupos"; else -> "Cupos sin dato" })
                     }
                 }
             }

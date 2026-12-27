@@ -7,7 +7,7 @@ body{overflow:auto;display:block}html,body{height:auto;min-height:100%}
 .seg button.es::after{content:"";display:inline-block;width:7px;height:7px;border-radius:7px;background:currentColor;margin-left:7px;vertical-align:middle}
 #esto{text-align:center;color:var(--mu);min-height:23px}#pruebas .fila{margin:0;flex-wrap:nowrap}#pruebas .fila button{flex:1;min-height:48px}#ver{background:var(--luz);color:var(--hondo)}#ver:hover{background:#dbf5a8}
 .ops{display:grid;gap:12px}.op{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px;align-items:center;text-align:left;border-radius:26px;background:var(--pi);padding:20px 22px;min-height:0;width:100%;white-space:normal;line-height:1.5;font-weight:400}
-.op:hover{background:#ffffff24}.op[aria-pressed=true]{background:#ffffff30;box-shadow:inset 0 0 0 2px var(--luz)}
+.op:hover{background:#ffffff24}.op[aria-pressed=true]{color:var(--ink);background:#ffffff30;box-shadow:inset 0 0 0 2px var(--luz)}
 .op h3{font:400 26px/1.1 "Instrument Serif",Georgia,serif;margin:0 0 6px}.op h3 small{font:600 13px/1 Geist,sans-serif;background:var(--luz);color:var(--hondo);border-radius:9px;padding:4px 9px;margin-left:9px;vertical-align:4px;white-space:nowrap}
 .op p+p{color:var(--mu);margin-top:4px}.op .tira{display:flex;gap:6px}.op .tira img{height:172px;width:auto;border-radius:12px;display:block}
 #manda-s p{color:var(--mu)}#llevas{font-size:17px;color:var(--ink)!important;margin-bottom:12px!important}#llevas b{font-weight:600}
