@@ -44,6 +44,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.CornerRadius
@@ -101,6 +103,9 @@ object Elegir {
     var q by mutableStateOf("")
     var n by mutableIntStateOf(0); var bn by mutableIntStateOf(0)   // cuántas veces se abrió: cada vez empieza limpia
     /** Cómo se dibuja la pantalla mientras cambia: 0 = en su sitio, 1 = ya salió (se lee al dibujar, no recompone). */
+    var llega by mutableStateOf(false)            // la malla nueva ya está entrando
+    /** Entre que se cierra la hoja y queda la malla nueva: el encabezado de paso manda. */
+    val pasa get() = elegida != null && !abierta && Est.tab == "malla"
     val fuera = Animatable(0f)
     var lado = 1f
     val tapa: Boolean get() = abierta || busca || elegida != null
@@ -133,12 +138,16 @@ private fun mezcla(a: Float, b: Float, t: Float) = a + (b - a) * t
 private suspend fun Animatable<Float, androidx.compose.animation.core.AnimationVector1D>.va(a: Float, c: androidx.compose.animation.core.AnimationSpec<Float>) { if (Est.reducido) snapTo(a) else animateTo(a, c) }
 
 /** La malla vieja sale por la izquierda y la nueva entra por la derecha. */
-fun Modifier.cambioDeMalla(): Modifier = graphicsLayer { val f = Elegir.fuera.value; if (f != 0f) { translationX = -size.width * .16f * f * Elegir.lado; alpha = 1f - f } }
+fun Modifier.cambioDeMalla(): Modifier = drawWithContent {
+    // Mientras cambia, el encabezado lo pone la hoja (quieto): el de la página se tapa para que no se vean dos
+    if (Elegir.pasa && Elegir.fuera.value != 0f) clipRect(top = Est.top.toPx() + 64.dp.toPx()) { this@drawWithContent.drawContent() } else drawContent()
+}.graphicsLayer { val f = Elegir.fuera.value; if (f != 0f) { translationX = -size.width * .16f * f * Elegir.lado; alpha = 1f - f } }
 
 /** El encabezado se queda en su sitio mientras lo demás cambia: solo el nombre rueda. Es el hilo que une las dos mallas. */
 @Composable
-private fun Encabezado(pal: Pal, nombre: String, visible: Boolean) {
+private fun Encabezado(pal: Pal, viejo: String, nuevo: String, visible: Boolean) {
     AnimatedVisibility(visible, enter = fadeIn(tween(1)), exit = fadeOut(tween(160))) {
+        var nombre by remember { mutableStateOf(viejo) }; LaunchedEffect(nuevo) { if (nuevo != "") { delay(120); nombre = nuevo } }
         Row(Modifier.padding(top = Est.top + 12.dp).padding(horizontal = 20.dp).fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).drawBehind { drawRect(Verde.A); drawImage(Luz.verde, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()), alpha = .75f) }, contentAlignment = Alignment.Center) { SignoVivo(Color.White, 27.dp, false) }
             Spacer(Modifier.width(12.dp))
@@ -177,7 +186,7 @@ fun ElegirCapa(pal: Pal, a: Acciones) {
     fun elegir(k: String, s: String?) {
         if (Elegir.elegida != null) return
         if (k == Elegir.actual && (if (s == null) Elegir.doble == null else Elegir.doble == (k to s))) { Tacto.tic(); Elegir.cierra(); return }
-        Tacto.confirmar(); Elegir.elegida = k; val vez = Elegir.n
+        Tacto.confirmar(); Elegir.llega = false; Elegir.elegida = k; val vez = Elegir.n
         sc.launch {
             delay(if (Est.reducido) 0 else 360); Elegir.abierta = false; delay(if (Est.reducido) 0 else 120)
             if (Elegir.elegida != k || Elegir.n != vez) return@launch
@@ -192,16 +201,15 @@ fun ElegirCapa(pal: Pal, a: Acciones) {
         if (Est.recargando || Elegir.elegida == null) return@LaunchedEffect
         delay(if (Est.reducido) 0 else 380); Elegir.actual = Elegir.elegida ?: return@LaunchedEffect
         DESPLAZAMIENTOS.values.forEach { it.scrollTo(0) }
-        Elegir.lado = -1f; Elegir.fuera.snapTo(1f)
+        Elegir.llega = true; Elegir.lado = -1f; Elegir.fuera.snapTo(1f)
         launch { Elegir.fuera.va(0f, tween(460, easing = FRENA)) }; delay(if (Est.reducido) 0 else 300); Elegir.elegida = null
     }
     // La pantalla nunca se queda corrida si el cambio se corta a la mitad
     LaunchedEffect(Elegir.elegida) { if (Elegir.elegida == null && Elegir.fuera.value != 0f && !Elegir.fuera.isRunning) Elegir.fuera.va(0f, tween(240)) }
-    val sale = Elegir.elegida != null && !Elegir.abierta
     if (Elegir.elegida != null) Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { } })
     val nueva = Elegir.carreras.firstOrNull { it.k == Elegir.elegida }
-    Silueta(nueva, pal, sale && Est.tab == "malla", Modifier)
-    Encabezado(pal, if (sale) nueva?.n ?: "" else Est.malla?.prog ?: "", sale)
+    Silueta(nueva, pal, Elegir.pasa && !Elegir.llega, Modifier)
+    Encabezado(pal, Elegir.carreras.firstOrNull { it.k == Elegir.actual }?.n ?: "", nueva?.n ?: "", Elegir.pasa)
     CarreraHoja(pal, a) { k, s -> elegir(k, s) }
     LupaEstira(pal, a)
 }
@@ -248,7 +256,7 @@ private fun Fila(c: Carrera, pal: Pal, dos: Boolean, p: String?, principal: Stri
     // La elegida se llena de luz desde tu dedo, igual que al aprobar una materia
     val luz = remember(c.k) { Animatable(0f) }; var dedo by remember { mutableStateOf(Offset.Zero) }; val caja = remember { arrayOf(Offset.Zero) }
     LaunchedEffect(va) { if (va) { dedo = Dedo.p - caja[0]; luz.snapTo(0f); luz.va(1f, tween(420, easing = FRENA)) } else luz.snapTo(0f) }
-    val dato = (if (aqui) "TU CARRERA · " else if (esP) "PRINCIPAL · " else "") + if (comun >= 0) "$comun EN COMÚN" else "${c.cr} CR · ${c.mats} MAT" + if (c.pct > 0) " · ${c.pct} %" else ""
+    val dato = (if (aqui) "TU CARRERA · " else if (esP) "PRINCIPAL · " else "") + if (comun >= 0) "$comun EN COMÚN" else "${c.cr} CR" + (if (aqui || esP) "" else " · ${c.mats} MAT") + if (c.pct > 0) " · ${c.pct}\u00a0%" else ""
     Row(Modifier.fillMaxWidth().onGloballyPositioned { caja[0] = it.boundsInWindow().topLeft }.clip(RoundedCornerShape(16.dp)).background(if (aqui || esP) pal.chip else Color.Transparent)
         .drawBehind { if (luz.value > 0f) clipPath(Path().apply { addOval(Rect(dedo, hypot(size.width, size.height) * luz.value)) }) { drawRect(Verde.A); drawImage(Luz.verde, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt())) } }
         .semantics { contentDescription = "${c.n}, ${c.cr} créditos, ${c.pct} % completado" + (if (aqui) ", tu carrera de ahora" else if (esP) ", principal" else "") + if (comun >= 0) ", $comun materias en común con $principal" else ""; role = Role.Button; selected = aqui || esP }

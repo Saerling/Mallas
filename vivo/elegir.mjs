@@ -19,7 +19,7 @@ try {
   await toca('Carrera: '); await W(900); await toca('Ingeniería Industrial', 1); await W(900); igual('la misma solo cierra', [await prog(), await donde()], ['industrial', 'Malla']);
   await toca('Carrera: '); await W(900); await clic(190, 20); await W(700); igual('tocar fuera la cierra', await donde(), 'Malla');
   // Doble titulación
-  await p.evaluate(() => vivo.abrir('demo')); await W(3000); await toca('Carrera: '); await W(900); await toca('Doble titulación', 1); await W(700); await f('dob-1'); igual('dice cuántas comparte', (await busca('EN COMÚN')).length > 5, true);
+  await p.evaluate(() => vivo.abrir('demo')); await W(3000); await malla(); await W(1200); await toca('Carrera: '); await W(900); await toca('Doble titulación', 1); await W(700); await f('dob-1'); igual('dice cuántas comparte', (await busca('EN COMÚN')).length > 5, true);
   await toca('Ingeniería Industrial', 1); await W(900); await f('dob-2'); igual('sale Tu camino', [(await busca('Entrar con las dos')).length > 0, (await busca('materias en común')).length > 0], [true, true]);
   await toca('Pídela en el SIA'); await W(600); await f('dob-3'); await toca('Cambiar', 1); await W(700); igual('cambiar la segunda', (await busca('EN COMÚN')).length > 5, true); await toca('Ingeniería de Sistemas', 1); await W(900);
   await toca('Entrar con las dos', 1); for (const t of [200, 300, 500, 900]) { await W(t); await f('dob-e' + t); } await W(1500); igual('entra con las dos', [await prog(), await donde()], ['quimica+sistemas', 'Malla']); await f('dob-fin');
@@ -27,7 +27,7 @@ try {
   // Desde Info, Ajustes y la búsqueda
   await js('openLanding(true)'); await W(900); igual('desde Info', await donde(), 'Cambiar de carrera'); await p.evaluate(() => vivo.app.appAtras()); await W(700); await js("mallasNativo.ajuste('carrera')"); await W(900); igual('desde Ajustes', await donde(), 'Cambiar de carrera'); await p.evaluate(() => vivo.app.appAtras()); await W(700);
   // La lupa
-  await toca('Buscar materia'); for (const t of [50, 70, 100, 150, 700]) { await W(t); await f('lup-a' + t); } igual('abre la lupa', await donde(), 'Buscar'); igual('están las acciones', (await Promise.all(['Cambiar modo', 'Cambiar de carrera', 'Actualizar cupos', 'Copiar horario', 'Imprimir', 'Exportar', 'Importar', 'novedades', 'comentarios', 'café'].map(busca))).map(x => x.length > 0).includes(false), false);
+  await toca('Buscar materia'); for (const t of [50, 70, 100, 150, 700]) { await W(t); await f('lup-a' + t); } igual('abre la lupa', await donde(), 'Buscar'); for (const q of ['modo', 'cambiar de', 'cupos', 'copiar', 'imprimir', 'exportar', 'importar', 'novedades', 'comentarios', 'café']) { await p.keyboard.type(q); await W(200); if ((await busca('Nada con')).length) di('MAL la búsqueda no halla la acción', q); await toca('Borrar'); await W(120); }
   await p.keyboard.type('1000005', { delay: 30 }); await W(400); await f('lup-codigo'); igual('halla por código', (await busca('Cálculo Integral')).length > 0, true); await toca('Borrar'); await W(300); await p.keyboard.type('termo', { delay: 30 }); await W(400); await f('lup-termo');
   await p.keyboard.press('Enter'); await W(1200); di('  Enter lleva a', await donde()); await f('lup-enter'); await p.evaluate(() => vivo.app.appAtras()); await W(700);
   await toca('Buscar materia'); await W(900); await p.keyboard.type('zzz'); await W(300); await f('lup-nada'); await p.evaluate(() => vivo.app.appAtras()); for (const t of [60, 80, 120, 600]) { await W(t); await f('lup-c' + t); } igual('atrás la cierra', await donde(), 'Malla');
