@@ -20,6 +20,9 @@ vivo.oscuro = () => matchMedia('(prefers-color-scheme: dark)').matches;
 vivo.letraLargo = n => vivo.letras[n].length;
 vivo.letraDato = (n, i) => vivo.letras[n][i];
 
+/* Las carreras con su avance, para las formas nuevas de cambiar de carrera (lo mismo que app.js arma en la bienvenida) */
+vivo.carreras = () => vivo.valor(`(function(){var P=window.PROG,L=P.lista||{},o=[];['quimica','sistemas','industrial','civil','mecanica','mecatronica','electrica','electronica','agricola'].forEach(function(k){try{var s=k==='quimica'?dataIQ:L[k].semestres,cr=s.map(function(x){return x.mat.reduce(function(a,m){return a+(+m.c||0)},0)}),av=P.avance?P.avance(k):{pct:0};o.push({k:k,n:P.nombreDe(k),c:P.corto(k),cr:k==='quimica'?180:(L[k].creditos||cr.reduce(function(a,b){return a+b},0)),m:s.reduce(function(a,x){return a+x.mat.length},0),s:cr,p:Math.round(av.pct||0)})}catch(e){}});return JSON.stringify({id:P.id,dp:P.doble?P.doble.p:'',ds:P.doble?P.doble.s:'',l:o})})()`) || '{}';
+
 /* ---------- Ventanas que en el teléfono pone Android ---------- */
 vivo.preguntar = (texto, campo, valor) => cola(() => vivo.app.appPreguntar(String(texto), campo, String(valor || '')));
 vivo.respuesta = (ok, v) => { const f = vivo.reintento; vivo.reintento = null; if (!ok || !f) return; vivo.respuestas = [v]; cola(() => { f(); setTimeout(() => { vivo.respuestas = []; vivo.importando = null; }, 900); }); };

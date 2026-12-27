@@ -20,6 +20,12 @@ val Serif = Letras.serif()
         t = cambia(t, 'return this.semantics { if (enabled)', 'return this.piezaToque().semantics { if (enabled)')
         t = cambia(t, 'if (px != null && Est.tab != "horario") MiniBarra(px, palB)', 'if (px != null && Est.tab != "horario") Box(Modifier.guia("mini")) { MiniBarra(px, palB)')
         t = cambia(t, '{ Portada.entrar(); a.ir("horario") }', '{ Portada.entrar(); a.ir("horario") } }')
+        # Las opciones para escoger (27 dic): solo en la página de muestra
+        t = cambia(t, '.toque { a.js("openProgramas()") }', '.toque { if (Opc.carrera > 0) Opc.abrirCarrera(a) else a.js("openProgramas()") }')
+        t = cambia(t, """a.js("mallasNativo.ajuste('carrera')")""", """if (Opc.carrera > 0) Opc.abrirCarrera(a) else a.js("mallasNativo.ajuste('carrera')")""")
+        t = cambia(t, '.toque { Tacto.tic(); a.js("mallasNativo.buscar()") }', '.toque { if (Opc.lupa > 0) Opc.abrirLupa() else { Tacto.tic(); a.js("mallasNativo.buscar()") } }')
+        t = cambia(t, '        if (Est.recargando) Box(', '        OpcionesCapa(pal, a)\n        if (Est.recargando && Opc.elegida == null) Box(')
+        t = cambia(t, 'm?.landing == true || Est.menu != null || Est.bienvenida', 'm?.landing == true || Est.menu != null || Est.bienvenida || Opc.tapa')
     for g, a, n in (('Nativo', '.verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, top = Est.top + 12.dp', 'Ajustes'), ('Bienvenida', 'Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())', 'Bienvenida')):
         if f == g: t = cambia(t, a, a.replace('rememberScrollState()', f'DESPLAZAMIENTOS.getOrPut("{n}") {{ ScrollState(0) }}'))
     if f == 'Horario': t = cambia(t, r'l.estado.replace(Regex("[\\x{1F300}-\\x{1FAFF}\\x{2600}-\\x{27BF}\\x{FE0F}]\\s*"), "")', 'sinDibujos(l.estado)')
@@ -30,4 +36,5 @@ val Serif = Letras.serif()
         for v in ('principal', 'segunda'): t = cambia(t, f'var {v} by remember {{ mutableStateOf<String?>(null) }}', f'var {v} by Vivo.{v}')
     if f in ('Signo', 'Efectos', 'Bienvenida'): t = re.sub(r'^@file:OptIn.*\n', '', t, flags=re.M) if f == 'Signo' else t
     open('gen/' + f + '.kt', 'w').write(t)
+shutil.copy('opciones/Opciones.kt', 'gen/Opciones.kt')
 print('listo')

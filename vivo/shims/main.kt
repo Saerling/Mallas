@@ -256,7 +256,7 @@ private fun primeraVez(m: Malla) {
     val eraNativo = modoNativo == true
     modoNativo = null; Est.capa = false; Est.menu = null; Est.foco = null; Est.focoA = null; Est.picker = null; Est.horDet = null; sinCache = true
     if (Est.malla == null || !Est.listo) { Est.listo = false; Est.cargas++; retirarEntrada(8000) }
-    else { Est.recargando = true; recargaTab = Est.tab; if (eraNativo) { alfaWeb(0f); alcance.launch { pantallaAlfa.animateTo(.45f, tween(160)) } }
+    else { Est.recargando = true; recargaTab = Est.tab; if (eraNativo) { alfaWeb(0f); if (Opc.elegida == null) alcance.launch { pantallaAlfa.animateTo(.45f, tween(160)) } }
         val n = ++recargas; tras(6000) { if (recargas == n && Est.recargando) { terminarRecarga(); syncCapas() } } }
 }
 /** Como abrir la app de nuevo. */
@@ -265,7 +265,7 @@ private fun primeraVez(m: Malla) {
     Est.nordOk = vLeer("nord_ok") == "true"; Est.nord = Est.nordOk && vLeer("nord") == "true"; Est.colorUltimo = vLeer("color")
     Est.pista = vLeer("pista_vista") != "true"; Est.presionModo = if (vLeer("presion_modo") == "A") "A" else "B"; Ultimo.pct = vLeer("ult_pct"); Ultimo.creditos = vLeer("ult_cr")
     Est.dark = vLeer("oscuro") != "false"
-    Vivo.limpia(); Est.reiniciar(); Est.bienvenida = false; Est.entradaFin = false; Est.dice = null; Est.aviso = null; Est.tab = "malla"; pregunta = null; VISTOS.clear(); DESPLAZAMIENTOS.clear()
+    alcance.launch { Opc.quieto() }; Vivo.limpia(); Est.reiniciar(); Est.bienvenida = false; Est.entradaFin = false; Est.dice = null; Est.aviso = null; Est.tab = "malla"; pregunta = null; VISTOS.clear(); DESPLAZAMIENTOS.clear()
     modoNativo = null; pantallaVista = true; recorridoProgramado = false; recargaTab = null; alcance.launch { pantallaAlfa.snapTo(1f) }
     Portada.p.floatValue = 0f; Portada.pedir = false; Portada.visible = false; vuelta++
 }
@@ -281,7 +281,7 @@ private fun responder(ok: Boolean, v: String) { pregunta = null; vRespuesta(ok, 
 /** Lleva la app a una pantalla o estado (el índice). */
 @JsExport fun appHacer(c: String, x: String) {
     when (c) {
-        "cerrar" -> { Vivo.limpia(); Est.drawer = false; if (Est.menu != null) vJs("mallasNativo.cerrarMenu()"); Est.menu = null; Est.foco = null; Est.focoA = null; Est.picker = null; Est.horDet = null; Est.respaldo = false; Est.anuncio = false; Est.anuncioEstado = ""; Est.aviso = null; Est.dice = null; Est.upd = ""
+        "cerrar" -> { Opc.cierra(); Vivo.limpia(); Est.drawer = false; if (Est.menu != null) vJs("mallasNativo.cerrarMenu()"); Est.menu = null; Est.foco = null; Est.focoA = null; Est.picker = null; Est.horDet = null; Est.respaldo = false; Est.anuncio = false; Est.anuncioEstado = ""; Est.aviso = null; Est.dice = null; Est.upd = ""
             if (Est.recorrido >= 0) { Est.recorrido = -1; ACC.recorridoListo() }; if (Est.recargando) terminarRecarga(); if (pregunta != null) responder(false, ""); Est.presionModo = if (vLeer("presion_modo") == "A") "A" else "B"; Portada.entrar() }
         "portada" -> { Portada.p.floatValue = 0f; Portada.pedir = false; Portada.visible = false; vuelta++ }
         "tab" -> ACC.ir(x)
@@ -308,6 +308,9 @@ private fun titulo() = if (Est.bienvenida) "Bienvenida" else if (Est.drawer) "Aj
 /** En qué pantalla estás, con su nombre. Vacío si manda una ventana de la página. */
 @JsExport fun appPantalla(): String = when {
     pregunta != null -> "Ventana de confirmar"
+    Opc.elegida != null -> "Cambiando de carrera"
+    Opc.abierta -> "Cambiar de carrera"
+    Opc.busca -> "Buscar"
     Est.bienvenida -> "Bienvenida"
     Portada.visible -> "Portada"
     Est.recorrido >= 0 -> "Recorrido, paso ${Est.recorrido + 1}"
@@ -376,7 +379,7 @@ fun main() {
                 LaunchedEffect(vuelta) { if (vuelta > 0) { delay(30); Portada.visible = true } }
                 LaunchedEffect(Unit) { snapshotFlow { if (Portada.visible) 1f - Portada.p.floatValue else 0f }.collect { vBaja((it * VISTA.height / densidad).toDouble()) } }
                 FondoVista(); PintaPagina { vCss(it) }
-                if (pantallaVista) Box(Modifier.fillMaxSize().graphicsLayer { alpha = pantallaAlfa.value }) { Pantalla(ACC) }
+                if (pantallaVista) Box(Modifier.fillMaxSize().graphicsLayer { alpha = pantallaAlfa.value }.escena()) { Pantalla(ACC) }
                 Capa(ACC)
                 Confirmar()
                 LaunchedEffect(Unit) { vLista() }
@@ -384,6 +387,9 @@ fun main() {
         } }
     }
 }
+/** Qué forma de cambiar de carrera (1 a 3) y de buscar (1 a 3) se prueba. 0 es como hoy. */
+@JsExport fun appOpcion(carrera: Int, lupa: Int) { alcance.launch { Opc.quieto(); Opc.carrera = carrera; Opc.lupa = lupa } }
+@JsExport fun appProbar(que: String) { if (que == "carrera") Opc.abrirCarrera(ACC) else Opc.abrirLupa() }
 @JsExport fun appModo(m: String) = ACC.modo(m)
 @JsExport fun appColor(c: String) { if (c == "Nord") { Est.nordOk = true }; ACC.color(c) }
 /** El navegador no entiende la misma expresión: quita los emojis y el espacio que dejan. */
