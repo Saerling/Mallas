@@ -1,0 +1,17 @@
+body{overflow:auto;display:block}html,body{height:auto;min-height:100%}
+#vista{display:grid;grid-template-columns:minmax(330px,430px) minmax(0,1fr);gap:48px;max-width:1240px;margin:0 auto;padding:0 32px}
+#centro{position:sticky;top:0;height:100vh;height:100dvh;padding:18px 0 14px;gap:12px}
+#hoja{display:block;padding:34px 0 70px}#hoja header{display:block;padding:0 0 10px}#hoja h1{font-size:46px}#hoja header p{display:block;margin-top:10px;max-width:56ch;font-size:16px}
+#hoja section{padding:30px 0 6px}#hoja h2{font-size:31px;margin-bottom:14px}
+#pruebas{width:100%;flex:none;display:grid;gap:9px}.seg{display:flex;background:var(--pi);border-radius:99px;padding:4px}.seg button{flex:1;background:none;min-height:42px;padding:0 8px;white-space:nowrap}.seg button[aria-selected=true],.seg button[aria-pressed=true]{background:#fff;color:var(--hondo)}
+.seg button.es::after{content:"";display:inline-block;width:7px;height:7px;border-radius:7px;background:currentColor;margin-left:7px;vertical-align:middle}
+#esto{text-align:center;color:var(--mu);min-height:23px}#pruebas .fila{margin:0;flex-wrap:nowrap}#pruebas .fila button{flex:1;min-height:48px}#ver{background:var(--luz);color:var(--hondo)}#ver:hover{background:#dbf5a8}
+.ops{display:grid;gap:12px}.op{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px;align-items:center;text-align:left;border-radius:26px;background:var(--pi);padding:20px 22px;min-height:0;width:100%;white-space:normal;line-height:1.5;font-weight:400}
+.op:hover{background:#ffffff24}.op[aria-pressed=true]{background:#ffffff30;box-shadow:inset 0 0 0 2px var(--luz)}
+.op h3{font:400 26px/1.1 "Instrument Serif",Georgia,serif;margin:0 0 6px}.op h3 small{font:600 13px/1 Geist,sans-serif;background:var(--luz);color:var(--hondo);border-radius:9px;padding:4px 9px;margin-left:9px;vertical-align:4px;white-space:nowrap}
+.op p+p{color:var(--mu);margin-top:4px}.op .tira{display:flex;gap:6px}.op .tira img{height:172px;width:auto;border-radius:12px;display:block}
+#manda-s p{color:var(--mu)}#llevas{font-size:17px;color:var(--ink)!important;margin-bottom:12px!important}#llevas b{font-weight:600}
+#nota{margin-top:10px}#pares{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:30px 26px;margin-top:18px}#pares h3{font-size:16px;font-weight:600;margin:0 0 4px}#pares p{color:var(--mu);margin-bottom:10px}#pares div{display:grid;grid-template-columns:1fr 1fr;gap:8px}#pares img{width:100%;border-radius:16px;display:block}#ya>p{color:var(--mu)}
+.fotos #carga{display:none}
+@media(max-width:1080px){.op{grid-template-columns:minmax(0,1fr)}#vista{gap:30px;padding:0 20px}}
+@media(max-width:760px){#vista{display:block;padding:0 14px}#centro{position:relative;padding:8px 0 10px;height:calc(100svh - 52px)}#hoja{padding-top:20px}#hoja h1{font-size:36px}.op .tira img{height:150px}#pares{grid-template-columns:minmax(0,1fr)}}

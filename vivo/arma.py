@@ -52,6 +52,7 @@ shutil.copytree('pagina', P, dirs_exist_ok=True, ignore=shutil.ignore_patterns('
 import base64, json
 json.dump({f[:-5]: 'data:image/webp;base64,' + base64.b64encode(open('pagina/fotos/' + f, 'rb').read()).decode() for f in sorted(os.listdir('pagina/fotos'))}, open(P + 'fotos.json', 'w'))
 T = [(p, os.path.getsize(P + p)) for p in ['app/' + n for n in un if n.endswith('.wasm')] + ['letras/' + n for n in sorted(os.listdir(P + 'letras'))] + ['datos.json']]
-t = open(P + 'index.html').read(); assert '/*TAMANOS*/' in t
-open(P + 'index.html', 'w').write(t.replace('/*TAMANOS*/', 'const TAMANOS=' + repr([list(x) for x in T]).replace("'", '"') + ';'))
+for f in ('index.html', 'opciones.html'):
+    t = open(P + f).read(); assert '/*TAMANOS*/' in t
+    open(P + f, 'w').write(t.replace('/*TAMANOS*/', 'const TAMANOS=' + repr([list(x) for x in T]).replace("'", '"') + ';'))
 print(sum(os.path.getsize(os.path.join(d, f)) for d, _, fs in os.walk(P) for f in fs) / 1e6, 'MB')

@@ -144,7 +144,7 @@ fun Modifier.escena(): Modifier {
 private fun Encabezado(pal: Pal, nombre: String, visible: Boolean) {
     AnimatedVisibility(visible, enter = fadeIn(tween(1)), exit = fadeOut(tween(160))) {
         Row(Modifier.padding(top = Est.top + 12.dp).padding(horizontal = 20.dp).fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).drawBehind { drawRect(Verde.A); drawImage(Luz.verde, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()), alpha = .75f) }, contentAlignment = Alignment.Center) { SignoVivo(Color.White, 27.dp, true) }
+            Box(Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).drawBehind { drawRect(Verde.A); drawImage(Luz.verde, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()), alpha = .75f) }, contentAlignment = Alignment.Center) { SignoVivo(Color.White, 27.dp, false) }
             Spacer(Modifier.width(12.dp))
             androidx.compose.animation.AnimatedContent(nombre, Modifier.weight(1f), transitionSpec = {
                 (androidx.compose.animation.slideInVertically(tween(360, easing = FRENA)) { it } + fadeIn(tween(240))) togetherWithX (androidx.compose.animation.slideOutVertically(tween(260, easing = FastOutLinearInEasing)) { -it } + fadeOut(tween(160)))
