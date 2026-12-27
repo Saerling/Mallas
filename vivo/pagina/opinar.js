@@ -96,7 +96,7 @@ $('lista').onclick = async e => { const b = e.target.closest('button'); if (!b) 
 
 /* ---------- Mandar ---------- */
 const limpio = s => String(s).replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]|[\uE000-\uF8FF]|[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u00ad\u200b\u200c\u200e\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g, '');
-const plano = () => { const l = vivas(); return `Mis opiniones de la app Mallas 0.1.125 (${l.length})\n\n` + l.map((o, i) => `${i + 1}. ${o.pantalla}${o.pieza ? ' > ' + o.pieza : ' > toda la pantalla'} (${o.color}, ${o.modo})\n${o.texto}`).join('\n\n'); };
+const plano = () => { const l = vivas(); return `Mis opiniones de la app Mallas (${l.length})\n\n` + l.map((o, i) => `${i + 1}. ${o.pantalla}${o.pieza ? ' > ' + o.pieza : ' > toda la pantalla'} (${o.color}, ${o.modo})\n${o.texto}`).join('\n\n'); };
 const dice = t => { $('nota').textContent = t; };
 async function botones() { let c = 'off'; try { c = room ? await room.canSendToClaudeSession() : 'off'; } catch (e) {} vivo.puede = c; $('manda').hidden = !(vivas().length && (c === 'available' || c === 'available_if_opened')); }
 $('manda').onclick = () => {

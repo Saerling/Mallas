@@ -15,3 +15,4 @@ body{overflow:auto;display:block}html,body{height:auto;min-height:100%}
 .fotos #carga{display:none}
 @media(max-width:1080px){.op{grid-template-columns:minmax(0,1fr)}#vista{gap:30px;padding:0 20px}}
 @media(max-width:760px){#vista{display:block;padding:0 14px}#centro{position:relative;padding:8px 0 10px;height:calc(100svh - 52px)}#hoja{padding-top:20px}#hoja h1{font-size:36px}.op .tira img{height:150px}#pares{grid-template-columns:minmax(0,1fr)}}
+.pie{color:var(--mu);margin-top:14px;max-width:62ch}

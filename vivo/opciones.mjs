@@ -20,10 +20,17 @@ try {
     await toca('Carrera: '); await W(1100); await f(`car${o}-otra`); await p.evaluate(() => vivo.app.appAtras()); await W(900); igual('atrás la cierra ' + o, await donde(), 'Malla'); await f(`car${o}-atras`);
     await p.evaluate(() => vivo.abrir('demo')); await W(3500);
   }
+  // Doble titulación con la tuya de principal, en las tres
+  for (const o of [1, 2, 3]) {
+    await p.evaluate(o => irA('malla').then(() => vivo.app.appOpcion(o, 0)), o); await W(1500); await toca('Carrera: '); await W(1200);
+    if (o === 2) { await toca('Doble', 0); await W(500); await p.mouse.click(...en(364, 420)); await W(1100); await f('dob2-a'); await p.mouse.click(...en(270, 780)); await W(500); await f('dob2-b'); await p.mouse.click(...en(270, 780)); }
+    else { await toca('Doble titulación', 1); await W(500); await toca(o === 1 ? 'Ingeniería Química' : 'Química'); await W(400); await toca(o === 1 ? 'Ingeniería Industrial' : 'Industrial'); await W(600); await p.mouse.move(...en(190, 600)); await p.mouse.wheel(0, 900); await W(600); await f(`dob${o}-b`); await toca('Entrar con las dos', 1); }
+    for (const t of [150, 200, 300, 500, 900]) { await W(t); await f(`dob${o}-e${t}`); } await W(1500); di('  doble', String(o), await prog(), await donde()); await f(`dob${o}-fin`); await p.evaluate(() => vivo.abrir('demo')); await W(3500);
+  }
   for (const o of [1, 2, 3]) {
     await p.evaluate(o => irA('malla').then(() => vivo.app.appOpcion(0, o)), o); await W(1500); await toca('Buscar materia'); for (const t of [60, 90, 130, 200, 700]) { await W(t); await f(`lup${o}-a${t}`); }
     igual('abre lupa ' + o, await donde(), 'Buscar'); await p.keyboard.type('calc', { delay: 40 }); await W(500); await f(`lup${o}-q`); await p.evaluate(() => vivo.app.appAtras()); for (const t of [80, 100, 600]) { await W(t); await f(`lup${o}-c${t}`); } igual('cierra lupa ' + o, await donde(), 'Malla');
-    await toca('Buscar materia'); await W(900); await p.keyboard.type('integral'); await W(300); await toca('Cálculo Integral'); await W(1200); di('  al elegir', await donde()); await f(`lup${o}-va`);
+    await toca('Buscar materia'); await W(900); await p.keyboard.type(o === 1 ? '1000005' : 'integral'); await W(300); await toca('Cálculo Integral'); await W(1200); di('  al elegir', await donde()); await f(`lup${o}-va`);
   }
 } catch (e) { di('CORTE', String(e).slice(0, 600)); }
 fs.writeFileSync('salida/opciones.txt', log.join('\n')); await b.close();

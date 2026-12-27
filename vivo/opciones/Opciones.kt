@@ -85,6 +85,7 @@ import kotlin.math.roundToInt
    Viven solo en la página de muestra; la app no las trae hasta que Juan escoja.
    ============================================================================ */
 @JsFun("() => window.vivo.carreras()") private external fun vCarreras(): String
+@JsFun("() => window.vivo.codigos()") private external fun vCodigos(): String
 
 object Opc {
     var carrera by mutableIntStateOf(0)          // 0 = como hoy, 1 hoja, 2 baraja, 3 índice
@@ -101,7 +102,8 @@ object Opc {
     val abre = Animatable(0f)                    // la baraja: 0 pantalla completa, 1 tarjeta
     val pos = Animatable(0f)                     // la baraja: qué carrera está al centro
     var n by mutableIntStateOf(0); var bn by mutableIntStateOf(0)   // cuántas veces se abrió: cada vez empieza limpia
-    fun abrirLupa() { bn++; busca = true; Tacto.tic() }
+    var codigos = emptyMap<String, String>()
+    fun abrirLupa() { codigos = runCatching { JSONObject(vCodigos()).m.mapValues { it.value.toString() } }.getOrDefault(emptyMap()); bn++; busca = true; Tacto.tic() }
     val tapa: Boolean get() = abierta || busca || elegida != null
 
     fun abrirCarrera(a: Acciones) {
@@ -120,6 +122,8 @@ object Opc {
 }
 
 private val FRENA = SALIDA
+/** Con movimiento reducido, todo llega de una. */
+private suspend fun Animatable<Float, androidx.compose.animation.core.AnimationVector1D>.va(a: Float, c: androidx.compose.animation.core.AnimationSpec<Float>) { if (Est.reducido) snapTo(a) else animateTo(a, c) }
 private fun mezcla(a: Float, b: Float, t: Float) = a + (b - a) * t
 
 /** Lo que le pasa a la pantalla entera de la app: se corre, se apaga o se vuelve una tarjeta. */
@@ -146,7 +150,7 @@ private fun Encabezado(pal: Pal, nombre: String, visible: Boolean) {
         Row(Modifier.padding(top = Est.top + 12.dp).padding(horizontal = 20.dp).fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).drawBehind { drawRect(Verde.A); drawImage(Luz.verde, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()), alpha = .75f) }, contentAlignment = Alignment.Center) { SignoVivo(Color.White, 27.dp, false) }
             Spacer(Modifier.width(12.dp))
-            androidx.compose.animation.AnimatedContent(nombre, Modifier.weight(1f), transitionSpec = {
+            androidx.compose.animation.AnimatedContent(nombre, Modifier.weight(1f), transitionSpec = { if (Est.reducido) fadeIn(tween(1)) togetherWithX fadeOut(tween(1)) else
                 (androidx.compose.animation.slideInVertically(tween(360, easing = FRENA)) { it } + fadeIn(tween(240))) togetherWithX (androidx.compose.animation.slideOutVertically(tween(260, easing = FastOutLinearInEasing)) { -it } + fadeOut(tween(160)))
             }, label = "nombre") { n -> Box(Modifier.height(48.dp), contentAlignment = Alignment.CenterStart) { T(n, ts(16, 500, pal.text, -0.1f), max = 1) } }
             Spacer(Modifier.width(8.dp)); Redondo(P.gear, pal, 48.dp, "Ajustes") {}
@@ -183,10 +187,13 @@ fun OpcionesCapa(pal: Pal, a: Acciones) {
         if (Opc.elegida != null) return
         if (k == Opc.actual && s == null && Opc.doble == null || s != null && Opc.doble == (k to s) && k == Opc.actual) { Tacto.tic(); Opc.cierra(); return }
         Tacto.confirmar(); Opc.elegida = k
+        val vez = Opc.n
         sc.launch {
-            when (Opc.carrera) { 1 -> { delay(360); Opc.abierta = false; delay(120); Opc.entra = 1f; Opc.fuera.animateTo(1f, tween(240, easing = FastOutLinearInEasing)) }
-                2 -> delay(if (Est.reducido) 0 else 430)
-                else -> { Opc.fuera.snapTo(1f); delay(420); Opc.abierta = false } }
+            when (Opc.carrera) { 1 -> { delay(360); Opc.abierta = false; delay(120); if (Opc.elegida != k || Opc.n != vez) return@launch; Opc.entra = 1f; Opc.fuera.va(1f, tween(240, easing = FastOutLinearInEasing)) }
+                2 -> { if (k == Opc.actual) { launch { Opc.pos.va(Opc.lista.indexOfFirst { it.k == k }.toFloat(), tween(260, easing = FRENA)) }; launch { Opc.abre.va(0f, spring(dampingRatio = .92f, stiffness = 320f)) } }   // doble con la tuya de principal: vuelve a crecer tu malla
+                    delay(if (Est.reducido) 0 else 430) }
+                else -> { Opc.fuera.snapTo(1f); delay(420); if (Opc.elegida == k && Opc.n == vez) Opc.abierta = false } }
+            if (Opc.elegida != k || Opc.n != vez) return@launch   // se cambió de opción a mitad de camino
             Opc.pide(a, k, s)
         }
     }
@@ -238,7 +245,7 @@ private fun CarreraHoja(pal: Pal, ir: (String, String?) -> Unit) {
             val aqui = c.k == Opc.actual && Opc.doble == null; val rol = e.rol(c.k); val va = Opc.elegida == c.k
             // La elegida se llena de luz desde tu dedo, igual que al aprobar una materia
             val luz = remember(c.k) { Animatable(0f) }; var dedo by remember { mutableStateOf(Offset.Zero) }; var caja by remember { mutableStateOf(Offset.Zero) }
-            LaunchedEffect(va) { if (va) { dedo = Dedo.p - caja; luz.snapTo(0f); luz.animateTo(1f, tween(420, easing = FRENA)) } else luz.snapTo(0f) }
+            LaunchedEffect(va) { if (va) { dedo = Dedo.p - caja; luz.snapTo(0f); luz.va(1f, tween(420, easing = FRENA)) } else luz.snapTo(0f) }
             Row(Modifier.fillMaxWidth().onGloballyPositioned { caja = it.boundsInWindow().topLeft }.clip(RoundedCornerShape(16.dp)).background(if (aqui || rol != null) pal.chip else Color.Transparent)
                 .drawBehind { if (luz.value > 0f) clipPath(Path().apply { addOval(Rect(dedo, hypot(size.width, size.height) * luz.value)) }) { drawRect(Verde.A); drawImage(Luz.verde, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt())) } }
                 .semantics { contentDescription = "${c.n}, ${c.cr} créditos" + if (aqui) ", tu carrera de ahora" else ""; role = Role.Button; selected = aqui || rol != null }
@@ -269,10 +276,10 @@ private fun CarreraBaraja(pal: Pal, ir: (String, String?) -> Unit) {
             launch { delay(90); texto.animateTo(1f, tween(300)) }; if (Est.reducido) Opc.abre.snapTo(1f) else Opc.abre.animateTo(1f, spring(dampingRatio = .84f, stiffness = 260f)) }
         else if (viva) { launch { texto.animateTo(0f, tween(130)) }
             if (Opc.abre.value > 0f) { if (Est.reducido) Opc.abre.snapTo(0f) else { launch { Opc.pos.animateTo(Opc.lista.indexOfFirst { it.k == Opc.actual }.coerceAtLeast(0).toFloat(), tween(260, easing = FRENA)) }; Opc.abre.animateTo(0f, spring(dampingRatio = .92f, stiffness = 320f)) } }
-            else { crece.animateTo(2f, tween(300)) }   // la malla de verdad ya está debajo: la tarjeta se desvanece
+            else if (crece.value > 0f) { crece.animateTo(2f, tween(300)) }   // la malla de verdad ya está debajo: la tarjeta se desvanece
             viva = false }
     }
-    LaunchedEffect(Opc.elegida) { if (Opc.elegida != null && Opc.carrera == 2) { launch { texto.animateTo(0f, tween(130)) }; if (Est.reducido) crece.snapTo(1f) else crece.animateTo(1f, spring(dampingRatio = .92f, stiffness = 210f)) } }
+    LaunchedEffect(Opc.elegida) { if (Opc.elegida != null && Opc.carrera == 2) { if (Opc.elegida == Opc.actual) { texto.animateTo(0f, tween(130)); return@LaunchedEffect }; launch { texto.animateTo(0f, tween(130)) }; if (Est.reducido) crece.snapTo(1f) else crece.animateTo(1f, spring(dampingRatio = .92f, stiffness = 210f)) } }
     PideFrecuencia(abierta, 900)
     androidx.activity.compose.BackHandler(enabled = abierta && Opc.elegida == null) { Opc.cierra() }
     if (!viva) return
@@ -334,7 +341,7 @@ private fun CarreraIndice(pal: Pal, ir: (String, String?) -> Unit) {
     val ys = remember { HashMap<String, Float>() }
     LaunchedEffect(Opc.abierta) {
         if (Opc.abierta) { montada = true; vuela.snapTo(0f); p.snapTo(0f); Opc.entra = 1f; launch { if (Est.reducido) Opc.fuera.snapTo(1f) else Opc.fuera.animateTo(1f, tween(260, easing = FRENA)) }; if (Est.reducido) p.snapTo(1f) else p.animateTo(1f, tween(760, easing = androidx.compose.animation.core.LinearEasing)) }
-        else if (montada) { if (Opc.elegida == null) { launch { Opc.fuera.animateTo(0f, tween(320, easing = FRENA)) }; p.animateTo(0f, tween(220, easing = androidx.compose.animation.core.LinearEasing)) }; montada = false }
+        else if (montada) { if (Opc.elegida == null) { launch { Opc.fuera.va(0f, tween(320, easing = FRENA)) }; p.va(0f, tween(220, easing = androidx.compose.animation.core.LinearEasing)) }; montada = false }
     }
     LaunchedEffect(Opc.elegida) { if (Opc.elegida != null && Opc.abierta) { if (Est.reducido) vuela.snapTo(1f) else vuela.animateTo(1f, tween(420, easing = androidx.compose.animation.core.CubicBezierEasing(.5f, 0f, .1f, 1f))) } }
     androidx.activity.compose.BackHandler(enabled = Opc.abierta && Opc.elegida == null) { Opc.cierra() }
@@ -375,7 +382,7 @@ private fun CarreraIndice(pal: Pal, ir: (String, String?) -> Unit) {
 // =================================================================================================
 // La búsqueda
 // =================================================================================================
-private class Hallazgo(val g: String, val ic: String, val t: String, val sub: String, val run: () -> Unit)
+private class Hallazgo(val g: String, val ic: String, val t: String, val sub: String, val run: () -> Unit) { var mas = "" }
 private fun hallazgos(a: Acciones, q0: String): List<Hallazgo> {
     val q = sinTildes(q0.trim()); val js = { c: String -> { a.js(c) } }
     val tabs = TABS.map { (k, n) -> Hallazgo("Pestañas", TAB_ICON[k] ?: P.malla, if (k == "libre") "Libre elección" else n, "") { a.ir(k) } }
@@ -384,8 +391,8 @@ private fun hallazgos(a: Acciones, q0: String): List<Hallazgo> {
         Hallazgo("Acciones", P.horario, "Imprimir horario", "", js("switchTab('horario');setTimeout(function(){MallasApp.print()},300)")), Hallazgo("Acciones", P.upd, "Exportar mi avance", "", js("respaldoExportar()")), Hallazgo("Acciones", P.upd, "Importar un respaldo", "") { a.importarRespaldo() },
         Hallazgo("Acciones", P.novedades, "Ver novedades", "", js("mallasNativo.ajuste('novedades')")), Hallazgo("Acciones", P.comentarios, "Enviar comentarios", "", js("mallasNativo.ajuste('comentarios')")), Hallazgo("Acciones", P.comentarios, "Invítame un café", "", js("mallasNativo.ajuste('cafe')")))
     if (q.isEmpty()) return tabs + acc
-    val mats = Est.malla?.sems.orEmpty().flatMap { s -> s.items.mapNotNull { (it as? MatItem)?.m }.map { m -> Hallazgo("Materias", if (m.st == "approved") P.check else P.agrup, m.n, "Sem. ${s.s} · ${m.c} cr.") { if (Est.tab != "malla") a.ir("malla"); Est.enfocar(m.id) } } }
-    return (mats + tabs + acc).filter { sinTildes(it.t + " " + it.sub).contains(q) }.take(40)
+    val mats = Est.malla?.sems.orEmpty().flatMap { s -> s.items.mapNotNull { (it as? MatItem)?.m }.map { m -> Hallazgo("Materias", if (m.st == "approved") P.check else P.agrup, m.n, "Sem. ${s.s} · ${m.c} cr.") { if (Est.tab != "malla") a.ir("malla"); Est.enfocar(m.id) }.also { h -> h.mas = Opc.codigos[m.id] ?: "" } } }
+    return (mats + tabs + acc).filter { sinTildes(it.t + " " + it.sub).contains(q) || it.mas.contains(q) }.take(40)
 }
 @Composable
 private fun Filas(l: List<Hallazgo>, q: String, pal: Pal, titulos: Boolean = true, p: (Int) -> Float) {
