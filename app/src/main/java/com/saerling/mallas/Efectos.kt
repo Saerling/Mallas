@@ -104,22 +104,15 @@ fun Rueda(valor: String, style: TextStyle, modifier: Modifier = Modifier) {
 // =================================================================================================
 // Pulido (fase 19): lo mismo de siempre, con más cuidado. Nada nuevo a la vista.
 // =================================================================================================
-/** Filo de 1 px en oscuro: más claro arriba (como luz que cae) y casi nada abajo. */
-private val FILO_OSCURO = androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.085f), Color.White.copy(alpha = 0.03f), Color.White.copy(alpha = 0.015f)))
-/** Lo mismo para lo que flota (barra, búsqueda, hojas): un poco más de brillo arriba. */
-private val FILO_DOCK = androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.17f), Color.White.copy(alpha = 0.07f), Color.White.copy(alpha = 0.045f)))
+/** Borde de las tarjetas: un hilo apenas más marcado que el papel, de día y de noche. */
+fun Modifier.filo(forma: androidx.compose.ui.graphics.Shape, pal: Pal): Modifier = border(1.dp, pal.border, forma)
 
-/** Borde de las tarjetas: en oscuro el filo con brillo arriba; en claro, el borde de siempre. */
-fun Modifier.filo(forma: androidx.compose.ui.graphics.Shape, pal: Pal): Modifier =
-    if (Est.oscura) border(1.dp, FILO_OSCURO, forma) else border(1.dp, pal.border, forma)
-
-/** Borde de lo que flota encima (barra, búsqueda, hojas): en oscuro con un poco más de brillo arriba. */
-fun Modifier.filoDock(forma: androidx.compose.ui.graphics.Shape, pal: Pal): Modifier =
-    if (Est.oscura) border(1.dp, FILO_DOCK, forma) else border(1.dp, pal.dockEdge, forma)
+/** Borde de lo que flota encima (barra, búsqueda, hojas). */
+fun Modifier.filoDock(forma: androidx.compose.ui.graphics.Shape, pal: Pal): Modifier = border(1.dp, pal.dockEdge, forma)
 
 /** Sombra muy suave para lo que flota, solo en claro (en negro no se vería). Va antes del recorte. */
 fun Modifier.sombra(forma: androidx.compose.ui.graphics.Shape): Modifier =
-    if (Est.oscura) this else shadow(16.dp, forma, clip = false, ambientColor = Color.Black.copy(alpha = 0.10f), spotColor = Color.Black.copy(alpha = 0.16f))
+    if (Est.dark) this else shadow(16.dp, forma, clip = false, ambientColor = Color.Black.copy(alpha = 0.10f), spotColor = Color.Black.copy(alpha = 0.16f))
 
 /** Lo que ya apareció una vez (cada pestaña escalona su contenido solo la primera vez que se abre). */
 val VISTOS = HashSet<String>()

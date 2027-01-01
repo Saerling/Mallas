@@ -116,13 +116,13 @@ class MainActivity : ComponentActivity() {
                 // Avisos de la página (alert, confirm, prompt) como hojas de la app, no como el diálogo del sistema.
                 // alert lo cambia app.js por una hoja web (no bloquea); confirm y prompt usan una hoja nativa con el mismo estilo.
                 override fun onJsAlert(view: WebView, url: String, message: String, result: JsResult): Boolean {
-                    Hoja.mostrar(this@MainActivity, Est.oscura, message, false, "") { _, _ -> result.confirm() }; return true
+                    Hoja.mostrar(this@MainActivity, Est.dark, message, false, "") { _, _ -> result.confirm() }; return true
                 }
                 override fun onJsConfirm(view: WebView, url: String, message: String, result: JsResult): Boolean {
-                    Hoja.mostrar(this@MainActivity, Est.oscura, message, false, "") { ok, _ -> if (ok) result.confirm() else result.cancel() }; return true
+                    Hoja.mostrar(this@MainActivity, Est.dark, message, false, "") { ok, _ -> if (ok) result.confirm() else result.cancel() }; return true
                 }
                 override fun onJsPrompt(view: WebView, url: String, message: String, defaultValue: String?, result: JsPromptResult): Boolean {
-                    Hoja.mostrar(this@MainActivity, Est.oscura, message, true, defaultValue ?: "") { ok, v -> if (ok) result.confirm(v ?: "") else result.cancel() }; return true
+                    Hoja.mostrar(this@MainActivity, Est.dark, message, true, defaultValue ?: "") { ok, v -> if (ok) result.confirm(v ?: "") else result.cancel() }; return true
                 }
                 override fun onShowFileChooser(view: WebView, cb: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
                     fileCallback?.onReceiveValue(null); fileCallback = cb
@@ -240,7 +240,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
             override fun barrasSistema(portada: Boolean) {
-                val claro = if (Fondo.activo) !Est.oscura else !this@MainActivity.dark && !portada
+                val claro = !Est.dark && !portada
                 WindowCompat.getInsetsController(window, root).apply { isAppearanceLightStatusBars = claro; isAppearanceLightNavigationBars = claro }
                 if (!portada) { window.decorView.setBackgroundColor(fondo()); quizasOfrecer() }   // recién al dejar la portada
             }
@@ -266,13 +266,8 @@ class MainActivity : ComponentActivity() {
         pantalla = ComposeView(this).apply { visibility = View.INVISIBLE; setContent { SinEstiron { androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.cambioDeMalla()) { Pantalla(acciones) } } } }
         val capa = ComposeView(this).apply { setContent { SinEstiron { Capa(acciones) } } }
         root = FrameLayout(this).apply {
-            if (Fondo.activo) addView(ComposeView(this@MainActivity).apply { setContent {
+            addView(ComposeView(this@MainActivity).apply { setContent {
                 FondoVista(); PintaPagina { css -> pintarPagina(css) }
-                // Al planificar la malla es la página: espera debajo de la portada y sube con ella, igual que la nativa
-                androidx.compose.runtime.LaunchedEffect(Unit) {
-                    androidx.compose.runtime.snapshotFlow { if (Portada.visible) 1f - Portada.p.floatValue else 0f }
-                        .collect { web.translationY = it * (if (web.height > 0) web.height else resources.displayMetrics.heightPixels) }
-                }
             } }, FrameLayout.LayoutParams(-1, -1))
             addView(pantalla, FrameLayout.LayoutParams(-1, -1))
             addView(web, FrameLayout.LayoutParams(-1, -1))
@@ -387,7 +382,7 @@ class MainActivity : ComponentActivity() {
         getSharedPreferences("mallas", MODE_PRIVATE).edit().putBoolean("oscuro", dark).apply()
         @Suppress("DEPRECATION") run { window.statusBarColor = Color.TRANSPARENT; window.navigationBarColor = Color.TRANSPARENT }
         window.decorView.setBackgroundColor(fondo())
-        (if (Fondo.activo) !Est.oscura else !dark && !Portada.visible).let { claro -> WindowCompat.getInsetsController(window, web).apply { isAppearanceLightStatusBars = claro; isAppearanceLightNavigationBars = claro } }
+        (!Est.dark && !Portada.visible).let { claro -> WindowCompat.getInsetsController(window, web).apply { isAppearanceLightStatusBars = claro; isAppearanceLightNavigationBars = claro } }
     }
 
     fun sistemaOscuro(): Boolean = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
@@ -408,13 +403,7 @@ class MainActivity : ComponentActivity() {
     }
 
     /** Color de fondo de la ventana según el tema (también con Nord): sin destellos al cambiar. */
-    fun fondo(): Int = when {
-        Fondo.activo -> Fondo.luces.a.toArgb()
-        Est.nord && dark -> Color.parseColor("#2E3440")
-        Est.nord -> Color.parseColor("#ECEFF4")
-        dark -> Color.BLACK
-        else -> Color.parseColor("#F4F2EC")
-    }
+    fun fondo(): Int = Fondo.pal.bg.toArgb()
 
     fun vibrate(ms: Long) {
         val v = getSystemService(Vibrator::class.java) ?: return

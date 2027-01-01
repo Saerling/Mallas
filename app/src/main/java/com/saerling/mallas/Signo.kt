@@ -31,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -150,31 +151,34 @@ object Luz {
     }
     private fun argb(c: Color) = android.graphics.Color.rgb((c.red * 255).roundToInt(), (c.green * 255).roundToInt(), (c.blue * 255).roundToInt())
 
-    /** Los puntos de la portada: la franja de abajo (30 % del alto) de una trama de 84 puntos por alto. */
-    fun puntos(w: Int, altoPantalla: Int, ca: Color = Verde.A, cb: Color = Verde.B, cc: Color = Verde.C): ImageBitmap {
-        val s = altoPantalla / 84f; val filas = 26; val alto = (filas * s).roundToInt().coerceAtLeast(1)
-        val b = android.graphics.Bitmap.createBitmap(w.coerceAtLeast(1), alto, android.graphics.Bitmap.Config.ARGB_8888)
-        val c = android.graphics.Canvas(b); val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
-        for (f in 0 until filas) for (k in 0..(w / s).toInt()) {
-            val x = (k + .5f) * s; val y = (f + .5f) * s
-            val px = (x - .5f * w) / altoPantalla; val sube = (f + .5f) / filas   // 0 arriba, 1 abajo
-            val v = flow(px * 1.7f, -(sube * .3f + .2f) * 1.7f, 2.3f)
-            val r = (.10f + .44f * s3(.2f, .75f, v)) * s3(0f, .8f, sube) * s
-            if (r < .35f) continue
-            p.color = argb(mez(ca, mez(cb, cc, s3(.62f, .95f, v) * sube * .8f), .25f + .75f * sube))
-            c.drawCircle(x, y, r, p)
+    /** La luz de la portada, solo al abrir: un resplandor que sube desde abajo y se deshace en puntos hacia arriba. */
+    fun portada(w: Int, h: Int, l: Fondo.Luces): ImageBitmap {
+        val b = android.graphics.Bitmap.createBitmap(w.coerceAtLeast(1), h.coerceAtLeast(1), android.graphics.Bitmap.Config.ARGB_8888); val c = android.graphics.Canvas(b)
+        c.drawColor(argb(l.a))
+        val rx = maxOf(w * .74f, h * .42f); val ry = h * .80f; val cy = h * 1.07f
+        fun color(d: Float) = when { d < .24f -> mez(l.c, mez(l.b, l.c, .62f), d / .24f); d < .52f -> mez(mez(l.b, l.c, .62f), mez(l.b, l.c, .16f), (d - .24f) / .28f); d < .70f -> mez(mez(l.b, l.c, .16f), l.b, (d - .52f) / .18f); else -> mez(l.b, l.a, (d - .70f) / .30f) }
+        // Abajo la luz es continua: una imagen chica que se estira
+        val m = 48; val n = 64; val px = IntArray(m * n)
+        for (y in 0 until n) for (x in 0 until m) { val dx = ((x + .5f) / m - .5f) * w / rx; val Y = (y + .5f) / n * h; val dy = (Y - cy) / ry
+            px[y * m + x] = (argb(color(kotlin.math.sqrt(dx * dx + dy * dy))) and 0xFFFFFF) or ((s3(.40f, .92f, Y / h) * 224).toInt() shl 24) }
+        val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.FILTER_BITMAP_FLAG)
+        c.drawBitmap(android.graphics.Bitmap.createBitmap(px, m, n, android.graphics.Bitmap.Config.ARGB_8888), null, android.graphics.Rect(0, 0, w, h), p)
+        // Y encima la trama: cada punto con el color de su lugar, más chico cuanto más arriba
+        val s = h / 104f; val f0 = (104 * .26f).toInt()
+        for (f in f0 until 104) for (k in 0..(w / s).toInt()) {
+            val x = (k + .5f) * s; val y = (f + .5f) * s; val dx = (x - w / 2f) / rx; val dy = (y - cy) / ry; val d = kotlin.math.sqrt(dx * dx + dy * dy); if (d > 1f) continue
+            val r = s * .42f * s3(1f, .45f, d); if (r < .4f) continue
+            p.color = argb(color(d)); c.drawCircle(x, y, r, p)
         }
         return b.asImageBitmap()
     }
 }
 
-/** Pinta lo aprobado: la luz verde o, con otro color elegido, ese color liso. */
-fun DrawScope.encendido(pal: Pal) {
-    if (pal.luz) drawImage(Luz.verde, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()), filterQuality = FilterQuality.Low) else drawRect(pal.apr)
-}
+/** Pinta lo aprobado: verde liso o el color que elegiste. */
+fun DrawScope.encendido(pal: Pal) = drawRect(pal.apr)
 
 // ---------- Portada ----------
-/** Estado de la portada (solo al abrir): 0 = a la vista, 1 = ya subió y quedó la malla. Se lee al dibujar. */
+/** Estado de la portada (solo al abrir): 0 = a la vista, 1 = la luz ya cabe en el ícono y quedó la malla. Se lee al dibujar. */
 object Portada {
     var visible by mutableStateOf(true)
     val p = mutableFloatStateOf(0f)
@@ -188,7 +192,7 @@ object Ultimo { var pct = ""; var creditos = "" }
 
 /**
  * Lo primero que se ve: la luz de puntos, el signo que llega desde el ícono, tu avance y, deslizando, la malla.
- * Al subir, el signo se cierra y gira con tu dedo. Con «quitar animaciones», cambia directo.
+ * Al deslizar, el signo se cierra, abre los ojos y viaja con la luz, que se encoge con tu dedo hasta caber en el ícono. Con «quitar animaciones», cambia directo.
  */
 @Composable
 fun PortadaVista(m: Malla?) {
@@ -217,13 +221,25 @@ fun PortadaVista(m: Malla?) {
     val cr = if (listo) creditosTexto(m!!) else Ultimo.creditos
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
         val anchoPx = constraints.maxWidth; val altoPx = constraints.maxHeight
-        var luz by remember { mutableStateOf<ImageBitmap?>(null) }
-        LaunchedEffect(anchoPx, altoPx) { if (!Fondo.activo) luz = withContext(Dispatchers.Default) { Luz.puntos(anchoPx, altoPx) } }
+        val luces = Fondo.luces; var luz by remember { mutableStateOf<ImageBitmap?>(null) }
+        LaunchedEffect(anchoPx, altoPx, luces) { luz = withContext(Dispatchers.Default) { Luz.portada(anchoPx, altoPx, luces) } }
         val d = LocalDensity.current
         val alto = maxHeight; val ancho = maxWidth
-        val tinta = if (Fondo.activo && !Est.oscura) Fondo.pal.text else Color.White
-        Box(Modifier.fillMaxSize().graphicsLayer { translationY = -Portada.p.floatValue * size.height; alpha = if (saltar) 1f - Portada.p.floatValue else 1f }
-            .then(if (Fondo.activo) Modifier else Modifier.background(Verde.A))
+        val tinta = Color.White; val recorte = remember { Path() }; val arriba = Est.top
+        // Sale del verde del arranque del sistema: la luz aparece encima, sin salto
+        val prende = remember { Animatable(if (Est.reducido) 1f else 0f) }
+        LaunchedEffect(luz != null) { if (luz != null) prende.animateTo(1f, tween(360)) }
+        Box(Modifier.fillMaxSize().graphicsLayer { val p = Portada.p.floatValue; alpha = if (saltar) 1f - p.coerceIn(0f, 1f) else ((1f - p) / .12f).coerceIn(0f, 1f); translationY = if (p < 0f) -p * size.height else 0f }
+            .drawWithContent {
+                val k = Portada.p.floatValue.coerceIn(0f, 1f)
+                if (k <= 0f || saltar) drawContent() else {
+                    // De la pantalla entera al ícono de arriba a la izquierda
+                    val q = k * k * (3f - 2f * k); val x = 20.dp.toPx() * q; val y = (arriba + 14.dp).toPx() * q; val t = 44.dp.toPx()
+                    val w = size.width + (t - size.width) * q; val h = size.height + (t - size.height) * q; val r = 14.dp.toPx() + 30.dp.toPx() * (1f - q)
+                    recorte.reset(); recorte.addRoundRect(androidx.compose.ui.geometry.RoundRect(x, y, x + w, y + h, CornerRadius(r))); clipPath(recorte) { this@drawWithContent.drawContent() }
+                }
+            }
+            .drawBehind { drawRect(Verde.A); drawRect(luces.a, alpha = prende.value); luz?.let { drawImage(it, alpha = prende.value) } }
             .clearAndSetSemantics { contentDescription = "Portada: " + (if (pct.isBlank()) "Mallas, no oficial" else "$pct de tu carrera, $cr") + ". Toca o desliza para ver tu malla"; role = Role.Button; onClick { Portada.entrar(); true } }
             .pointerInput(Unit) { detectTapGestures { Portada.entrar() } }
             .pointerInput(Unit) {
@@ -236,21 +252,24 @@ fun PortadaVista(m: Malla?) {
                     scope.launch { sube.snapTo(q); Portada.p.floatValue = q }
                 }
             }) {
-            if (!Fondo.activo) luz?.let { b -> Canvas(Modifier.fillMaxSize()) { drawImage(b, topLeft = Offset(0f, size.height - b.height), alpha = llega.value.coerceIn(0f, 1f)) } }
             // El signo sale del centro (donde lo deja el arranque del sistema) y sube a su lugar mientras crece
-            Canvas(Modifier.fillMaxSize()) {
+            Canvas(Modifier.fillMaxSize().graphicsLayer { val k = Portada.p.floatValue; compositingStrategy = if (k > .05f && k < 1f) CompositingStrategy.Offscreen else CompositingStrategy.Auto }) {
                 val t = llega.value; val k = Portada.p.floatValue.coerceIn(0f, 1f)
-                val r0 = 288.dp.toPx() * .387f / 2f; val r1 = size.width.coerceAtMost(size.height * .5f) * .48f / 2f
-                signo(tinta, Offset(center.x, center.y + (size.height * .32f - center.y) * t), (r0 + (r1 - r0) * t) / 1.04f, j = k * 1.6f, giro = k * 60f)
+                val r0 = 288.dp.toPx() * .387f / 2f; val r1 = size.width.coerceAtMost(size.height * .5f) * .46f / 2f
+                // Y al entrar viaja hasta el ícono, cerrado y con los ojos abiertos a mitad de camino
+                val q = if (saltar) 0f else k * k * (3f - 2f * k); val ojos = kotlin.math.sin(k * Math.PI.toFloat()).coerceIn(0f, 1f)
+                val x0 = center.x; val y0 = center.y + (size.height * .34f - center.y) * t; val rr = (r0 + (r1 - r0) * t)
+                val x1 = 42.dp.toPx(); val y1 = (arriba + 36.dp).toPx()
+                signo(tinta, Offset(x0 + (x1 - x0) * q, y0 + (y1 - y0) * q), (rr + (13.5f.dp.toPx() - rr) * q) / 1.04f, j = (ojos * 1.5f).coerceAtMost(1f), e = ((ojos - .45f) / .4f).coerceIn(0f, 1f))
             }
             // La cifra y su frase
-            Column(Modifier.fillMaxWidth().padding(top = alto * .5f).graphicsLayer { alpha = texto.value; translationY = (1f - texto.value) * 14.dp.toPx() }, horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.fillMaxWidth().padding(top = alto * .5f).graphicsLayer { alpha = texto.value * (1f - Portada.p.floatValue * 4f).coerceIn(0f, 1f); translationY = (1f - texto.value) * 14.dp.toPx() }, horizontalAlignment = Alignment.CenterHorizontally) {
                 if (pct.isNotBlank()) {
                     TS(pct, with(d) { (minOf(96.dp, ancho * .26f) / fontScale).value.roundToInt() }, tinta, max = 1, align = TextAlign.Center, md = false, lh = 100f)
                     TS(cr, 24, tinta, Modifier.graphicsLayer { alpha = .86f }, max = 1, align = TextAlign.Center, md = false)
                 } else TS("Mallas", 56, tinta, max = 1, md = false)
                 Spacer(Modifier.height(10.dp))
-                T("NO OFICIAL", ts(12, 500, tinta.copy(alpha = if (Fondo.activo) .74f else .62f), 1f, true))
+                T("NO OFICIAL", ts(12, 500, tinta.copy(alpha = .80f), 1f, true))
             }
             if (!listo) Orbita(tinta, Modifier.align(Alignment.BottomCenter).padding(bottom = Est.bottom + 76.dp).size(28.dp))
         }

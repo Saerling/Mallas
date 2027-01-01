@@ -1,56 +1,41 @@
 package com.saerling.mallas
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.ImageShader
+import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.unit.IntSize
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import androidx.compose.ui.platform.LocalDensity
 
 /**
- * La luz de la portada como fondo de toda la app: se queda quieta detrás y lo que se mueve es el contenido.
- * [forma] = 1 es la que escogió Juan el 24 dic: la luz en todo, también de día. 0 (fondo liso) y 2 (de día en claro) quedan solo para comparar en las muestras.
+ * Papel con puntos («ya no me gusta la luz de fondo en todo, está bien solo al abrir», 31 dic): el fondo quieto de toda la app, de día y de noche.
+ * La luz verde queda en la portada y en el ícono. Cada color de Apariencia cambia lo aprobado, el acento y la luz de la portada, y tiñe apenas el papel.
  */
 object Fondo {
-    var forma by mutableIntStateOf(1)
-    val activo: Boolean get() = forma > 0
-
-    /** Los tres colores de la luz de cada tema y cuánto se ve detrás del contenido (1 = como en la portada). */
-    class Luces(val a: Color, val b: Color, val c: Color, val fuerza: Float) {
-        /** El punto más encendido que puede quedar detrás de un texto. */
-        fun punto(f: Float = fuerza): Color = lerp(a, lerp(b, c, .8f), f)
-    }
+    /** Los tres colores de la luz de la portada de cada tema. */
+    class Luces(val a: Color, val b: Color, val c: Color)
     private class Tono(val pal: Pal, val luces: Luces)
     private val hechos = HashMap<String, Tono>()
     private fun contraste(x: Color, y: Color): Float { val p = x.luminance() + .05f; val q = y.luminance() + .05f; return maxOf(p, q) / minOf(p, q) }
-    /** Oscurece [c] hasta que su luz no pase de [tope]. */
-    private fun hondo(c: Color, tope: Float): Color { var x = c; repeat(40) { if (x.luminance() <= tope) return x; x = lerp(x, Color.Black, .06f) }; return x }
+    /** Lleva [c] hacia [hacia] hasta que se lea sobre [sobre]. */
+    private fun lee(c: Color, sobre: Color, hacia: Color, min: Float): Color { var x = c; repeat(40) { if (contraste(x, sobre) >= min) return x; x = lerp(x, hacia, .05f) }; return x }
 
     private fun tono(): Tono {
-        val osc = Est.oscura; val n = if (Est.nord) "Nord" else (Est.malla?.apar?.color ?: Est.colorUltimo).ifBlank { "Luz verde" }
-        // Un color que no es de la lista (elegido en la web y traído con el respaldo) también tiñe la luz
+        val n = if (Est.nord) "Nord" else (Est.malla?.apar?.color ?: Est.colorUltimo).ifBlank { "Luz verde" }
+        // Un color que no es de la lista (elegido en la web y traído con el respaldo) también tiñe
         val propio = if (COLORES.any { it.first == n }) null else Est.malla?.tema?.ok
-        return synchronized(hechos) { hechos.getOrPut("$n ${Est.dark} $osc ${propio?.toArgb()}") { hacer(n, osc, propio) } }
+        return synchronized(hechos) { hechos.getOrPut("$n ${Est.dark} ${propio?.toArgb()}") { hacer(n, Est.dark, propio) } }
     }
     val pal: Pal get() = tono().pal
     val luces: Luces get() = tono().luces
@@ -58,110 +43,64 @@ object Fondo {
     private fun hacer(n: String, osc: Boolean, propio: Color?): Tono {
         val (_, noche, dia) = COLORES.firstOrNull { it.first == n } ?: propio?.let { Triple(n, legible(it, true), it) } ?: COLORES[0]
         val verde = n == "Luz verde" || propio == null && COLORES.none { it.first == n }; val bn = n == "Blanco y negro"; val nord = n == "Nord"
-        val b0 = when { nord -> if (osc) NordOscuro else NordClaro; osc -> Oscuro; else -> Claro }
-        val a = when {
-            !osc -> b0.bg
-            Est.dark -> when { verde -> Verde.A; nord -> b0.bg; bn -> Color(0xFF09090A); else -> hondo(lerp(Color.Black, dia, .16f), .008f) }
-            else -> when { verde -> Color(0xFF0A3A29); nord -> Color(0xFF3A4A63); bn -> Color(0xFF26272A); else -> hondo(lerp(Color.Black, dia, .5f), .034f) }
-        }
-        val b = when { verde -> if (osc && !Est.dark) Color(0xFF12935F) else Verde.B; bn -> if (osc) Color(0xFF55565B) else Color(0xFF8B8A83); nord -> Color(0xFF5E81AC); else -> dia }
-        val c = when { verde -> if (osc) Verde.C else Color(0xFF9CCB4F); bn -> if (osc) Color(0xFFD5D5DA) else Color(0xFFB9B7AE); else -> noche }
-        val w = when { osc -> Color.White; verde -> Color(0xFF14210F); nord -> Color(0xFF1F2530); else -> Color(0xFF151714) }
-        val texto = lerp(a, w, if (osc) .97f else .95f); val dim = lerp(a, w, if (nord) .95f else .90f); val faint = lerp(a, w, .85f)
-        val ok = if (osc) noche else dia
-        val conLuz = verde
-        var p = b0.copy(bg = a, text = texto, dim = dim, faint = faint, ink = texto, inkOn = a,
-            surface = lerp(a, w, if (osc) .075f else 0f).let { if (osc) it else lerp(it, Color.White, .6f) }.copy(alpha = .74f),
-            surface2 = lerp(a, w, if (osc) .125f else .05f).copy(alpha = .80f), chip = w.copy(alpha = if (osc) .11f else .08f), border = w.copy(alpha = if (osc) .13f else .12f),
-            dock = lerp(a, w, if (osc) .10f else 0f).copy(alpha = .95f), sheet = lerp(a, w, if (osc) .07f else 0f).let { if (osc) it else lerp(it, Color.White, .6f) },
-            off = lerp(a, w, .38f), alert = if (n == "Coral") (if (osc) Color(0xFFFF9BD0) else Color(0xFF9C1060)) else if (osc) Color(0xFFFF9195) else Color(0xFFB3242B))
-        p = when {
-            verde -> p.copy(acc = if (osc) Color(0xFFD3EBA4) else Verde.B, apr = Verde.B, aprOn = Color.White, luz = true)
-            bn -> p.copy(acc = if (osc) Color(0xFFD8C8A2) else Color(0xFF6E521F), apr = p.ink, aprOn = p.inkOn, luz = false)
-            nord -> p.copy(acc = if (osc) Color(0xFF9FD2E0) else Color(0xFF3F5E86), ink = b0.ink, inkOn = b0.inkOn, apr = b0.ink, aprOn = b0.inkOn, luz = false)
-            else -> p.copy(ink = ok, inkOn = sobre(ok), apr = ok, aprOn = sobre(ok), luz = false, acc = legible(ok, osc))
-        }
-        // La luz baja solo lo necesario para que el texto más tenue se lea aun sobre el punto más encendido.
-        // El acento solo va en títulos grandes: ahí basta con 3,3
-        var f = if (osc) .70f else .42f
-        val muestra = Luces(a, b, c, f)
-        while (f > .04f && minOf(contraste(p.faint, muestra.punto(f)), contraste(p.faint, lerp(a, b, f)), contraste(p.acento, muestra.punto(f)) * 1.4f) < 4.6f) f -= .01f
-        return Tono(p, Luces(a, b, c, f))
+        val b0 = if (osc) Oscuro else Claro
+        if (verde) return Tono(b0, Luces(if (osc) Color(0xFF02100A) else Color(0xFF063323), if (osc) Verde.B else Color(0xFF12935F), Verde.C))
+        val papel = when { nord -> if (osc) Color(0xFF2E3440) else Color(0xFFECEFF4); bn -> if (osc) Color(0xFF080809) else Color(0xFFF5F5F4)
+            else -> lerp(if (osc) Color(0xFF08090A) else Color(0xFFF6F6F3), dia, if (osc) .05f else .035f) }
+        val otro = if (osc) Color.White else Color.Black
+        val tarj = if (!osc) Color.White else if (nord) Color(0xFF3B4252) else lerp(papel, Color.White, .055f)
+        val gris = lerp(papel, otro, if (osc) .13f else .06f)
+        val apr = when { bn -> if (osc) Color(0xFFECECEF) else Color(0xFF1F2023); nord -> Color(0xFF4C6F98); else -> lee(dia, Color.White, Color.Black, 4.7f) }
+        val acc = when { bn -> if (osc) Color(0xFFD5D5DA) else Color(0xFF3A3C42); osc -> lee(noche, gris, Color.White, 5f); else -> lee(dia, gris, Color.Black, 4.7f) }
+        val p = b0.copy(bg = papel, surface = tarj, surface2 = gris, chip = gris, inkOn = papel, sheet = papel, dock = (if (osc) lerp(papel, Color.White, .10f) else Color.White).copy(alpha = .96f),
+            dim = if (nord) lerp(papel, otro, if (osc) .74f else .66f) else b0.dim, faint = if (nord) lerp(papel, otro, if (osc) .66f else .62f) else b0.faint,
+            acc = acc, apr = apr, aprOn = if (bn && osc) Color(0xFF111113) else Color.White, alert = if (n == "Coral") (if (osc) Color(0xFFFF9BD0) else Color(0xFF9C1060)) else b0.alert)
+        return Tono(p, if (bn) Luces(Color(0xFF09090A), Color(0xFF55565B), Color(0xFFD5D5DA)) else Luces(lerp(Color.Black, dia, if (osc) .13f else .3f), dia, noche))
     }
 
-    /** La franja de puntos de este tema. Se hace una vez por tema y tamaño. */
-    private val franjas = HashMap<String, ImageBitmap>()
-    fun franja(l: Luces, w: Int, h: Int): ImageBitmap = synchronized(franjas) {
-        if (franjas.size > 1) franjas.clear()
-        franjas.getOrPut("${l.a.toArgb()} ${l.b.toArgb()} $w $h") { Luz.puntos(w, h, l.a, l.b, l.c) }
+    /** Un punto cada 15 dp, en una baldosa que se repite: se dibuja una vez y el resto lo hace la tarjeta gráfica. */
+    private var baldosa: Triple<Int, Int, ImageBitmap>? = null
+    fun puntos(lado: Int, c: Color): ImageBitmap = synchronized(hechos) {
+        baldosa?.let { if (it.first == lado && it.second == c.toArgb()) return it.third }
+        val b = android.graphics.Bitmap.createBitmap(lado, lado, android.graphics.Bitmap.Config.ARGB_8888)
+        android.graphics.Canvas(b).drawCircle(lado / 2f, lado / 2f, lado * .08f, android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = c.toArgb() })
+        b.asImageBitmap().also { baldosa = Triple(lado, c.toArgb(), it) }
     }
+    val punto: Color get() = if (Est.dark) Color(0x15FFFFFF) else Color(0x14121512)
 
-    /** Para las ventanas de la página: los mismos colores y la misma luz. */
-    fun css(w: Int, h: Int): String {
-        val p = pal; val l = luces; fun x(c: Color) = "rgba(${(c.red * 255).toInt()},${(c.green * 255).toInt()},${(c.blue * 255).toInt()},${c.alpha})"
-        val ancho = 540; val b = Luz.puntos(ancho, ancho * h / w.coerceAtLeast(1), l.a, l.b, l.c).asAndroidBitmap()
-        val sobreA = android.graphics.Bitmap.createBitmap(b.width, b.height, android.graphics.Bitmap.Config.ARGB_8888)
-        android.graphics.Canvas(sobreA).apply { drawColor(l.a.toArgb()); drawBitmap(b, 0f, 0f, android.graphics.Paint().apply { alpha = (l.fuerza * 255).toInt() }) }
-        val o = java.io.ByteArrayOutputStream(); sobreA.compress(android.graphics.Bitmap.CompressFormat.JPEG, 82, o)
-        val img = "url(data:image/jpeg;base64," + android.util.Base64.encodeToString(o.toByteArray(), android.util.Base64.NO_WRAP) + ")"
-        val osc = Est.oscura
-        return "html[data-app][data-fondo][data-theme]{--bg:${x(p.bg)};--surface:${x(p.sheet)};--surface-2:${x(p.surface2.copy(alpha = 1f))};--border:${x(p.border)};--line:${x(p.border)};" +
-            "--text:${x(p.text)};--text-dim:${x(p.dim)};--faint:${x(p.faint)};--ink:${x(p.ink)};--ink-on:${x(p.inkOn)};--chip:${x(p.chip)};--sheet:${x(p.sheet)};--sheet-2:${x(p.surface2.copy(alpha = 1f))};" +
+    /** Para las ventanas de la página: los mismos colores y el mismo papel. */
+    fun css(): String {
+        val p = pal; fun x(c: Color) = "rgba(${(c.red * 255).toInt()},${(c.green * 255).toInt()},${(c.blue * 255).toInt()},${c.alpha})"
+        val osc = Est.dark
+        return "html[data-app][data-fondo][data-theme]{--bg:${x(p.bg)};--surface:${x(p.surface)};--surface-2:${x(p.surface2)};--border:${x(p.border)};--line:${x(p.dockEdge)};" +
+            "--text:${x(p.text)};--text-dim:${x(p.dim)};--faint:${x(p.faint)};--ink:${x(p.ink)};--ink-on:${x(p.inkOn)};--chip:${x(p.chip)};--sheet:${x(p.sheet)};--sheet-2:${x(p.surface)};" +
             "--glass:${x(p.dock)};--dock:${x(p.dock)};--off:${x(p.off)};--F:${x(p.F)};--D:${x(p.D)};--L:${x(p.L)};--N:${x(p.N)};" +
             // Botones, enlaces y «aprobada» de la página, con los mismos colores que la parte nativa
-            "--primary:${x(p.ink)};--on-primary:${x(p.inkOn)};--primary-soft:${x(p.ink.copy(alpha = .15f))};--ok:${x(p.apr)};--ok-on:${x(p.aprOn)};" + (if (osc) "--lk-l:64%;--lk-s:72%;--hm-l:60%;" else "") +
-            (if (osc) "--success:#6fdc8c;--warning:#f7b65c;--danger:#ff8d91;--alert:#ff8d91;color-scheme:dark}" else "--success:#1b6b2f;--warning:#7f4f0a;--danger:#b3262c;color-scheme:light}") +
-            "html[data-app][data-fondo][data-theme] .rv-score{color:${if (osc) "#f7b65c" else "#7f4f0a"}}" +
+            "--primary:${x(p.ink)};--on-primary:${x(p.inkOn)};--primary-soft:${x(p.chip)};--ok:${x(p.apr)};--ok-on:${x(p.aprOn)};--ac:${x(p.acento)};" + (if (osc) "--lk-l:64%;--lk-s:72%;--hm-l:60%;" else "") +
+            (if (osc) "--success:#5fd694;--warning:#f0a24a;--danger:#ff8f84;--alert:#ff8f84;color-scheme:dark}" else "--success:#14794a;--warning:#8f560d;--danger:#b0392f;color-scheme:light}") +
+            "html[data-app][data-fondo][data-theme] .rv-score{color:${if (osc) "#f0a24a" else "#8f560d"}}" +
             "html[data-app][data-fondo] body{background:transparent!important}" +
-            "html[data-app][data-fondo] .modal-overlay.larga .modal-content{background:$img bottom/100% auto no-repeat ${x(p.bg)}!important}"
+            "html[data-app][data-fondo] .modal-overlay :is(.modal-content){background:radial-gradient(circle,${x(punto)} 1.1px,transparent 1.4px) 0 0/15px 15px ${x(p.bg)}!important}" +
+            // Los cupos: una tarjeta blanca por grupo, con su título en serif y los cupos en una píldora
+            "html[data-app][data-fondo] .grupo-item{background:var(--surface)!important;border:1px solid var(--border)!important;border-radius:24px!important;padding:14px 15px 15px!important}" +
+            "html[data-app][data-fondo] .grupo-item strong{font:400 1.5rem/1.1 var(--serif,serif)!important}" +
+            "html[data-app][data-fondo] .cupo-badge{background:color-mix(in srgb,var(--success) 15%,var(--surface))!important;color:var(--success)!important;font-weight:600;border:0!important}html[data-app][data-fondo] .cupo-badge.cupo-lleno{background:color-mix(in srgb,var(--danger) 14%,var(--surface))!important;color:var(--danger)!important}" +
+            "html[data-app][data-fondo] .grupo-item .hor-addbtn{width:100%;min-height:46px;margin-top:10px;justify-content:center}"
     }
 }
 
-/** ¿La interfaz se ve sobre oscuro? Con la luz en todo, también de día. */
-val Est.oscura: Boolean get() = dark || Fondo.forma == 1
-
-/** El tamaño de la ventana, al día también cuando se arma por primera vez o se gira. */
-@Composable
-private fun medida(): IntSize {
-    val v = LocalView.current
-    var t by remember(v) { mutableStateOf(IntSize(v.width, v.height)) }
-    DisposableEffect(v) {
-        val o = android.view.View.OnLayoutChangeListener { _, a, b, c, d, _, _, _, _ -> t = IntSize(c - a, d - b) }
-        v.addOnLayoutChangeListener(o); t = IntSize(v.width, v.height); onDispose { v.removeOnLayoutChangeListener(o) }
-    }
-    return t
-}
-
-/** El fondo quieto de toda la app, detrás de todo. En la portada va entero y al entrar a la malla baja. */
-@Composable
-fun FondoVista() {
-    if (!Fondo.activo) return
-    val l = Fondo.luces; val v = medida()
-    var b by remember { mutableStateOf<ImageBitmap?>(null) }
-    LaunchedEffect(l, v) { if (v.width > 0 && v.height > 0) b = withContext(Dispatchers.Default) { Fondo.franja(l, v.width, v.height) } }
-    // Sale del verde del arranque del sistema: el fondo toma su color y la luz aparece, sin salto
-    val color = remember { Animatable(if (Portada.visible) 0f else 1f) }; val luz = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { if (Est.reducido) color.snapTo(1f) else color.animateTo(1f, tween(360)) }
-    LaunchedEffect(b != null) { if (b != null) { if (Est.reducido) luz.snapTo(1f) else luz.animateTo(1f, tween(360)) } }
-    Canvas(Modifier.fillMaxSize()) {
-        drawRect(lerp(Verde.A, l.a, color.value))
-        val p = if (Portada.visible) Portada.p.floatValue.coerceIn(0f, 1f) else 1f
-        b?.let { drawImage(it, topLeft = Offset(0f, size.height - it.height), alpha = (1f + (l.fuerza - 1f) * p) * luz.value) }
-    }
-}
-
-/** Fondo de una pantalla completa que se abre encima (Ajustes, bienvenida): el mismo, en el mismo sitio. */
+/** El papel de una pantalla completa (la app entera, Ajustes, la bienvenida): siempre en el mismo sitio, sin animarse. */
 @Composable
 fun Modifier.fondoPantalla(pal: Pal): Modifier {
-    if (!Fondo.activo) return background(pal.bg)
-    val l = Fondo.luces; val v = medida()
-    val b = remember(l, v) { if (v.width > 0 && v.height > 0) Fondo.franja(l, v.width, v.height) else null }
-    return drawBehind { drawRect(l.a); if (b != null) drawImage(b, topLeft = Offset(0f, size.height - b.height), alpha = l.fuerza) }
+    val lado = (15 * LocalDensity.current.density).toInt().coerceAtLeast(8); val c = Fondo.punto
+    val pincel = remember(lado, c) { ShaderBrush(ImageShader(Fondo.puntos(lado, c), TileMode.Repeated, TileMode.Repeated)) }
+    return drawBehind { drawRect(pal.bg); drawRect(pincel) }
 }
 
-/** Le pasa a la página los colores del fondo cada vez que cambia el tema. */
+/** El fondo de toda la app, detrás de todo. */
 @Composable
-fun PintaPagina(poner: (String) -> Unit) {
-    val l = Fondo.luces; val v = medida()
-    LaunchedEffect(l, v) { if (v.width > 0 && v.height > 0) poner(withContext(Dispatchers.Default) { Fondo.css(v.width, v.height) }) }
-}
+fun FondoVista() { Canvas(Modifier.fillMaxSize().fondoPantalla(Fondo.pal)) { } }
+
+/** Le pasa a la página los colores cada vez que cambia el tema. */
+@Composable
+fun PintaPagina(poner: (String) -> Unit) { val p = Fondo.pal; LaunchedEffect(p, Est.dark) { poner(Fondo.css()) } }

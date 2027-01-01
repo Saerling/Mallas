@@ -6,14 +6,13 @@ import android.webkit.WebView
 import org.json.JSONObject
 
 /**
- * Solo en las compilaciones de muestra (BuildConfig.MUESTRA): deja elegir por la orden de arranque la forma del fondo, el tema
+ * Solo en las compilaciones de muestra (BuildConfig.MUESTRA): deja elegir por la orden de arranque el tema
  * y un avance inventado, para capturar todas las pantallas. En las versiones publicadas no existe.
  */
 object Muestrario {
     private var modo = ""; private var color = ""; private var semilla = ""
     fun leer(i: Intent?, prefs: SharedPreferences) {
         i ?: return
-        Fondo.forma = i.getIntExtra("fondo", 1)
         modo = i.getStringExtra("modo") ?: ""; color = i.getStringExtra("color") ?: ""; semilla = i.getStringExtra("semilla") ?: ""
         if (modo.isNotEmpty()) { Est.dark = modo != "dia" }; if (color.isNotEmpty()) Est.colorUltimo = color
         Est.nordOk = true; Est.nord = i.getBooleanExtra("nord", false)

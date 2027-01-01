@@ -151,7 +151,7 @@ private const val BORRAR = P.borrar
 }
 
 /** Campo de texto con el estilo de la app; mientras escribes no lo pisa lo que vuelve de la página. */
-@Composable fun Campo(valor: String, pal: Pal, ph: String, modifier: Modifier = Modifier, num: Boolean = false, soloLectura: Boolean = false, max: Int = 60, onCambio: (String) -> Unit) {
+@Composable fun Campo(valor: String, pal: Pal, ph: String, modifier: Modifier = Modifier, num: Boolean = false, soloLectura: Boolean = false, max: Int = 60, centro: Boolean = false, onCambio: (String) -> Unit) {
     var txt by remember { mutableStateOf(valor) }
     var foco by remember { mutableStateOf(false) }
     var enviado by remember { mutableStateOf(valor) }
@@ -171,12 +171,12 @@ private const val BORRAR = P.borrar
         },
         modifier.clip(RoundedCornerShape(12.dp)).background(if (soloLectura) Color.Transparent else pal.chip)
             .border(1.dp, if (soloLectura) pal.border else Color.Transparent, RoundedCornerShape(12.dp))
-            .onFocusChanged { if (!it.isFocused && foco) enviar(); foco = it.isFocused }.padding(horizontal = 12.dp, vertical = 13.dp),
-        readOnly = soloLectura, singleLine = true, textStyle = ts(15, 500, if (soloLectura) pal.dim else pal.text, mono = num),
+            .onFocusChanged { if (!it.isFocused && foco) enviar(); foco = it.isFocused }.padding(horizontal = if (centro) 6.dp else 12.dp, vertical = 13.dp),
+        readOnly = soloLectura, singleLine = true, textStyle = ts(16, if (num) 600 else 500, if (soloLectura) pal.dim else pal.text).let { if (centro) it.copy(textAlign = TextAlign.Center) else it },
         keyboardOptions = KeyboardOptions(keyboardType = if (num) KeyboardType.Decimal else KeyboardType.Text, imeAction = ImeAction.Done),
         keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { enviar(); defaultKeyboardAction(ImeAction.Done) }),
         cursorBrush = SolidColor(pal.text),
-        decorationBox = { inner -> Box { if (txt.isEmpty()) T(ph, ts(15, 400, pal.faint), max = 1); inner() } })
+        decorationBox = { inner -> Box(contentAlignment = if (centro) Alignment.Center else Alignment.CenterStart) { if (txt.isEmpty()) T(ph, ts(15, 400, pal.faint), max = 1); inner() } })
 }
 
 @Composable fun Interruptor(on: Boolean, pal: Pal, desc: String, onTap: () -> Unit) {
@@ -213,19 +213,17 @@ fun PantallaPromedio(m: Malla, a: Acciones) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp)) {
                 Row(verticalAlignment = Alignment.Bottom) {
                     Column {
-                        Rueda(coma(c.papa), TextStyle(fontFamily = Serif, fontSize = 88.sp, color = pal.text, letterSpacing = (-1.6).sp, lineHeight = 88.sp))
-                        TS("PAPA de la carrera", 19, pal.dim, max = 1)
+                        Rueda(coma(c.papa), TextStyle(fontFamily = Serif, fontSize = 104.sp, color = pal.text, letterSpacing = (-3).sp, lineHeight = 100.sp))
+                        T("PAPA de la carrera", ts(15, 400, pal.dim), max = 1)
                     }
                     Spacer(Modifier.weight(1f))
                     Column(horizontalAlignment = Alignment.End) {
                         Rueda(c.creds, TextStyle(fontFamily = Serif, fontSize = 36.sp, color = pal.text))
-                        TS("créditos", 19, pal.dim, max = 1)
+                        T("créditos", ts(15, 400, pal.dim), max = 1)
                     }
                 }
                 Spacer(Modifier.height(16.dp))
-                BarraLuz((c.papa.toFloatOrNull() ?: 0f) / 5f, pal)
-                Spacer(Modifier.height(6.dp))
-                Row { TS("0", 17, pal.dim); Spacer(Modifier.weight(1f)); TS("5", 17, pal.dim) }
+                Regla(c.papa.toFloatOrNull() ?: 0f, pal)
             }
             // Nivelación
             if (c.nivHay) Tarjeta2(pal) {
@@ -258,11 +256,31 @@ fun PantallaPromedio(m: Malla, a: Acciones) {
             }
             // Semestres
             c.sems.forEachIndexed { i, s -> key(s.id) { SemestreCalc(i, s, pal, a) } }
-            Box(Modifier.fillMaxWidth().height(48.dp).clip(CircleShape).background(pal.ink).toque { Tacto.tic(); a.js("mallasNativo.calc.addSem()") },
-                contentAlignment = Alignment.Center) { T("Añadir semestre", ts(15, 600, pal.inkOn)) }
+            BotonIcono(P.mas, "Añadir semestre", pal, Modifier.fillMaxWidth(), lleno = true) { a.js("mallasNativo.calc.addSem()") }
             if (c.sems.isEmpty()) T("Agrega tus semestres y sus notas: el PAPA se calcula solo y las materias con nota aprobatoria quedan aprobadas en la malla.",
                 ts(14, 400, pal.dim, lh = 19f), Modifier.padding(horizontal = 6.dp, vertical = 4.dp), align = TextAlign.Center)
         }
+    }
+}
+
+/** El promedio en su regla, de 0 a 5: una rayita por décima, encendidas hasta donde vas. */
+@Composable private fun Regla(v0: Float, pal: Pal) {
+    val v = animateFloatAsState(v0.coerceIn(0f, 5f), spring(dampingRatio = 0.85f, stiffness = 90f), label = "regla")
+    Column(Modifier.fillMaxWidth().semantics { contentDescription = "Promedio $v0 de 5" }) {
+        androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(38.dp)) {
+            val g = 2.dp.toPx(); val w = size.width - g; val x = v.value / 5f
+            for (i in 0..50) { val px = g / 2 + w * i / 50f
+                drawLine(if (x > 0f && i / 50f <= x + .001f) pal.apr else pal.chip, Offset(px, if (i % 10 == 0) 4.dp.toPx() else 10.dp.toPx()), Offset(px, 32.dp.toPx()), g, StrokeCap.Round) }
+            if (x > 0f) { val px = g / 2 + w * x; drawLine(pal.text, Offset(px, 1.dp.toPx()), Offset(px, 36.dp.toPx()), 3.dp.toPx(), StrokeCap.Round) }
+        }
+        Row { for (i in 0..5) { if (i > 0) Spacer(Modifier.weight(1f)); TS("$i", 18, pal.dim) } }
+    }
+}
+
+/** Botón con su ícono delante, a todo el ancho o del tamaño de su texto. */
+@Composable fun BotonIcono(ic: String, t: String, pal: Pal, modifier: Modifier = Modifier, lleno: Boolean = false, onTap: () -> Unit) {
+    Row(modifier.height(48.dp).clip(CircleShape).background(if (lleno) pal.ink else pal.chip).semantics { role = Role.Button }.toque(t) { Tacto.tic(); onTap() }.padding(start = 15.dp, end = 19.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+        Ico(ic, if (lleno) pal.inkOn else pal.text, 18.dp, 2f); Spacer(Modifier.width(8.dp)); T(t, ts(15, 600, if (lleno) pal.inkOn else pal.text, -0.1f), max = 1)
     }
 }
 
@@ -279,24 +297,27 @@ fun SemestreCalc(i: Int, s: CalcSem, pal: Pal, a: Acciones) {
         }
         if (s.mats.isNotEmpty()) Spacer(Modifier.height(8.dp))
         s.mats.forEachIndexed { j, mt ->
-            if (j > 0) Box(Modifier.fillMaxWidth().padding(vertical = 10.dp).height(1.dp).background(pal.border))
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(pal.chip).toque("$j${mt.mid}") { Est.picker = s.id to j }
-                    .padding(start = 12.dp, end = 10.dp, top = 13.dp, bottom = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.fillMaxWidth().height(1.dp).background(pal.border))
+            Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.weight(1f).heightIn(min = 48.dp).semantics { role = Role.Button }.toque("$j${mt.mid}") { Est.picker = s.id to j }, verticalAlignment = Alignment.CenterVertically) {
                     T(when { mt.custom -> "Otra / electiva libre"; mt.nombre.isNotBlank() -> mt.nombre; else -> "Elegir materia" },
-                        ts(15, 500, if (mt.mid.isBlank()) pal.faint else pal.text), Modifier.weight(1f), max = 2)
-                    Ico(P.chev, pal.faint, 16.dp)
+                        ts(15, 600, if (mt.mid.isBlank()) pal.faint else pal.text, -0.2f, lh = 19f), Modifier.weight(1f, fill = false), max = 2)
+                    Spacer(Modifier.width(3.dp)); Ico(P.chev, pal.faint, 15.dp)
                 }
-                if (mt.custom) Campo(mt.nombre, pal, "Nombre (ej. Deporte)", Modifier.fillMaxWidth()) { v -> a.js("mallasNativo.calc.upd(${s.id}, $j, 'nombre', ${JSONObject.quote(v)})") }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Campo(mt.nota, pal, "Nota", Modifier.weight(1f), num = true) { v -> a.js("mallasNativo.calc.upd(${s.id}, $j, 'nota', ${JSONObject.quote(v)})") }
-                    Campo(mt.creds, pal, "Créditos", Modifier.weight(1f), num = true, soloLectura = mt.fijo) { v -> a.js("mallasNativo.calc.upd(${s.id}, $j, 'creds', ${JSONObject.quote(v)})") }
-                    Redondo(P.cerrar, pal, 48.dp, "Quitar materia") { fm.clearFocus(true); a.js("mallasNativo.calc.delMat(${s.id}, $j)") }
-                }
+                Spacer(Modifier.width(8.dp))
+                Campo(mt.nota, pal, "Nota", Modifier.width(62.dp), num = true, centro = true) { v -> a.js("mallasNativo.calc.upd(${s.id}, $j, 'nota', ${JSONObject.quote(v)})") }
+                if (mt.fijo) T("${mt.creds} cr.", ts(12, 500, pal.dim, 0f, true), Modifier.width(44.dp), max = 1, align = TextAlign.End)
+                Box(Modifier.size(width = 40.dp, height = 48.dp).semantics { contentDescription = "Quitar materia"; role = Role.Button }.toque { fm.clearFocus(true); a.js("mallasNativo.calc.delMat(${s.id}, $j)") }, contentAlignment = Alignment.Center) { Ico(P.cerrar, pal.dim, 16.dp, 2f) }
+            }
+            // Lo que no trae la malla se escribe: nombre y créditos
+            if (!mt.fijo) Row(Modifier.padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (mt.custom) Campo(mt.nombre, pal, "Nombre (ej. Deporte)", Modifier.weight(1f)) { v -> a.js("mallasNativo.calc.upd(${s.id}, $j, 'nombre', ${JSONObject.quote(v)})") }
+                Campo(mt.creds, pal, "Créditos", if (mt.custom) Modifier.width(96.dp) else Modifier.weight(1f), num = true) { v -> a.js("mallasNativo.calc.upd(${s.id}, $j, 'creds', ${JSONObject.quote(v)})") }
             }
         }
+        if (s.mats.isNotEmpty()) Box(Modifier.fillMaxWidth().height(1.dp).background(pal.border))
         Spacer(Modifier.height(12.dp))
-        Chip("Agregar materia", pal) { fm.clearFocus(true); a.js("mallasNativo.calc.addMat(${s.id})") }
+        BotonIcono(P.mas, "Agregar materia", pal) { fm.clearFocus(true); a.js("mallasNativo.calc.addMat(${s.id})") }
     }
 }
 
@@ -362,9 +383,9 @@ fun AgrupacionCard(g: Agr, pal: Pal, a: Acciones) {
     val color = when { g.tipo.contains("fund") -> pal.F; g.tipo.contains("disc") -> pal.D; g.tipo.contains("libre") -> pal.L; else -> pal.faint }
     Tarjeta2(pal) {
         Row(verticalAlignment = Alignment.Top) {
-            Box(Modifier.padding(top = 6.dp).size(width = 4.dp, height = 14.dp).clip(CircleShape).background(color))
+            Marca(when { g.tipo.contains("fund") -> "Fundamentación"; g.tipo.contains("disc") -> "Disciplinar"; g.tipo.contains("libre") -> "Libre"; else -> "" }, color, Modifier.padding(top = 9.dp))
             Spacer(Modifier.width(9.dp))
-            T(g.t, ts(15, 600, pal.text, -0.2f, lh = 20f), Modifier.weight(1f))
+            TS(g.t, 25, pal.text, Modifier.weight(1f), md = false, lh = 27f)
         }
         if (g.texto.isNotBlank()) { Spacer(Modifier.height(8.dp)); T(g.texto, ts(14, 400, pal.dim, lh = 19f)) }
         if (g.mats.isNotEmpty()) {
@@ -382,23 +403,24 @@ fun AgrupacionCard(g: Agr, pal: Pal, a: Acciones) {
             }
             Spacer(Modifier.height(6.dp))
             g.mats.forEach { mt ->
+                Box(Modifier.fillMaxWidth().height(1.dp).background(pal.border))
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).semantics(mergeDescendants = true) {}
                     .toque(mt.id) { a.js("openCuposModal(${JSONObject.quote(mt.id)})") }.padding(vertical = 10.dp, horizontal = 2.dp),
                     verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(18.dp), contentAlignment = Alignment.Center) {
-                        if (mt.ok) Box(Modifier.size(17.dp).clip(CircleShape).background(pal.apr), contentAlignment = Alignment.Center) { Ico("M7 12.5l3 3 7-7", pal.aprOn, 13.dp, 2.4f) }
+                    Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
+                        if (mt.ok) Box(Modifier.size(24.dp).clip(CircleShape).background(pal.apr), contentAlignment = Alignment.Center) { Ico("M7 12.5l3 3 7-7", pal.aprOn, 17.dp, 2.2f) }
                         else if (mt.ob) Box(Modifier.size(7.dp).clip(CircleShape).background(pal.text))
                         else Box(Modifier.size(7.dp).clip(CircleShape).border(1.2.dp, pal.faint, CircleShape))
                     }
-                    Spacer(Modifier.width(10.dp))
+                    Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        T(mt.n, ts(14, 500, if (mt.ok) pal.dim else pal.text, lh = 18f), max = 2)
+                        T(mt.n, ts(15, if (mt.ok) 500 else 600, if (mt.ok) pal.dim else pal.text, -0.2f, lh = 19f), max = 2)
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             T(mt.id, ts(12, 500, pal.faint, 0.4f, true))
                             if (mt.nosia) { Spacer(Modifier.width(8.dp)); T("NO ESTÁ EN EL SIA HOY", ts(12, 600, pal.lateT, 0.4f, true)) }
                         }
                     }
-                    T(mt.c.ifBlank { "—" }, ts(14, 600, pal.dim, mono = true))
+                    T(mt.c.ifBlank { "—" }, ts(15, 500, pal.dim))
                 }
             }
         }
