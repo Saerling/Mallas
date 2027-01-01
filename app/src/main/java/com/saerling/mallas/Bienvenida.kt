@@ -630,11 +630,11 @@ fun BarraFocoA(pal: Pal) {
 fun PresionAjuste(pal: Pal, a: Acciones) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(30.dp).clip(RoundedCornerShape(10.dp)).background(pal.chip), contentAlignment = Alignment.Center) { Ico(P.presion, pal.text, 17.dp, 1.9f) }
-            Spacer(Modifier.width(12.dp))
-            T("Al mantener presionado", ts(15, 500, pal.text, -0.15f))
+            Icono(P.presion, pal)
+            Spacer(Modifier.width(14.dp))
+            Column { T("Al mantener presionado", ts(16, 600, pal.text, -0.2f)); T("Cómo ves las conexiones de una materia", ts(14, 400, pal.dim)) }
         }
         Spacer(Modifier.height(10.dp))
-        Segmentos(listOf("A" to "A · En la malla", "B" to "B · En una hoja"), Est.presionModo, pal) { a.presion(it) }
+        Segmentos(listOf("A" to "En la malla", "B" to "En una hoja"), Est.presionModo, pal) { a.presion(it) }
     }
 }

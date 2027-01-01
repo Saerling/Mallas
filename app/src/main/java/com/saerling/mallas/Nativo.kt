@@ -496,7 +496,7 @@ private fun detalle(m: Malla, titulo: String): String = when (titulo) {
     "Programa" -> "por agrupaciones"
     "Libre" -> m.lib?.items?.size?.takeIf { it > 0 }?.let { "$it asignaturas" } ?: "elección"
     "Horario" -> m.hor?.items?.sumOf { it.cred }?.let { "$it créditos" } ?: ""
-    "Info" -> "no oficial"
+    "Info" -> "y calendario"
     else -> ""
 }
 
@@ -1034,7 +1034,7 @@ private fun CuerpoTarjeta(m: Mat, k: Color, pal: Pal, okC: Boolean) {
         Row(verticalAlignment = Alignment.Top) {
             Marca(m.k, if (okC) pal.aprOn else if (m.st == "locked") k.copy(alpha = .55f) else k, Modifier.padding(top = 4.dp))
             Spacer(Modifier.width(7.dp))
-            T(m.n, ts(15, 600, texto, -0.2f, lh = 19f), max = 4)
+            T(m.n, ts(15, 600, texto, -0.2f, lh = 19f).silabas(), max = 4)
         }
         Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(6.dp).clip(CircleShape).background(punto))
@@ -1360,6 +1360,9 @@ private fun VistaConexiones0(m: Malla, rel: Rel, pal: Pal, a: Acciones) {
     }
 }
 
+/** Si una palabra no cabe, se parte por sílabas y con guion. */
+fun TextStyle.silabas() = copy(hyphens = androidx.compose.ui.text.style.Hyphens.Auto, lineBreak = androidx.compose.ui.text.style.LineBreak.Paragraph, localeList = androidx.compose.ui.text.intl.LocaleList("es"))
+
 /** Una materia en la hoja de conexiones: nombre, semestre y qué es para la que tocaste. Mantenerla presionada abre su menú. */
 @Composable
 private fun TarjetaMini(m0: Mat, sem: String, pal: Pal, que: Int, modifier: Modifier, onTap: () -> Unit, onLong: () -> Unit) {
@@ -1368,7 +1371,7 @@ private fun TarjetaMini(m0: Mat, sem: String, pal: Pal, que: Int, modifier: Modi
     Box(modifier.fillMaxWidth().padding(top = 10.dp).semantics { contentDescription = "${m0.n}, $sem, " + when (que) { 1 -> "la que tocaste"; 2 -> "la necesita"; else -> "la abre" } + if (ok) ", aprobada" else "" }) {
         Column(Modifier.fillMaxWidth().toque(m0.id, onLong = onLong, onTap = onTap).clip(forma).background(if (ok) pal.apr else if (st == "failed") pal.falla else pal.surface)
             .border(1.5.dp, when (que) { 1 -> pal.text; 2 -> pal.late; else -> pal.text.copy(alpha = .45f) }, forma).padding(start = 11.dp, end = 8.dp, top = 15.dp, bottom = 10.dp)) {
-            BasicText(m0.n, Modifier, ts(13, 600, texto, -0.2f, lh = 16.5f).copy(hyphens = androidx.compose.ui.text.style.Hyphens.Auto, lineBreak = androidx.compose.ui.text.style.LineBreak.Paragraph, localeList = androidx.compose.ui.text.intl.LocaleList("es")), maxLines = 4, overflow = TextOverflow.Ellipsis)
+            BasicText(m0.n, Modifier, ts(13, 600, texto, -0.2f, lh = 16.5f).silabas(), maxLines = 4, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(7.dp))
             T(sem.uppercase(), ts(11, 500, if (ok) texto else pal.dim, 0f, true), max = 1)
         }

@@ -82,6 +82,7 @@ import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -144,6 +145,8 @@ fun parseAgr(a: JSONArray) = a.lista { g -> Agr(g.optString("t"), g.optString("t
 private fun coma(s: String) = s.replace('.', ',')
 /** Para buscar sin importar tildes ni mayúsculas. */
 fun sinTildes(s: String) = java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "").lowercase()
+/** «MATEMÁTICAS Y ESTADÍSTICA» → «Matemáticas y estadística». */
+private fun oracion(t: String) = if (t == t.uppercase()) t.lowercase().replaceFirstChar { it.uppercase() } else t
 private const val BORRAR = P.borrar
 
 @Composable fun Tarjeta2(pal: Pal, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
@@ -210,7 +213,7 @@ fun PantallaPromedio(m: Malla, a: Acciones) {
         if (c == null) T("Cargando tus notas…", ts(14, 400, pal.dim), Modifier.padding(24.dp))
         else Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             // Resumen
-            Column(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp)) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp).layout { me, c -> val y = 18.dp.roundToPx(); val p = me.measure(c); layout(p.width, p.height - y) { p.place(0, -y) } }) {
                 Row(verticalAlignment = Alignment.Bottom) {
                     Column {
                         Rueda(coma(c.papa), TextStyle(fontFamily = Serif, fontSize = 104.sp, color = pal.text, letterSpacing = (-3).sp, lineHeight = 100.sp))
@@ -385,7 +388,7 @@ fun AgrupacionCard(g: Agr, pal: Pal, a: Acciones) {
         Row(verticalAlignment = Alignment.Top) {
             Marca(when { g.tipo.contains("fund") -> "Fundamentación"; g.tipo.contains("disc") -> "Disciplinar"; g.tipo.contains("libre") -> "Libre"; else -> "" }, color, Modifier.padding(top = 9.dp))
             Spacer(Modifier.width(9.dp))
-            TS(g.t, 25, pal.text, Modifier.weight(1f), md = false, lh = 27f)
+            TS(oracion(g.t), 25, pal.text, Modifier.weight(1f), md = false, lh = 27f)
         }
         if (g.texto.isNotBlank()) { Spacer(Modifier.height(8.dp)); T(g.texto, ts(14, 400, pal.dim, lh = 19f)) }
         if (g.mats.isNotEmpty()) {
