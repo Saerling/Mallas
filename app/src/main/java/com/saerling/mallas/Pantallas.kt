@@ -151,7 +151,7 @@ private const val BORRAR = P.borrar
 }
 
 /** Campo de texto con el estilo de la app; mientras escribes no lo pisa lo que vuelve de la página. */
-@Composable fun Campo(valor: String, pal: Pal, ph: String, modifier: Modifier = Modifier, num: Boolean = false, soloLectura: Boolean = false, max: Int = 60, centro: Boolean = false, onCambio: (String) -> Unit) {
+@Composable fun Campo(valor: String, pal: Pal, ph: String, modifier: Modifier = Modifier, num: Boolean = false, soloLectura: Boolean = false, max: Int = 60, centro: Boolean = false, papel: Boolean = false, ic: String? = null, onCambio: (String) -> Unit) {
     var txt by remember { mutableStateOf(valor) }
     var foco by remember { mutableStateOf(false) }
     var enviado by remember { mutableStateOf(valor) }
@@ -169,14 +169,14 @@ private const val BORRAR = P.borrar
     BasicTextField(txt, { v ->
             txt = if (num) v.replace(',', '.').filter { it.isDigit() || it == '.' }.take(5) else v.take(max); destino = onCambio
         },
-        modifier.clip(RoundedCornerShape(12.dp)).background(if (soloLectura) Color.Transparent else pal.chip)
-            .border(1.dp, if (soloLectura) pal.border else Color.Transparent, RoundedCornerShape(12.dp))
-            .onFocusChanged { if (!it.isFocused && foco) enviar(); foco = it.isFocused }.padding(horizontal = if (centro) 6.dp else 12.dp, vertical = 13.dp),
+        modifier.clip(RoundedCornerShape(if (papel) 26.dp else 13.dp)).background(if (soloLectura) Color.Transparent else if (papel) pal.surface else pal.chip)
+            .border(1.dp, if (soloLectura || papel) pal.border else Color.Transparent, RoundedCornerShape(if (papel) 26.dp else 13.dp))
+            .onFocusChanged { if (!it.isFocused && foco) enviar(); foco = it.isFocused }.padding(horizontal = if (centro) 6.dp else if (papel) 18.dp else 12.dp, vertical = if (papel) 15.dp else 13.dp),
         readOnly = soloLectura, singleLine = true, textStyle = ts(16, if (num) 600 else 500, if (soloLectura) pal.dim else pal.text).let { if (centro) it.copy(textAlign = TextAlign.Center) else it },
         keyboardOptions = KeyboardOptions(keyboardType = if (num) KeyboardType.Decimal else KeyboardType.Text, imeAction = ImeAction.Done),
         keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { enviar(); defaultKeyboardAction(ImeAction.Done) }),
         cursorBrush = SolidColor(pal.text),
-        decorationBox = { inner -> Box(contentAlignment = if (centro) Alignment.Center else Alignment.CenterStart) { if (txt.isEmpty()) T(ph, ts(15, 400, pal.faint), max = 1); inner() } })
+        decorationBox = { inner -> Row(verticalAlignment = Alignment.CenterVertically) { if (ic != null) { Ico(ic, pal.dim, 20.dp); Spacer(Modifier.width(12.dp)) }; Box(Modifier.weight(1f), contentAlignment = if (centro) Alignment.Center else Alignment.CenterStart) { if (txt.isEmpty()) T(ph, ts(15, 400, pal.faint), max = 1); inner() } } })
 }
 
 @Composable fun Interruptor(on: Boolean, pal: Pal, desc: String, onTap: () -> Unit) {
@@ -208,7 +208,7 @@ fun PantallaPromedio(m: Malla, a: Acciones) {
     val pal = paleta(); val c = m.calc
     Marco(m, a, "Promedio") {
         if (c == null) T("Cargando tus notas…", ts(14, 400, pal.dim), Modifier.padding(24.dp))
-        else Column(Modifier.padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        else Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             // Resumen
             Column(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp)) {
                 Row(verticalAlignment = Alignment.Bottom) {
@@ -278,9 +278,9 @@ fun PantallaPromedio(m: Malla, a: Acciones) {
 }
 
 /** Botón con su ícono delante, a todo el ancho o del tamaño de su texto. */
-@Composable fun BotonIcono(ic: String, t: String, pal: Pal, modifier: Modifier = Modifier, lleno: Boolean = false, onTap: () -> Unit) {
-    Row(modifier.height(48.dp).clip(CircleShape).background(if (lleno) pal.ink else pal.chip).semantics { role = Role.Button }.toque(t) { Tacto.tic(); onTap() }.padding(start = 15.dp, end = 19.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-        Ico(ic, if (lleno) pal.inkOn else pal.text, 18.dp, 2f); Spacer(Modifier.width(8.dp)); T(t, ts(15, 600, if (lleno) pal.inkOn else pal.text, -0.1f), max = 1)
+@Composable fun BotonIcono(ic: String, t: String, pal: Pal, modifier: Modifier = Modifier, lleno: Boolean = false, papel: Boolean = false, tinta: Color = pal.text, onTap: () -> Unit) {
+    Row(modifier.height(48.dp).clip(CircleShape).background(if (lleno) pal.ink else if (papel) pal.surface else pal.chip).border(1.dp, if (papel && !lleno) pal.border else Color.Transparent, CircleShape).semantics { role = Role.Button }.toque(t) { Tacto.tic(); onTap() }.padding(start = 15.dp, end = 19.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+        Ico(ic, if (lleno) pal.inkOn else tinta, 18.dp, 2f); Spacer(Modifier.width(8.dp)); T(t, ts(15, 600, if (lleno) pal.inkOn else tinta, -0.1f), max = 1)
     }
 }
 
@@ -363,7 +363,7 @@ fun HojaMateriaCalc(pal: Pal, a: Acciones) {
 fun PantallaPrograma(m: Malla, a: Acciones) {
     val pal = paleta()
     Marco(m, a, "Programa") {
-        Column(Modifier.padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(Modifier.padding(horizontal = 6.dp).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
                 Marca("Fundamentación", pal.F); Spacer(Modifier.width(6.dp)); T("Fundamentación", ts(14, 400, pal.dim))
                 Spacer(Modifier.width(14.dp))

@@ -106,7 +106,7 @@ fun PantallaInfo(m: Malla, a: Acciones) {
         if (cargando || inf == null) { Esqueleto(pal); return@Crossfade }
         // Si la tarjeta pedida no existe, el pedido se olvida para no desplazar luego por sorpresa
         LaunchedEffect(Est.anclaN) { kotlinx.coroutines.delay(1500); Est.ancla = null }
-        Column(Modifier.padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             inf.hero?.let { Semestre(it, pal) }
             inf.cal?.let { Calendario(it, pal, a) }
             inf.tarjetas.forEach { tj -> key(tj.id) {
@@ -125,17 +125,14 @@ fun PantallaInfo(m: Malla, a: Acciones) {
 fun Semestre(h: IHero, pal: Pal) {
     Tarjeta2(pal) {
         Eyebrow("Semestre académico", pal.faint)
-        Rueda(h.nombre, TextStyle(fontFamily = Serif, fontSize = 56.sp, color = pal.text, letterSpacing = (-0.8).sp))
-        if (h.fase.isNotBlank()) Box(Modifier.padding(top = 4.dp).clip(CircleShape).background(pal.chip).padding(horizontal = 10.dp, vertical = 6.dp)) { T(h.fase, ts(14, 500, pal.text)) }
+        Rueda(h.nombre, TextStyle(fontFamily = Serif, fontSize = 62.sp, color = pal.text, letterSpacing = (-0.8).sp))
+        if (h.fase.isNotBlank()) T(h.fase, ts(15, 400, pal.dim))
         Spacer(Modifier.height(14.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-            h.wk.forEach { w -> Box(Modifier.weight(1f).height(if (w == 2) 12.dp else 8.dp).clip(CircleShape).background(when (w) { 2 -> pal.text; 1 -> pal.apr; else -> pal.surface2 })) }
+            h.wk.forEach { w -> Box(Modifier.weight(1f).height(8.dp).clip(CircleShape).background(when (w) { 2 -> pal.apr; 1 -> androidx.compose.ui.graphics.lerp(pal.bg, pal.apr, .45f); else -> pal.chip })) }
         }
         Spacer(Modifier.height(6.dp))
-        Row { T("SEM 1", ts(12, 500, pal.faint, 0.4f, true)); Spacer(Modifier.weight(1f)); T("SEM ${h.wk.size}", ts(12, 500, pal.faint, 0.4f, true)) }
-        Spacer(Modifier.height(8.dp))
-        BarraLuz(h.pct / 100f, pal, 10.dp)
-        T("${"%.1f".format(h.pct).replace('.', ',')} % del semestre transcurrido", ts(12, 500, pal.dim), Modifier.padding(top = 6.dp))
+        Row { T("SEM 1", ts(12, 500, pal.dim, 0.2f, true)); Spacer(Modifier.weight(1f)); T("${"%.1f".format(h.pct).replace('.', ',')} % TRANSCURRIDO", ts(12, 500, pal.dim, 0.2f, true)); Spacer(Modifier.weight(1f)); T("SEM ${h.wk.size}", ts(12, 500, pal.dim, 0.2f, true)) }
         Spacer(Modifier.height(16.dp))
         Eyebrow(h.lbl, pal.faint)
         Spacer(Modifier.height(8.dp))
@@ -153,8 +150,8 @@ fun CuentaAtras(target: Long, pal: Pal) {
     val vals = if (target == 0L) listOf("0", "00", "00", "00") else listOf((ms / 86_400_000).toString(), "%02d".format(ms / 3_600_000 % 24), "%02d".format(ms / 60_000 % 60), "%02d".format(ms / 1000 % 60))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         listOf("días", "horas", "min", "seg").forEachIndexed { i, l ->
-            Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(pal.surface2).padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                TS(vals[i], 32, pal.text, max = 1, md = false)
+            Column(Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).background(pal.chip).padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                TS(vals[i], 35, pal.text, max = 1, md = false)
                 T(l, ts(14, 400, pal.dim), max = 1)
             }
         }
@@ -174,7 +171,8 @@ fun Calendario(c: ICal, pal: Pal, a: Acciones) {
             c.next?.let { (id, dis) -> Box(Modifier.size(48.dp).clip(CircleShape).background(pal.chip).semantics { role = Role.Button }.toque(id, enabled = !dis) { tocar(id) }, contentAlignment = Alignment.Center) { Ico(P.chev, if (dis) pal.faint else pal.text, 18.dp) } }
             if (c.hoy.isNotBlank()) { Spacer(Modifier.width(6.dp)); Chip("Hoy", pal) { tocar(c.hoy) } }
         }
-        c.com?.let { cm -> Spacer(Modifier.height(8.dp)); Chip(sinEmoji(cm.t).second.ifBlank { "Fechas de solicitudes" }, pal, cm.on) { tocar(cm.id) } }
+        c.com?.let { cm -> val n = sinEmoji(cm.t).second.trimEnd('✓', ' ').ifBlank { "Fechas de solicitudes" }; Spacer(Modifier.height(6.dp)); Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) { T(n, ts(15, 600, pal.text, -0.2f)); T("Comités y Consejo de Facultad", ts(14, 400, pal.dim)) }; Interruptor(cm.on, pal, n) { tocar(cm.id) } } }
         Spacer(Modifier.height(10.dp))
         Row { listOf("SEM", "D", "L", "M", "M", "J", "V", "S").forEach { T(it, ts(12, 600, pal.faint, 0.6f, true), Modifier.weight(1f), align = TextAlign.Center) } }
         c.celdas.chunked(8).forEach { fila ->
@@ -182,7 +180,7 @@ fun Calendario(c: ICal, pal: Pal, a: Acciones) {
                 fila.forEach { d ->
                     if (d.wk != null) Box(Modifier.weight(1f).aspectRatio(1f), contentAlignment = Alignment.Center) { T(d.wk, ts(12, 600, if (d.cur) pal.lateT else pal.faint, mono = true)) }
                     else Box(Modifier.weight(1f).aspectRatio(1f).padding(2.dp).clip(RoundedCornerShape(10.dp))
-                        .background(when { d.sel -> pal.apr; d.ev.isNotBlank() -> col(d.ev, pal.chip).copy(alpha = 0.22f); d.insem -> pal.surface2; else -> Color.Transparent })
+                        .background(when { d.sel -> pal.apr; d.ev.isNotBlank() -> col(d.ev, pal.chip).copy(alpha = 0.22f); else -> Color.Transparent })
                         .border(if (d.hoy && !d.sel) 1.5.dp else 0.dp, if (d.hoy && !d.sel) pal.text else Color.Transparent, RoundedCornerShape(10.dp))
                         .then(if (d.out || d.id.isBlank()) Modifier else Modifier.toque(d.id) { tocar(d.id) }), contentAlignment = Alignment.Center) {
                         if (!d.out) {
@@ -218,8 +216,8 @@ fun Calendario(c: ICal, pal: Pal, a: Acciones) {
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).toque(e.id) { tocar(e.id) }.padding(vertical = 10.dp, horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(10.dp).clip(CircleShape).background(col(e.c, pal.late)))
                     Spacer(Modifier.width(10.dp))
-                    Column(Modifier.weight(1f)) { T(e.t, ts(14, 500, pal.text), max = 2); T(e.f, ts(14, 400, pal.dim)) }
-                    T(e.rel, ts(12, 500, pal.faint, mono = true))
+                    Column(Modifier.weight(1f)) { T(e.t, ts(15, 600, pal.text, -0.2f), max = 2); T(e.f, ts(14, 400, pal.dim)) }
+                    T(e.rel, ts(14, 500, pal.dim))
                 }
             }
         }

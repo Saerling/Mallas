@@ -171,10 +171,10 @@ fun PantallaHorario(m: Malla, a: Acciones) {
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { a.js("mallasNativo.hor.q('')") } }
     Marco(m, a, "Horario") {
         if (h == null) { T("Cargando tu horario…", ts(14, 400, pal.dim), Modifier.padding(24.dp)); return@Marco }
-        Column(Modifier.padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             // Planes A/B/C: un selector, con lo que lleva cada uno debajo
-            Segmentos(h.planes.map { it.p to "Plan ${it.p}" }, h.plan, pal, serif = true) { a.js("mallasNativo.hor.plan(${q(it)})") }
-            Row(Modifier.fillMaxWidth()) { h.planes.forEach { p -> T(if (p.n == 0) "vacío" else "${p.n} mat · ${p.cred} cr", ts(14, 400, if (p.p == h.plan) pal.text else pal.dim), Modifier.weight(1f), max = 1, align = TextAlign.Center) } }
+            Segmentos(h.planes.map { it.p to "Plan ${it.p}" }, h.plan, pal) { a.js("mallasNativo.hor.plan(${q(it)})") }
+            Row(Modifier.fillMaxWidth()) { h.planes.forEach { p -> T(if (p.n == 0) "vacío" else "${p.n} mat, ${p.cred} cr", ts(14, 400, if (p.p == h.plan) pal.text else pal.dim), Modifier.weight(1f), max = 1, align = TextAlign.Center) } }
             val tot = h.items.sumOf { it.cred }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 T("${h.items.size} materias · $tot créditos", ts(14, 500, pal.dim), Modifier.weight(1f))
@@ -190,16 +190,16 @@ fun PantallaHorario(m: Malla, a: Acciones) {
             Semana(h, pal)
             // Herramientas
             val herramientas: List<@Composable () -> Unit> = listOf(
-                @Composable { Chip("Actualizar cupos", pal) { a.js("mallasNativo.hor.refrescar()") } },
-                @Composable { Chip("Copiar", pal) {
+                @Composable { BotonIcono(P.volver, "Actualizar cupos", pal, papel = true) { a.js("mallasNativo.hor.refrescar()") } },
+                @Composable { BotonIcono(P.copiar, "Copiar", pal, papel = true) {
                     if (h.items.isNotEmpty()) {
                         val txt = "Horario · Plan ${h.plan}\n" + h.items.joinToString("\n") { "• ${it.nombre} — ${it.grupo}${if (it.profes.isNotBlank()) " (${it.profes})" else ""}: " +
                             it.slots.joinToString(", ") { s -> s.t }.ifBlank { "Sin horario registrado" } } + "\nTotal: $tot créditos"
                         clip.setText(AnnotatedString(txt)); Est.aviso = "Horario copiado" to ""; Est.avisoN++
                     }
                 } },
-                @Composable { Chip(if (comparar) "Ocultar comparación" else "Comparar planes", pal, comparar) { comparar = !comparar } },
-                @Composable { Chip("Vaciar", pal) { a.js("mallasNativo.hor.vaciar()") } }
+                @Composable { BotonIcono(P.comparar, if (comparar) "Ocultar comparación" else "Comparar planes", pal, lleno = comparar, papel = true) { comparar = !comparar } },
+                @Composable { BotonIcono(P.borrar, "Vaciar", pal, papel = true, tinta = pal.alert) { a.js("mallasNativo.hor.vaciar()") } }
             )
             FlujoFilas(herramientas)
             AnimatedVisibility(comparar) { Comparar(h, pal, a) }
@@ -207,7 +207,7 @@ fun PantallaHorario(m: Malla, a: Acciones) {
             Spacer(Modifier.height(6.dp))
             Eyebrow("Tus materias", pal.faint, Modifier.padding(start = 6.dp))
             var busca by remember { mutableStateOf("") }
-            Campo(busca, pal, "Agregar materia: nombre o código", Modifier.fillMaxWidth()) { busca = it; a.js("mallasNativo.hor.q(${q(it)})") }
+            Campo(busca, pal, "Agregar materia: nombre o código", Modifier.fillMaxWidth(), papel = true, ic = P.mas) { busca = it; a.js("mallasNativo.hor.q(${q(it)})") }
             if (busca.isNotBlank()) Tarjeta2(pal) {
                 val cod = busca.trim()
                 if (cod.length >= 4 && cod.all { it.isDigit() } && h.busq.none { it.id == cod }) {
@@ -398,15 +398,24 @@ fun HojaClase(h: Hor?, pal: Pal, a: Acciones) {
             Spacer(Modifier.height(4.dp))
             TS(c.nombre, 28, pal.text, md = false)
             Spacer(Modifier.height(10.dp))
-            if (c.profes.isNotBlank()) T(c.profes, ts(14, 400, pal.dim))
-            c.slots.forEach { s -> T(s.t + if (s.salon.isNotBlank()) " · ${s.salon}" else "", ts(14, 500, pal.text, mono = true)) }
-            T("${c.cred} créditos · " + when { c.cupos < 0 -> "cupos sin datos"; c.cupos == 0 -> "grupo lleno"; else -> "${c.cupos} cupos" } +
-                if (c.ausente) " · este grupo ya no aparece en el SIA" else "", ts(14, 400, if (c.ausente || c.cupos == 0) pal.alert else pal.dim))
-            if (c.conf) T("Se cruza con otra materia de tu horario", ts(14, 600, pal.alert))
+            val dia = mapOf("LUN" to "Lunes", "MAR" to "Martes", "MIE" to "Miércoles", "JUE" to "Jueves", "VIE" to "Viernes", "SAB" to "Sábado", "DOM" to "Domingo")
+            @Composable fun linea(ic: String, t: String, sub: String, der: String = "", c2: Color = pal.text) = Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icono(ic, pal); Spacer(Modifier.width(14.dp)); Column(Modifier.weight(1f)) { T(t, ts(16, 600, c2, -0.2f)); if (sub.isNotBlank()) T(sub, ts(14, 400, pal.dim)) }
+                if (der.isNotBlank()) Column(horizontalAlignment = Alignment.End) { T(der, ts(15, 600, pal.text)); T("salón", ts(14, 400, pal.dim)) } }
+            val hhmm = { x: Int -> "%02d:%02d".format(x / 60, x % 60) }
+            if (c.slots.isNotEmpty()) Column(Modifier.fillMaxWidth().clip(FORMA_GRUPO).background(pal.surface).filo(FORMA_GRUPO, pal)) {
+                c.slots.forEachIndexed { i, s -> if (i > 0) Raya(pal); if (s.e > s.s) linea(P.reloj, dia[s.d] ?: s.d, hhmm(s.s) + " a " + hhmm(s.e), s.salon) else linea(P.reloj, s.t, "", s.salon) } }
+            Spacer(Modifier.height(10.dp))
+            Column(Modifier.fillMaxWidth().clip(FORMA_GRUPO).background(pal.surface).filo(FORMA_GRUPO, pal)) {
+                if (c.profes.isNotBlank()) { linea(P.persona, c.profes, ""); Raya(pal) }
+                linea(P.libro, "${c.cred} créditos", "En el plan ${h?.plan ?: ""}"); Raya(pal)
+                linea(P.barras, when { c.cupos < 0 -> "Cupos sin datos"; c.cupos == 0 -> "Grupo lleno"; else -> "${c.cupos} cupos" }, if (c.ausente) "Este grupo ya no aparece en el SIA" else "", c2 = if (c.ausente || c.cupos == 0) pal.alert else pal.text)
+            }
+            if (c.conf) T("Se cruza con otra materia de tu horario", ts(14, 600, pal.alert), Modifier.padding(start = 4.dp, top = 10.dp))
             Spacer(Modifier.height(14.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Chip("Ver cupos en el SIA", pal, modifier = Modifier.weight(1f)) { Est.horDet = null; a.js("openCuposModal(${q(c.codigo)})") }
-                Chip("Quitar", pal, true, Modifier.weight(1f)) { Est.horDet = null; a.js("mallasNativo.hor.quitar(${q(c.key)})") }
+                Chip("Ver cupos en el SIA", pal, true, Modifier.weight(1.4f)) { Est.horDet = null; a.js("openCuposModal(${q(c.codigo)})") }
+                Chip("Quitar", pal, modifier = Modifier.weight(1f)) { Est.horDet = null; a.js("mallasNativo.hor.quitar(${q(c.key)})") }
             }
         }
     }
@@ -422,8 +431,8 @@ fun HojaClase(h: Hor?, pal: Pal, a: Acciones) {
 @androidx.compose.runtime.Immutable data class Lib(val fuente: String, val fuentes: List<LibFuente>, val q: String, val ocultar: Boolean, val estado: String, val cargando: Boolean, val total: Int, val items: List<LibItem>)
 
 /** Una cifra con su nombre debajo, en una columna de ancho fijo para que toda la lista quede alineada. */
-@Composable private fun Dato(v: String, n: String, c: Color, pal: Pal, voz: String) = Column(Modifier.width(44.dp).clearAndSetSemantics { contentDescription = voz }, horizontalAlignment = Alignment.End) {
-    T(v, ts(15, 600, c, mono = true), max = 1); T(n, ts(12, 500, pal.faint, 0.2f, true), max = 1)
+@Composable private fun Dato(v: String, n: String, c: Color, pal: Pal, voz: String) = Column(Modifier.width(44.dp).clearAndSetSemantics { contentDescription = voz }, horizontalAlignment = Alignment.CenterHorizontally) {
+    T(v, ts(16, 600, c), max = 1); T(n, ts(12, 400, pal.dim), max = 1)
 }
 
 fun parseLib(o: JSONObject) = Lib(o.optString("fuente"), o.optJSONArray("fuentes").objs { LibFuente(it.optString("v"), it.optString("t")) }, o.optString("q"),
@@ -435,10 +444,11 @@ fun PantallaLibre(m: Malla, a: Acciones) {
     val pal = paleta(); val l = m.lib
     var fuentesAbiertas by remember { mutableStateOf(false) }
     Marco(m, a, "Libre") { sc ->
-        Column(Modifier.padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(pal.chip).toque { a.js("openGrado()") }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.fillMaxWidth().clip(FORMA_PANEL).background(pal.surface).filo(FORMA_PANEL, pal).semantics { role = Role.Button }.toque { a.js("openGrado()") }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icono(P.maletin, pal); Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
-                    T("¿Prácticas o pasantía?", ts(14, 600, pal.text))
+                    T("¿Prácticas o pasantía?", ts(15, 600, pal.text, -0.2f))
                     T("Tus créditos de libre elección también sirven. Mira las modalidades de grado.", ts(14, 400, pal.dim, lh = 17f))
                 }
                 Ico(P.chev, pal.faint, 16.dp)
@@ -449,7 +459,8 @@ fun PantallaLibre(m: Malla, a: Acciones) {
             Tarjeta2(pal) {
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).toque(fuentesAbiertas) { fuentesAbiertas = !fuentesAbiertas }.padding(vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) { Eyebrow("Catálogo del SIA", pal.faint); T(actual, ts(15, 600, pal.text), max = 2) }
+                    Icono(P.libros, pal); Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f)) { T("Catálogo del SIA", ts(14, 400, pal.dim)); T(actual, ts(15, 600, pal.text, -0.2f), max = 2) }
                     Ico(if (fuentesAbiertas) "M6 15l6-6 6 6" else "M6 9l6 6 6-6", pal.faint, 18.dp)
                 }
                 AnimatedVisibility(fuentesAbiertas) {
@@ -464,12 +475,13 @@ fun PantallaLibre(m: Malla, a: Acciones) {
                     }
                 }
             }
-            Campo(l.q, pal, "Buscar por nombre o código", Modifier.fillMaxWidth()) { a.js("mallasNativo.lib.q(${JSONObject.quote(it)})") }
+            Campo(l.q, pal, "Buscar por nombre o código", Modifier.fillMaxWidth(), papel = true, ic = P.buscar) { a.js("mallasNativo.lib.q(${JSONObject.quote(it)})") }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                T("Ocultar sin programar", ts(14, 500, pal.text), Modifier.weight(1f))
                 Interruptor(l.ocultar, pal, "Ocultar asignaturas sin programar") { a.js("mallasNativo.lib.ocultar(${!l.ocultar})") }
-                Spacer(Modifier.width(10.dp))
-                Chip("Actualizar", pal) { a.js("mallasNativo.lib.actualizar()") }
+                Spacer(Modifier.width(8.dp))
+                T("Ocultar sin programar", ts(14, 500, pal.text), Modifier.weight(1f))
+                Spacer(Modifier.width(8.dp))
+                BotonIcono(P.volver, "Actualizar", pal, papel = true) { a.js("mallasNativo.lib.actualizar()") }
             }
             if (l.estado.isNotBlank() && !l.cargando) T(l.estado.replace(Regex("[\\x{1F300}-\\x{1FAFF}\\x{2600}-\\x{27BF}\\x{FE0F}]\\s*"), ""), ts(14, 400, pal.faint, lh = 17f), Modifier.padding(horizontal = 4.dp))
             if (l.cargando) Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -498,7 +510,7 @@ fun PantallaLibre(m: Malla, a: Acciones) {
                     Row(Modifier.fillMaxWidth().onPlaced { c -> filas[it.codigo] = c }.clip(RoundedCornerShape(12.dp)).toque(it.codigo) { a.js("mallasNativo.lib.abrir(${it.i}, ${JSONObject.quote(it.codigo)})") }.padding(vertical = 11.dp, horizontal = 2.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            T(it.nombre, ts(14, 500, pal.text, lh = 18f), max = 3)
+                            T(it.nombre, ts(15, 600, pal.text, -0.2f, lh = 19f), max = 3)
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 T(it.codigo, ts(12, 500, pal.faint, 0.4f, true))
                                 if (it.sin) { Spacer(Modifier.width(8.dp)); T("SIN PROGRAMAR", ts(12, 600, pal.lateT, 0.4f, true)) }
@@ -506,9 +518,9 @@ fun PantallaLibre(m: Malla, a: Acciones) {
                             }
                         }
                         Spacer(Modifier.width(10.dp))
-                        Dato(it.cred.ifBlank { "—" }, "CRÉD.", pal.dim, pal, if (it.cred.isBlank()) "Créditos sin dato" else "${it.cred} créditos")
-                        Spacer(Modifier.width(12.dp))
-                        Dato(when { it.cupos >= 0 -> "${it.cupos}"; it.cupos == -2 && !it.sin -> "···"; else -> "—" }, "CUPOS",
+                        Dato(it.cred.ifBlank { "—" }, "créd.", pal.text, pal, if (it.cred.isBlank()) "Créditos sin dato" else "${it.cred} créditos")
+                        Spacer(Modifier.width(4.dp))
+                        Dato(when { it.cupos >= 0 -> "${it.cupos}"; it.cupos == -2 && !it.sin -> "···"; else -> "—" }, "cupos",
                             when { it.cupos > 0 -> pal.live; it.cupos == 0 -> pal.alert; else -> pal.faint }, pal,
                             when { it.sin || it.cupos == -3 -> "Sin cupos por mostrar"; it.cupos >= 0 -> "${it.cupos} cupos"; it.cupos == -2 -> "Consultando cupos"; else -> "Cupos sin dato" })
                     }
