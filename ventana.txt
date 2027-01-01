@@ -1,0 +1,55 @@
+ | 
+ | 
+ | 
+ | 
+ | 
+ | 
+ | 
+ | 
+ | 
+ | 
+ | 
+ | 
+ | 
+MALLAS 0.1.139 · NO OFICIAL | 
+ | Cerrar ajustes
+Ajustes | 
+APARIENCIA | 
+Modo | 
+ | 
+Noche | 
+ | 
+Día | 
+ | 
+Automático | 
+Color | 
+ | 
+ | Esmeralda
+ | Coral
+Coral | 
+ | Ámbar
+Ámbar | 
+ | Cian
+Cian | 
+ | Grafito
+Grafito | 
+ | Nord
+Nord | 
+ | 
+Restablecer colores | 
+TU CARRERA | 
+ | 
+Cambiar de carrera | 
+Ingeniería Química | 
+ | 
+Respaldo de tu avance | 
+Guárdalo o recupéralo | 
+Al mantener presionado | 
+Cómo ves las conexiones de una materia | 
+ | 
+En la malla | 
+ | 
+En una hoja | 
+ | 
+Ver recorrido otra vez | 
+Los pasos cortos del principio | 
