@@ -1,0 +1,16 @@
+BIEN elegir A no salta el paso 
+BIEN cambiar a B sigue en el paso 
+BIEN Siguiente pasa al 3 
+BIEN quedó en A 
+BIEN un tirón corto vuelve 
+BIEN bajarla la cierra 
+BIEN tocar fuera la cierra 
+   {"on":true,"clases":"modal-overlay hoja active","y":452,"h":380,"alto":832,"ancho":384}
+   {"on":true,"clases":"modal-overlay hoja active","y":62,"h":770,"alto":832,"ancho":384}
+   {"on":true,"clases":"modal-overlay hoja active","y":62,"h":770,"alto":832,"ancho":384}
+   {"on":true,"clases":"modal-overlay hoja active","y":62,"h":770,"alto":832,"ancho":384}
+   {"on":true,"clases":"modal-overlay hoja active","y":62,"h":770,"alto":832,"ancho":384}
+   {"on":true,"clases":"modal-overlay hoja active arrastra","y":154,"h":770,"alto":832,"ancho":384}
+BIEN un tirón corto la deja 
+BIEN bajarla la cierra 
+cupos ["{\"modo=facultad&sede=1101&facultad=2000|2030030\":[2,1798835084897],\"modo=facultad&sede=1101&facultad=2000|2021111\":[-3,1798835085548],\"modo=facultad&sede=1101&facultad=2000|2018614\":[-3,1798835086199],\"modo=facultad&sede=1101&facultad=2000|2011302\":[0,1798835088783],\"modo=facultad&sede=1101&facultad=2000|2012698\":[0,1798835089434],\"modo=facultad&sede=1101&facultad=2000|2027807\":[0,1798835090084]}"]
