@@ -262,16 +262,16 @@ private fun Fila(c: Carrera, pal: Pal, dos: Boolean, p: String?, principal: Stri
     val luz = remember(c.k) { Animatable(0f) }; var dedo by remember { mutableStateOf(Offset.Zero) }; val caja = remember { arrayOf(Offset.Zero) }
     LaunchedEffect(va) { if (va) { dedo = Dedo.p - caja[0]; luz.snapTo(0f); luz.va(1f, tween(420, easing = FRENA)) } else luz.snapTo(0f) }
     val dato = (if (aqui) "TU CARRERA · " else if (esP) "PRINCIPAL · " else "") + if (comun >= 0) "$comun EN COMÚN" else "${c.cr} CR" + (if (aqui || esP) "" else " · ${c.mats} MAT") + if (c.pct > 0) " · ${c.pct}\u00a0%" else ""
-    Row(Modifier.fillMaxWidth().onGloballyPositioned { caja[0] = it.boundsInWindow().topLeft }.clip(RoundedCornerShape(16.dp)).background(if (aqui || esP) pal.chip else Color.Transparent)
-        .drawBehind { if (luz.value > 0f) clipPath(Path().apply { addOval(Rect(dedo, hypot(size.width, size.height) * luz.value)) }) { drawRect(Verde.A); drawImage(Luz.verde, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt())) } }
+    Row(Modifier.fillMaxWidth().onGloballyPositioned { caja[0] = it.boundsInWindow().topLeft }.clip(RoundedCornerShape(16.dp)).background(if (aqui || esP) pal.apr else Color.Transparent)
+        .drawBehind { if (luz.value > 0f) clipPath(Path().apply { addOval(Rect(dedo, hypot(size.width, size.height) * luz.value)) }) { encendido(pal) } }
         .semantics { contentDescription = "${c.n}, ${c.cr} créditos, ${c.pct} % completado" + (if (aqui) ", tu carrera de ahora" else if (esP) ", principal" else "") + if (comun >= 0) ", $comun materias en común con $principal" else ""; role = Role.Button; selected = aqui || esP }
         .toque(c.k, escala = .985f) { tocar() }.padding(horizontal = 12.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            T(c.n, ts(16, 600, if (va) Color.White else pal.text, -.2f, lh = 20f), max = 2)
+            T(c.n, ts(16, 600, if (va || aqui || esP) pal.aprOn else pal.text, -.2f, lh = 20f), max = 2)
             Spacer(Modifier.height(3.dp))
-            T(dato, ts(12, 500, if (va) Color.White else if (aqui || esP) pal.acento else pal.dim, .3f, true), max = 2)
+            T(dato, ts(12, 500, if (va || aqui || esP) pal.aprOn else pal.dim, .3f, true), max = 2)
         }
-        Spacer(Modifier.width(12.dp)); Barritas(c, if (va) Color.White else pal.text.copy(alpha = if (aqui || esP) .8f else .34f), Modifier.size(56.dp, 26.dp))
+        Spacer(Modifier.width(12.dp)); Barritas(c, if (va || aqui || esP) pal.aprOn else pal.text.copy(alpha = .34f), Modifier.size(56.dp, 26.dp))
     }
 }
 /** Lo que implican las dos: las cifras, entrar, y los pasos de la doble titulación con su detalle. */

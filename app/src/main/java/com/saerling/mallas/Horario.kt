@@ -275,10 +275,10 @@ fun Semana(h: Hor, pal: Pal) {
                             Column(Modifier.offset(y = y).fillMaxWidth().height(alt).padding(vertical = 1.dp).clip(RoundedCornerShape(10.dp)).drawBehind { encendido(pal); drawRect(c, size = androidx.compose.ui.geometry.Size(4.dp.toPx(), size.height)) }
                                 .border(if (it2.conf) 1.5.dp else 0.dp, if (it2.conf) pal.alert else Color.Transparent, RoundedCornerShape(10.dp))
                                 .semantics { contentDescription = "${it2.nombre}, ${s.t}" }
-                                .toque(it2.key + s.d + s.s) { Est.horDet = it2.key }.padding(start = 6.dp, end = 3.dp, top = 4.dp, bottom = 4.dp)) {
+                                .toque(it2.key + s.d + s.s) { Est.horDet = it2.key }.padding(start = 8.dp, end = 2.dp, top = 5.dp, bottom = 4.dp)) {
                                 val tc = pal.aprOn
-                                T(it2.nombre, ts(12, 600, tc, -0.2f, lh = 14f), max = 3)
-                                if (s.salon.isNotBlank()) T(s.salon, ts(12, 500, tc, -0.4f, mono = true), max = 1)
+                                T(it2.nombre, ts(12, 600, tc, -0.3f, lh = 14f).silabas(), max = 3)
+                                if (s.salon.isNotBlank()) T(s.salon, ts(11, 500, tc, -0.5f, mono = true), max = 1)
                             }
                         }
                     }

@@ -1050,8 +1050,9 @@ private fun CuerpoTarjeta(m: Mat, k: Color, pal: Pal, okC: Boolean) {
         Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(6.dp).clip(CircleShape).background(punto))
             Spacer(Modifier.width(6.dp))
-            T("${m.c} CRÉDITOS" + if (m.st == "failed") " · REPROBADA" else "", ts(12, 500, if (okC) texto else if (m.st == "failed") pal.alert else pal.dim, 0.5f, true), max = 1)
+            T(if (m.c == 1) "1 CRÉDITO" else "${m.c} CRÉDITOS", ts(12, 500, if (okC) texto else if (m.st == "failed") pal.alert else pal.dim, 0.5f, true), max = 1)
         }
+        if (m.st == "failed" && !okC) T("REPROBADA", ts(12, 600, pal.alert, 0.5f, true), Modifier.padding(top = 3.dp), max = 1)
         if (m.lib.isNotBlank()) Box(Modifier.padding(top = 8.dp).clip(RoundedCornerShape(10.dp)).background(if (okC) texto.copy(alpha = 0.14f) else pal.chip).padding(horizontal = 8.dp, vertical = 5.dp)) {
             T(m.lib, ts(14, 500, if (okC) texto else pal.dim), max = 2)
         }
