@@ -187,7 +187,7 @@ private const val BORRAR = P.borrar
     // Al poner el dedo, la bolita se estira 1,25× hacia el lado al que va (como en iOS) y al soltar se desliza y recupera su forma
     var pr by remember { mutableStateOf(false) }
     val estira = animateFloatAsState(if (pr && !Est.reducido) 1f else 0f, spring(dampingRatio = 0.8f, stiffness = 700f), label = "intest")
-    val bg by animateColorAsState(if (on) pal.live else pal.surface2, tween(180), label = "intbg")
+    val bg by animateColorAsState(if (on) pal.ink else pal.surface2, tween(180), label = "intbg")
     // Zona de toque de 48 dp alrededor del interruptor de 50 × 30
     Box(Modifier.size(width = 56.dp, height = 48.dp).semantics { contentDescription = desc; role = Role.Switch }
         .toque(alPresionar = { pr = it }) { Tacto.alternar(!on); onTap() }, contentAlignment = Alignment.Center) {
@@ -195,7 +195,7 @@ private const val BORRAR = P.borrar
             val m = 2.dp.toPx(); val d = 26.dp.toPx(); val extra = d * 0.25f * estira.value
             val v = x.value; val viaje = size.width - 2 * m - d
             val izq = m + viaje * v - extra * v
-            drawRoundRect(Color.White, androidx.compose.ui.geometry.Offset(izq, m), androidx.compose.ui.geometry.Size(d + extra, d), androidx.compose.ui.geometry.CornerRadius(d / 2f))
+            drawRoundRect(androidx.compose.ui.graphics.lerp(Color.White, pal.inkOn, v.coerceIn(0f, 1f)), androidx.compose.ui.geometry.Offset(izq, m), androidx.compose.ui.geometry.Size(d + extra, d), androidx.compose.ui.geometry.CornerRadius(d / 2f))
         })
     }
 }

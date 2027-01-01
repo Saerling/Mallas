@@ -354,7 +354,7 @@ private fun titulo() = if (Est.bienvenida) "Bienvenida" else if (Est.drawer) "Aj
 /** La ventana de confirmar (Hoja.kt), con las mismas medidas. */
 @Composable private fun Confirmar() {
     val p = pregunta ?: return
-    val osc = Est.oscura
+    val osc = Est.dark
     val bg = if (osc) Color(0xFF17171A) else Color(0xFFFBFAF7); val bg2 = if (osc) Color(0xFF222225) else Color(0xFFEBE8E0); val ink = if (osc) Color(0xFFF5F5F7) else Color(0xFF151714); val dim = if (osc) Color(0xFF9A9AA1) else Color(0xFF57574F)
     var v by remember(p) { mutableStateOf(p.valor) }
     val e = remember(p) { Animatable(0f) }; LaunchedEffect(p) { e.animateTo(1f, tween(150)) }

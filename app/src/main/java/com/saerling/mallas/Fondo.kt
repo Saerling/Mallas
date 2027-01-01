@@ -53,8 +53,8 @@ object Fondo {
         val apr = when { bn -> if (osc) Color(0xFFECECEF) else Color(0xFF1F2023); nord -> Color(0xFF4C6F98); else -> lee(dia, Color.White, Color.Black, 4.7f) }
         val acc = when { bn -> if (osc) Color(0xFFD5D5DA) else Color(0xFF3A3C42); osc -> lee(noche, gris, Color.White, 5f); else -> lee(dia, gris, Color.Black, 4.7f) }
         val p = b0.copy(bg = papel, surface = tarj, surface2 = gris, chip = gris, inkOn = papel, sheet = papel, dock = (if (osc) lerp(papel, Color.White, .10f) else Color.White).copy(alpha = .96f),
-            dim = if (nord) lerp(papel, otro, if (osc) .74f else .66f) else b0.dim, faint = if (nord) lerp(papel, otro, if (osc) .66f else .62f) else b0.faint,
-            acc = acc, apr = apr, aprOn = if (bn && osc) Color(0xFF111113) else Color.White, alert = if (n == "Coral") (if (osc) Color(0xFFFF9BD0) else Color(0xFF9C1060)) else b0.alert)
+            dim = if (nord) lerp(papel, otro, if (osc) .80f else .66f) else b0.dim, faint = if (nord) lerp(papel, otro, if (osc) .72f else .64f) else b0.faint,
+            acc = acc, apr = apr, aprOn = if (bn && osc) Color(0xFF111113) else Color.White, alert = if (n == "Coral") (if (osc) Color(0xFFFF9BD0) else Color(0xFF9C1060)) else if (nord && osc) Color(0xFFFFC4BD) else b0.alert)
         return Tono(p, if (bn) Luces(Color(0xFF09090A), Color(0xFF55565B), Color(0xFFD5D5DA)) else Luces(lerp(Color.Black, dia, if (osc) .13f else .3f), dia, noche))
     }
 
@@ -77,7 +77,7 @@ object Fondo {
             "--glass:${x(p.dock)};--dock:${x(p.dock)};--off:${x(p.off)};--F:${x(p.F)};--D:${x(p.D)};--L:${x(p.L)};--N:${x(p.N)};" +
             // Botones, enlaces y «aprobada» de la página, con los mismos colores que la parte nativa
             "--primary:${x(p.ink)};--on-primary:${x(p.inkOn)};--primary-soft:${x(p.chip)};--ok:${x(p.apr)};--ok-on:${x(p.aprOn)};--ac:${x(p.acento)};" + (if (osc) "--lk-l:64%;--lk-s:72%;--hm-l:60%;" else "") +
-            (if (osc) "--success:#5fd694;--warning:#f0a24a;--danger:#ff8f84;--alert:#ff8f84;color-scheme:dark}" else "--success:#14794a;--warning:#8f560d;--danger:#b0392f;color-scheme:light}") +
+            (if (osc) "--success:#5fd694;--warning:#f0a24a;--danger:#ff8f84;--alert:#ff8f84;color-scheme:dark}" else "--success:#127044;--warning:#8f560d;--danger:#b0392f;color-scheme:light}") +
             "html[data-app][data-fondo][data-theme] .rv-score{color:${if (osc) "#f0a24a" else "#8f560d"}}" +
             "html[data-app][data-fondo] body{background:transparent!important}" +
             "html[data-app][data-fondo] .modal-overlay :is(.modal-content){background:radial-gradient(circle,${x(punto)} 1.1px,transparent 1.4px) 0 0/15px 15px ${x(p.bg)}!important}" +

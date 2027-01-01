@@ -180,7 +180,7 @@ fun Calendario(c: ICal, pal: Pal, a: Acciones) {
                 fila.forEach { d ->
                     if (d.wk != null) Box(Modifier.weight(1f).aspectRatio(1f), contentAlignment = Alignment.Center) { T(d.wk, ts(12, 600, if (d.cur) pal.lateT else pal.faint, mono = true)) }
                     else Box(Modifier.weight(1f).aspectRatio(1f).padding(2.dp).clip(RoundedCornerShape(10.dp))
-                        .background(when { d.sel -> pal.apr; d.ev.isNotBlank() -> col(d.ev, pal.chip).copy(alpha = 0.22f); else -> Color.Transparent })
+                        .background(when { d.sel -> pal.apr; d.ev.isNotBlank() -> col(d.ev, pal.chip).copy(alpha = 0.22f); d.insem -> pal.chip.copy(alpha = .45f); else -> Color.Transparent })
                         .border(if (d.hoy && !d.sel) 1.5.dp else 0.dp, if (d.hoy && !d.sel) pal.text else Color.Transparent, RoundedCornerShape(10.dp))
                         .then(if (d.out || d.id.isBlank()) Modifier else Modifier.toque(d.id) { tocar(d.id) }), contentAlignment = Alignment.Center) {
                         if (!d.out) {
@@ -238,7 +238,7 @@ fun TarjetaInfo(tj: ITarjeta, pal: Pal, a: Acciones) {
             val etiqueta = x.t.ifBlank { if (x.cp.isNotBlank()) "Copiar" else "Abrir" }.let { if (x.cp.isNotBlank() && it.length <= 2) "Copiar" else sinEmoji(it).second }
             Box(Modifier.clip(CircleShape).background(when { x.on -> pal.ink; x.tel -> pal.live.copy(alpha = 0.16f); else -> pal.chip })
                 .heightIn(min = 48.dp).toque(x.id + x.on, enabled = !x.dis) { pulsar(x) }.padding(horizontal = 16.dp, vertical = 13.dp)) {
-                T(etiqueta + if (x.url && !etiqueta.trimEnd().endsWith("↗")) " ↗" else "", ts(14, 500, when { x.dis -> pal.faint; x.on -> pal.inkOn; x.tel -> pal.live; else -> pal.text }), max = 2)
+                T(etiqueta + if (x.url && !etiqueta.trimEnd().endsWith("↗")) " ↗" else "", ts(14, 500, when { x.dis -> pal.faint; x.on -> pal.inkOn; x.tel -> pal.liveT; else -> pal.text }), max = 2)
             }
         } })
     }
@@ -251,7 +251,7 @@ fun TarjetaInfo(tj: ITarjeta, pal: Pal, a: Acciones) {
                 "h4" -> T(sinEmoji(b.t).second, ts(16, 600, pal.text, lh = 19f), Modifier.padding(top = 4.dp))
                 "p" -> T(sinEmoji(b.t).second, ts(14, 400, pal.dim, lh = 19f))
                 "src" -> T(b.t, ts(12, 400, pal.faint, lh = 16f))
-                "estado" -> T(b.t, ts(14, 600, if (b.ok) pal.live else pal.lateT, lh = 18f))
+                "estado" -> T(b.t, ts(14, 600, if (b.ok) pal.liveT else pal.lateT, lh = 18f))
                 "li" -> Row { T("•", ts(14, 600, pal.faint)); Spacer(Modifier.width(8.dp)); T(sinEmoji(b.t).second, ts(14, 400, pal.dim, lh = 19f), Modifier.weight(1f)) }
                 "acts" -> Botones(b.a)
                 "meter" -> Column {

@@ -299,7 +299,7 @@ fun Comparar(h: Hor, pal: Pal, a: Acciones) {
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).toque(p.p) { a.js("mallasNativo.hor.plan(${q(p.p)})") }.padding(4.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     T("Plan ${p.p}", ts(15, 600, pal.text), Modifier.weight(1f))
-                    if (p.p == h.mejor) Box(Modifier.clip(CircleShape).background(pal.live.copy(alpha = 0.16f)).padding(horizontal = 8.dp, vertical = 3.dp)) { T("MEJOR", ts(12, 600, pal.live, 0.4f, true)) }
+                    if (p.p == h.mejor) Box(Modifier.clip(CircleShape).background(pal.live.copy(alpha = 0.16f)).padding(horizontal = 8.dp, vertical = 3.dp)) { T("MEJOR", ts(12, 600, pal.liveT, 0.4f, true)) }
                     if (p.p == h.plan) { Spacer(Modifier.width(6.dp)); T("ACTUAL", ts(12, 600, pal.faint, 0.4f, true)) }
                 }
                 T("${p.n} materias · ${p.cred} créditos · " + (if (p.cruces > 0) "${p.cruces} cruces" else "sin cruces") + " · ${p.llenos} llenos", ts(14, 400, if (p.cruces > 0) pal.alert else pal.dim))
@@ -367,7 +367,7 @@ fun GrupoFila(code: String, g: HorGrupo, pal: Pal, a: Acciones) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 T(g.grupo, ts(14, 600, tc), max = 1)
                 Spacer(Modifier.width(8.dp))
-                val (ct, cc) = when { g.cupos < 0 -> "SIN DATOS" to suave; lleno -> "LLENO" to (if (g.enHor) tc else pal.alert); else -> "${g.cupos} CUPOS" to (if (g.enHor) tc else pal.live) }
+                val (ct, cc) = when { g.cupos < 0 -> "SIN DATOS" to suave; lleno -> "LLENO" to (if (g.enHor) tc else pal.alert); else -> "${g.cupos} CUPOS" to (if (g.enHor) tc else pal.liveT) }
                 T(ct, ts(12, 600, cc, 0.4f, true))
             }
             T(g.profes, ts(14, 400, suave), max = 2)
@@ -521,7 +521,7 @@ fun PantallaLibre(m: Malla, a: Acciones) {
                         Dato(it.cred.ifBlank { "—" }, "créd.", pal.text, pal, if (it.cred.isBlank()) "Créditos sin dato" else "${it.cred} créditos")
                         Spacer(Modifier.width(4.dp))
                         Dato(when { it.cupos >= 0 -> "${it.cupos}"; it.cupos == -2 && !it.sin -> "···"; else -> "—" }, "cupos",
-                            when { it.cupos > 0 -> pal.live; it.cupos == 0 -> pal.alert; else -> pal.faint }, pal,
+                            when { it.cupos > 0 -> pal.liveT; it.cupos == 0 -> pal.alert; else -> pal.faint }, pal,
                             when { it.sin || it.cupos == -3 -> "Sin cupos por mostrar"; it.cupos >= 0 -> "${it.cupos} cupos"; it.cupos == -2 -> "Consultando cupos"; else -> "Cupos sin dato" })
                     }
                 }

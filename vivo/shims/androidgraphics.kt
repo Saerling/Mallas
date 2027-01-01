@@ -43,11 +43,13 @@ class Paint(flags: Int = 0) {
     val sk = org.jetbrains.skia.Paint().apply { isAntiAlias = true }
     var color: Int get() = sk.color; set(v) { sk.color = v }
     var alpha: Int get() = sk.alpha; set(v) { sk.alpha = v }
-    companion object { const val ANTI_ALIAS_FLAG = 1 }
+    companion object { const val ANTI_ALIAS_FLAG = 1; const val FILTER_BITMAP_FLAG = 2 }
 }
+class Rect(val left: Int, val top: Int, val right: Int, val bottom: Int)
 class Canvas(b: Bitmap) {
     private val c = org.jetbrains.skia.Canvas(b.sk)
     fun drawCircle(x: Float, y: Float, r: Float, p: Paint) { c.drawCircle(x, y, r, p.sk) }
     fun drawColor(k: Int) { c.clear(k) }
+    fun drawBitmap(b: Bitmap, de: Rect?, a: Rect, p: Paint) { c.drawImageRect(Image.makeFromBitmap(b.sk), org.jetbrains.skia.Rect.makeWH(b.width.toFloat(), b.height.toFloat()), org.jetbrains.skia.Rect.makeLTRB(a.left.toFloat(), a.top.toFloat(), a.right.toFloat(), a.bottom.toFloat()), org.jetbrains.skia.SamplingMode.LINEAR, p.sk, true) }
     fun drawBitmap(b: Bitmap, x: Float, y: Float, p: Paint) { c.drawImage(Image.makeFromBitmap(b.sk), x, y, p.sk) }
 }

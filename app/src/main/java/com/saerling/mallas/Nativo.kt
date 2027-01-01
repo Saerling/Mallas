@@ -298,6 +298,8 @@ val Pal.acento: Color get() = if (acc != Color.Unspecified) acc else ink
 
 /** El naranja cuando es letra: de día va hondo, para que se lea. */
 val Pal.lateT: Color get() = if (Est.dark) late else Color(0xFF8F560D)
+/** El verde cuando es letra: de día va hondo, para que se lea. */
+val Pal.liveT: Color get() = if (Est.dark) live else Color(0xFF127044)
 /** El fondo de una materia reprobada. */
 val Pal.falla: Color get() = androidx.compose.ui.graphics.lerp(surface, alert, .13f)
 
@@ -320,7 +322,7 @@ val Oscuro = Pal(bg = Color(0xFF070908), surface = Color(0xFF141715), surface2 =
     acc = Verde.C, apr = Color(0xFF0F7A50), aprOn = Color.White)
 /** Día: papel claro con puntos y tarjetas blancas. */
 val Claro = Pal(bg = Color(0xFFF5F6F2), surface = Color.White, surface2 = Color(0xFFE8EBE4), chip = Color(0xFFE8EBE4), border = Color(0x13121512), text = Color(0xFF121512), dim = Color(0xFF565D56),
-    faint = Color(0xFF666D67), ink = Color(0xFF121512), inkOn = Color.White, live = Color(0xFF2FA65A), late = Color(0xFFD9821F), alert = Color(0xFFB0392F), off = Color(0xFF727972),
+    faint = Color(0xFF606761), ink = Color(0xFF121512), inkOn = Color.White, live = Color(0xFF2FA65A), late = Color(0xFFD9821F), alert = Color(0xFFB0392F), off = Color(0xFF727972),
     F = Color(0xFF4767D6), D = Color(0xFFD44D57), L = Color(0xFFC98C14), N = Color(0xFF2C8C84), dock = Color(0xF7FFFFFF), dockEdge = Color(0x14121512), scrim = Color(0x6B0C0F0C), sheet = Color(0xFFF5F6F2),
     acc = Color(0xFF0B6E46), apr = Color(0xFF0F7F54), aprOn = Color.White)
 
@@ -592,6 +594,9 @@ private val SUELTA_I = spring(dampingRatio = 0.7f, stiffness = 420f, visibilityT
 @Composable
 fun PantallaMalla(m: Malla, a: Acciones) {
     val pal = paleta()
+    // El filtro de la leyenda dura mientras miras la Malla; el recorrido la muestra entera
+    LaunchedEffect(Est.recorrido >= 0) { if (Est.recorrido >= 0) Est.filtro = null }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { Est.filtro = null; Est.irSemN = 0 } }
     // La malla de fondo no se oscurece: la vista de conexiones va en la tarjeta que sube desde abajo
     val sinFoco = remember(m) { relaciones(m, null) }
     // Modo A (como antes): la presión larga resalta requisitos y lo que abre en la propia malla, que se atenúa
@@ -646,7 +651,7 @@ fun PantallaMalla(m: Malla, a: Acciones) {
             FlujoFilas(bot + mas)
         }
         if (m.kpis.isNotEmpty()) Row(Modifier.fillMaxWidth().guia("kpis").padding(top = 2.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            m.kpis.forEach { k -> Column(Modifier.semantics(mergeDescendants = true) { contentDescription = "${k.l}: ${k.v}. ${k.s.replace("Calculadora", "Promedio")}" }) {
+            m.kpis.forEach { k -> Column(Modifier.weight(1f, fill = false).semantics(mergeDescendants = true) { contentDescription = "${k.l}: ${k.v}. ${k.s.replace("Calculadora", "Promedio")}" }) {
                 Rueda(k.v, TextStyle(fontFamily = Serif, fontSize = 34.sp, color = pal.text, letterSpacing = (-0.6).sp))
                 T(corta(k.l), ts(13, 600, pal.text, -0.1f), max = 1)
                 T(pie(k), ts(12, 400, pal.dim), max = 1)
@@ -759,7 +764,7 @@ fun relaciones(m: Malla, id: String?): Rel {
 fun Cuadricula(m: Malla, pal: Pal, rel: Rel, a: Acciones, vs: ScrollState, irA: String? = null) {
     val hs = rememberScrollState()
     var deQuien by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(m.prog) }     // otra carrera empieza en su primer semestre
-    LaunchedEffect(m.prog) { if (deQuien != m.prog) { deQuien = m.prog; hs.scrollTo(0) } }
+    LaunchedEffect(m.prog) { if (deQuien != m.prog) { deQuien = m.prog; Est.filtro = null; hs.scrollTo(0) } }
     val coords = remember { HashMap<String, LayoutCoordinates>() }
     val cajas = remember { HashMap<String, Rect>() }
     var raiz by remember { mutableStateOf<LayoutCoordinates?>(null) }
@@ -833,7 +838,13 @@ fun Cuadricula(m: Malla, pal: Pal, rel: Rel, a: Acciones, vs: ScrollState, irA: 
         }
     }
     // «La carrera en pequeño» lleva la malla a su semestre
-    LaunchedEffect(Est.irSemN) { if (Est.irSemN > 0) hs.animateScrollTo((Est.irSem * (ANCHO_SEM.value + 12f) * vista.resources.displayMetrics.density).roundToInt().coerceIn(0, hs.maxValue), spring(dampingRatio = 0.92f, stiffness = 240f)) }
+    LaunchedEffect(Est.irSemN) {
+        if (Est.irSemN == 0) return@LaunchedEffect
+        // Si la malla quedó abajo, también se sube a la vista
+        raiz?.takeIf { it.isAttached }?.let { val y = it.boundsInWindow().top; val h = vista.height; if (y > h * .5f) launch { vs.animateScrollBy(y - h * .2f, spring(dampingRatio = 0.92f, stiffness = 240f)) } }
+        hs.animateScrollTo((Est.irSem * (ANCHO_SEM.value + 12f) * vista.resources.displayMetrics.density).roundToInt().coerceIn(0, hs.maxValue), spring(dampingRatio = 0.92f, stiffness = 240f))
+        Est.irSemN = 0   // cumplido: al volver a la Malla no se repite
+    }
     // La capa hace que desplazar de lado solo mueva la imagen ya dibujada (las líneas no se rehacen)
     // En el modo A, tocar un espacio vacío de la malla la devuelve a la normalidad
     Row(Modifier.pointerInput(enFoco) { if (enFoco) detectTapGestures { Est.focoA = null } }.horizontalScroll(hs)
